@@ -27,7 +27,7 @@ func run(t *testing.T, mood int, seed uint64, perks Perks) *Game {
 			t.Fatalf("the cat is at %v", p)
 		}
 	}
-	t.Logf("%s: %.0f s, %d shooed, thief beaten %d times, score %d, %.0f treats, places from %v, weapons %v, purse %v", g.Mood.Name, g.Time, g.Shooed, g.Beat, g.Score, g.Treats, places, g.P.Rank, g.P.Purse)
+	t.Logf("%s: %.0f s, %d shooed, thief beaten %d times, score %d, %.0f treats, places from %v, weapons %v, level %d, upgrades %v", g.Mood.Name, g.Time, g.Shooed, g.Beat, g.Score, g.Treats, places, g.P.Rank, g.Level, g.Has)
 	return g
 }
 
@@ -89,37 +89,72 @@ func TestMake(t *testing.T) {
 	}
 }
 
-// Every one of them should leave something behind that ends up in the purse, and that buys things.
-func TestShop(t *testing.T) {
+// Everybody should leave orbs behind, which come to the cat by themselves, and make levels.
+func TestOrbs(t *testing.T) {
 	g := empty()
-	g.P.Pos = V{X: 10}
 	for kind := Squirrel; kind < Thief; kind++ {
 		g.addFoe(kind, V{X: -10})
 	}
-	g.phase(Fight)
 	g.Shoo()
 	g.tidy()
-	if n := len(g.Pickups); n < 10 {
-		t.Fatalf("only %d things were dropped", n)
+	orbs := []*Pickup{}
+	for _, u := range g.Pickups {
+		if u.Kind == Orb {
+			orbs = append(orbs, u)
+		}
 	}
-	g.sweep()
-	if g.P.Purse != (Purse{2, 2, 3, 3}) {
-		t.Fatalf("the purse has %v", g.P.Purse)
+	if len(orbs) != 7 {
+		t.Fatalf("%d orbs", len(orbs))
 	}
-	g.buy(Spray)
-	if g.P.Rank[Spray] != 0 {
-		t.Error("bought something without enough to pay for it")
+	for range int(1 / Tick) {
+		g.movePickups()
 	}
-	g.P.Purse = Purse{Nut: 6, Feather: 2}
-	g.Step(Input{Shop: true})
-	g.wait(0.4, Input{})
-	g.Step(Input{Buy: int(Spray) + 1})
-	if g.P.Rank[Spray] != 1 || g.P.Purse != (Purse{Nut: 1}) || g.P.Gun != Spray {
-		t.Errorf("rank %d, purse %v, holding %d", g.P.Rank[Spray], g.P.Purse, g.P.Gun)
+	if d := orbs[0].Pos.Sub(g.P.Pos).Len(); d < 6 || d > 10.5 {
+		t.Errorf("after a second it is %.1f away, which is not slow", d)
 	}
-	g.Step(Input{Shop: true})
-	if g.Phase != Fight {
-		t.Errorf("phase %d after the shop", g.Phase)
+	for range int(4 / Tick) {
+		g.movePickups()
+	}
+	if g.Level != 2 || g.XP != 2 || g.due != 1 {
+		t.Errorf("level %d, %d experience, %d to pick", g.Level, g.XP, g.due)
+	}
+	g.Step(Input{})
+	if g.Phase != Choose || len(g.Offer) != 3 {
+		t.Fatalf("phase %d, %d to pick from", g.Phase, len(g.Offer))
+	}
+	g.wait(PickAfter+0.1, Input{})
+	c := g.Offer[0]
+	g.Step(Input{Pick: 1})
+	if g.Phase != Fight || c.Weapon && g.P.Rank[c.N] == 0 || !c.Weapon && g.Has[c.N] == 0 {
+		t.Error("nothing came of it")
+	}
+}
+
+// Whatever is picked, it never offers something twice, something locked, or something that is used up, and it ends.
+func TestOffer(t *testing.T) {
+	for seed := range uint64(60) {
+		g := New(1, seed, Perks{PerkLuck: int(seed % 2), PerkTennis: 1})
+		g.Give(60)
+		new := false
+		for i := range 60 {
+			if g.offer(); g.Phase != Choose {
+				continue
+			}
+			seen := map[Choice]bool{}
+			for _, c := range g.Offer {
+				if new = new || c.Weapon && c.N > 0; seen[c] || c.Weapon && (g.Locked(Gun(c.N)) || g.Next(Gun(c.N)) == nil) || !c.Weapon && g.Has[c.N] >= Upgrades[c.N].Most {
+					t.Errorf("%d: %v is among %v", i, c, g.Offer)
+				}
+				seen[c] = true
+			}
+			if len(g.Offer) > 3+int(seed%2) || !new {
+				t.Errorf("%d: %v", i, g.Offer)
+			}
+			g.pick(g.Offer[g.rnd.IntN(len(g.Offer))])
+		}
+		if arms, cat := g.left(); g.Phase != Fight || len(arms)+len(cat) > 0 {
+			t.Errorf("%v and %v are left", arms, cat)
+		}
 	}
 }
 
@@ -179,25 +214,38 @@ func TestYarnSeeks(t *testing.T) {
 	}
 }
 
-// The shoulder laser takes the closest one, wherever that is, and then has to charge.
+// The shoulder laser takes the closest one in front, not too far away, and then has to charge.
 func TestShoulder(t *testing.T) {
 	g := empty()
 	g.P.Rank[Shoulder] = 1
-	near, far := g.addFoe(Vacuum, V{Z: 6}), g.addFoe(Vacuum, V{Z: -12})
-	near.Wet, far.Wet = 99, 99
-	g.wait(1, Input{})
+	near, far := g.addFoe(Vacuum, V{Z: -6}), g.addFoe(Vacuum, V{X: 3, Z: -12})
+	others := []*Foe{g.addFoe(Vacuum, V{Z: 5}), g.addFoe(Vacuum, V{X: 5}), g.addFoe(Vacuum, V{X: -4, Z: -18})}
+	for _, f := range g.Foes {
+		f.Wet = 99
+	}
+	pass := func(s float64) {
+		for range int(s / Tick) {
+			g.shoulder()
+		}
+	}
+	pass(1)
 	if lost := near.Full - near.HP; lost < 80 || lost > 130 || far.HP != far.Full {
 		t.Errorf("the near one lost %.0f, the far one %.0f", lost, far.Full-far.HP)
 	}
 	was := near.HP
-	g.wait(2, Input{})
+	pass(2)
 	if near.HP != was {
 		t.Error("it did not stop to charge")
 	}
 	g.P.Rank[Shoulder] = len(Ranks[Shoulder])
-	g.wait(2, Input{})
+	pass(2)
 	if far.HP == far.Full {
 		t.Error("the second dot did nothing")
+	}
+	for _, f := range others {
+		if f.HP != f.Full {
+			t.Errorf("it hit the one at %v", f.Pos)
+		}
 	}
 }
 
@@ -255,13 +303,25 @@ func TestToy(t *testing.T) {
 func TestSkip(t *testing.T) {
 	for n := range 40 {
 		g := New(1, uint64(n), Perks{})
-		g.Skip(Skip{N: n, Time: After(n), Look: looks[n%len(looks)], Coins: 30, Ups: true})
-		has := 0
+		g.Skip(Skip{N: n, Time: After(n), Look: looks[n%len(looks)], Picks: 2, Ups: true})
+		has, all := -1, 0
 		for _, k := range g.Has {
 			has += k
 		}
-		if g.Arena.Look != looks[n%len(looks)] || g.N != n || g.Time != After(n) || g.Boss != (n%3 == 2) || has != min(n, 13) || g.P.Purse[Quill] != 30 || g.P.Hearts != g.P.Most || g.Phase != Shop {
-			t.Errorf("%d: %s, %d upgrades, purse %v, %d hearts of %d, phase %d", n, g.Arena.Look, has, g.P.Purse, g.P.Hearts, g.P.Most, g.Phase)
+		for w, k := range g.P.Rank {
+			has += k
+			if !g.Locked(Gun(w)) {
+				all += len(Ranks[w])
+			}
+		}
+		for _, u := range Upgrades[:UpDinner] {
+			all += u.Most
+		}
+		if want := min(n+LevelAt(After(n))-1, all-1); has != want || g.Level != LevelAt(After(n))+2 {
+			t.Errorf("%d: %d upgrades and not %d, level %d", n, has, want, g.Level)
+		}
+		if g.Arena.Look != looks[n%len(looks)] || g.N != n || g.Time != After(n) || g.Boss != (n%3 == 2) || g.P.Hearts != g.P.Most {
+			t.Errorf("%d: %s, %d hearts of %d", n, g.Arena.Look, g.P.Hearts, g.P.Most)
 		}
 	}
 }
@@ -278,18 +338,6 @@ func wild() *Game {
 	}
 	g.P.Rank[Shoulder], g.Perks[PerkKitten] = 0, 0
 	return g
-}
-
-func TestLocked(t *testing.T) {
-	g := empty()
-	g.Give(500)
-	if g.Can(Rifle) || g.Can(Tennis) || g.Can(Cannon) || !g.Can(Yarn) || !g.Can(Shoulder) {
-		t.Error("the shop has the wrong things")
-	}
-	g.Perks[PerkTennis] = 1
-	if g.buy(Tennis); g.P.Rank[Tennis] != 1 || g.P.Gun != Tennis {
-		t.Error("could not buy what was unlocked")
-	}
 }
 
 // A chopstick goes through everybody in line, but not through walls.

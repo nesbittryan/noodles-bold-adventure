@@ -112,10 +112,10 @@ func (g *Game) ToyIn() int {
 	if !g.Arm(Yarn).Toy {
 		return 0
 	}
-	return toyEvery - g.P.thrown%toyEvery
+	return ToyEvery - g.P.thrown%ToyEvery
 }
 
-// shoulder is the laser that picks its own fights.
+// shoulder is the laser that fires by itself, at whoever is closest in front of the cat.
 func (g *Game) shoulder() {
 	p := &g.P
 	if p.Rank[Shoulder] == 0 {
@@ -137,7 +137,7 @@ func (g *Game) shoulder() {
 		if i == 1 && !w.More {
 			break
 		}
-		if f := p.Marks[i]; f == nil || f.HP <= 0 || !g.Arena.Sees(eye, f.Mid()) { // on to the next one
+		if f := p.Marks[i]; f == nil || f.HP <= 0 || !g.facing(eye, f) { // on to the next one
 			p.Marks[i] = g.closest(eye, p.Marks[1-i])
 		}
 		if f := p.Marks[i]; f != nil && p.zap <= 0 {
@@ -151,13 +151,19 @@ func (g *Game) shoulder() {
 
 func (g *Game) closest(eye V, not *Foe) *Foe {
 	var best *Foe
-	near := zapFar
+	near := math.Inf(1)
 	for _, f := range g.Foes {
-		if d := f.Mid().Sub(eye).Len(); f != not && f.HP > 0 && d < near && g.Arena.Sees(eye, f.Mid()) {
+		if d := f.Mid().Sub(eye).Len(); f != not && f.HP > 0 && d < near && g.facing(eye, f) {
 			best, near = f, d
 		}
 	}
 	return best
+}
+
+// facing says whether the shoulder laser can get at somebody: not too far away, and more or less where the cat looks.
+func (g *Game) facing(eye V, f *Foe) bool {
+	to := f.Mid().Sub(eye)
+	return to.Len()-f.R < zapFar && to.Unit().Dot(vec.Dir(g.P.Yaw, g.P.Pitch)) > math.Cos(zapWide) && g.Arena.Sees(eye, f.Mid())
 }
 
 // squirt hits everyone in front, as long as they are close.
@@ -180,10 +186,11 @@ const (
 	sprayWide = 0.32 // in radians, to each side
 	toyStays  = 2.6  // how long a toy sits there before it goes off
 	toyCalls  = 15.0 // how far away they notice it
-	toyEvery  = 5
+	ToyEvery  = 5    // one in so many
 	zapTime   = 0.42 // how long the shoulder laser fires
 	zapEach   = 0.06 // between hits
-	zapFar    = 26.0
+	zapFar    = 14.0
+	zapWide   = 0.55 // in radians, to each side
 
 	cannonWide = 3.4
 )

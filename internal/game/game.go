@@ -78,7 +78,6 @@ type Phase int
 const (
 	Fight  Phase = iota
 	Choose       // picking an upgrade. The clock stands still
-	Shop         // buying things. The clock stands still here too
 	Lost
 )
 
@@ -96,9 +95,8 @@ type Player struct {
 	dashWay    V
 	dashHit    map[*Foe]bool
 	Gun        Gun
-	Rank       [Guns]int // how much was bought for each weapon. 0 is not having it
+	Rank       [Guns]int // how far each weapon has come. 0 is not having it
 	Ammo       [Guns]float64
-	Purse      Purse
 	Wait       float64
 	safe       V
 	Charge     float64 // of the shoulder laser, up to 1
@@ -144,12 +142,11 @@ type PickKind int
 
 const (
 	Fish PickKind = iota
-	Money
+	Orb           // experience
 )
 
 type Pickup struct {
 	Kind PickKind
-	Coin Coin
 	Pos  V
 	Vel  float64
 	Age  float64
@@ -182,9 +179,6 @@ const (
 	Open // the way to the next place
 	Offer
 	Picked
-	Opened // the shop
-	Closed
-	Bought
 	Enter
 	Slam
 	Call
@@ -226,9 +220,7 @@ type Input struct {
 	Swap        int     // 1 to 6 for a weapon, 0 for none
 	Zoom, Feral bool    // just pressed
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
-	Pick        int     // 1 to 3, when choosing
-	Buy         int     // 1 to 7, in the shop
-	Shop        bool    // just pressed: goes in, or out
+	Pick        int     // 1 to 4, when choosing
 }
 
 type Game struct {
@@ -246,7 +238,11 @@ type Game struct {
 	Shots    []*Shot
 	Pickups  []*Pickup
 	Events   []Event
-	Offer    []int
+	Offer    []Choice
+	Level    int
+	XP       int  // towards the next level
+	due      int  // how many levels still bring a choice
+	gift     bool // a new place brings one too
 	Has      [len(Upgrades)]int
 	Score    int
 	Combo    int
@@ -261,9 +257,8 @@ type Game struct {
 	spare    int     // lives
 	budget   float64 // how much may still arrive, see arrive
 	next     float64
-	order    []int     // which looks come next
-	throw    float64   // nobody else throws until this is over
-	seen     [Guns]int // what the shop has already shown and could have been bought
+	order    []int   // which looks come next
+	throw    float64 // nobody else throws until this is over
 	rnd      *rand.Rand
 	walk     *grid
 	roll     *grid
@@ -272,14 +267,12 @@ type Game struct {
 
 // New starts a run. Every seed gives other places.
 func New(mood int, seed uint64, perks Perks) *Game {
-	g := &Game{Mood: Moods[mood], Perks: perks, rnd: rand.New(rand.NewPCG(seed, 7))}
+	g := &Game{Level: 1, Mood: Moods[mood], Perks: perks, rnd: rand.New(rand.NewPCG(seed, 7))}
 	most := hearts + perks[PerkFur]
 	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hearts: most, Most: most}
 	g.P.Rank[Hairball] = 1
 	g.P.Rank[Spray] = perks[PerkToy]
-	for c := range g.P.Purse {
-		g.P.Purse[c] = 3 * perks[PerkLunch]
-	}
+	g.Give(perks[PerkLunch])
 	g.spare = perks[PerkLives]
 	g.Enter(g.someplace())
 	return g
@@ -325,7 +318,7 @@ func (g *Game) leave() {
 	g.Treats += 3 * g.Mood.Treats
 	g.Score += int(500 * g.Mood.Points)
 	g.Enter(g.someplace())
-	g.offer()
+	g.gift = true
 }
 
 func (g *Game) phase(p Phase)            { g.Phase, g.Clock = p, 0 }
@@ -338,18 +331,15 @@ func (g *Game) Step(in Input) {
 	g.Clock += Tick
 	switch g.Phase {
 	case Choose:
-		if in.Pick >= 1 && in.Pick <= len(g.Offer) && g.Clock > 0.35 {
+		if in.Pick >= 1 && in.Pick <= len(g.Offer) && g.Clock > PickAfter {
 			g.pick(g.Offer[in.Pick-1])
 		}
-		return
-	case Shop:
-		g.shop(in)
 		return
 	case Lost:
 		return
 	}
-	if in.Shop {
-		g.open()
+	if g.gift || g.due > 0 {
+		g.offer()
 		return
 	}
 	g.Time += Tick
@@ -400,8 +390,8 @@ const (
 // Opens is how long it still takes for the flap to open.
 func (g *Game) Opens() float64 { return flapAfter - g.Here }
 
-// Threat is how bad it is by now. It starts at 0, and goes up by one every 40 seconds.
-func (g *Game) Threat() float64 { return g.Time / 40 }
+// Threat is how bad it is by now. It starts at 0, and goes up by one every 34 seconds.
+func (g *Game) Threat() float64 { return g.Time / 34 }
 
 // comers says who may turn up, from what threat on, how much each of them counts, and how likely each is.
 var comers = [...]struct{ from, cost, often float64 }{
@@ -584,7 +574,7 @@ func (g *Game) wide(p V) bool {
 // hurt takes a heart, unless something just did.
 func (g *Game) hurt(from V) {
 	p := &g.P
-	if p.Daze > 0 || p.Dash > 0 || p.Power == Feral || g.Phase == Lost || g.Phase == Choose || g.Phase == Shop {
+	if p.Daze > 0 || p.Dash > 0 || p.Power == Feral || g.Phase == Lost || g.Phase == Choose {
 		return
 	}
 	p.Hearts--
@@ -613,31 +603,32 @@ func (g *Game) movePickups() {
 	p := &g.P
 	for _, u := range g.Pickups {
 		u.Age += Tick
+		if u.Kind == Orb {
+			if u.gone = g.drift(u); u.gone {
+				g.learn(1)
+				g.say(Event{Kind: Got, At: u.Pos})
+			}
+			continue
+		}
 		if floor := g.Arena.Height(u.Pos.X, u.Pos.Z); u.Pos.Y > floor && floor != nowhere {
 			u.Vel -= g.Arena.Gravity * Tick
 			u.Pos.Y = math.Max(floor, u.Pos.Y+u.Vel*Tick)
 		}
 		to := p.Pos.Sub(u.Pos)
-		if u.Kind == Fish && p.Hearts >= p.Most {
+		if p.Hearts >= p.Most {
 			continue
 		}
-		if u.Age > 0.3 && to.Len() < 4+1.5*float64(g.Perks[PerkNose]) {
+		if u.Age > 0.3 && to.Len() < 4+float64(g.Perks[PerkNose]) {
 			u.Pos = u.Pos.Add(to.Unit().Mul(18 * Tick))
 		}
 		if to.Flat().Len() > 1.1 || math.Abs(to.Y) > 1.5 {
 			continue
 		}
 		u.gone = true
-		switch u.Kind {
-		case Fish:
-			p.Hearts++
-			g.say(Event{Kind: Eat, At: u.Pos})
-		case Money:
-			p.Purse[u.Coin]++
-			g.say(Event{Kind: Got, At: u.Pos, N: int(u.Coin)})
-		}
+		p.Hearts++
+		g.say(Event{Kind: Eat, At: u.Pos})
 	}
-	g.Pickups = keep(g.Pickups, func(u *Pickup) bool { return !u.gone && (u.Kind == Money || u.Age < 40) })
+	g.Pickups = keep(g.Pickups, func(u *Pickup) bool { return !u.gone && (u.Kind == Orb || u.Age < 40) })
 }
 
 func keep[T any](list []T, yes func(T) bool) []T {

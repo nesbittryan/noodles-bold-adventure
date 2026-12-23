@@ -1,0 +1,96 @@
+package game
+
+import "math"
+
+// Rank is one step up for a weapon. The numbers multiply what it had before, and 0 leaves it as it was.
+type Rank struct {
+	Name, About string
+	Hurt, Wait  float64
+	Full, Fill  float64 // how much it holds, and how long that takes to come back
+	Wide        float64 // how far a bang or a squirt reaches
+	Toy         bool    // its shots turn into toys
+	More        bool    // the special thing that only this weapon can do, see fire
+}
+
+// Ranks come in this order. The first one is the weapon itself.
+var Ranks = [Guns][]Rank{
+	Hairball: {
+		{Name: "Hairballs"},
+		{Name: "Thicker fluff", About: "Every hit does half as much again", Hurt: 1.5},
+		{Name: "Quick paws", About: "Throw them a third faster", Wait: 0.75},
+		{Name: "Two at a time", About: "Throw a pair with every throw", More: true},
+	},
+	Spray: {
+		{Name: "Spray bottle", About: "Soaks everyone right in front of you. Does not reach far"},
+		{Name: "Bigger bottle", About: "Holds half as much again, and refills faster", Full: 1.5, Fill: 0.8},
+		{Name: "Ice water", About: "Every hit does half as much again", Hurt: 1.5},
+		{Name: "Soaking wet", About: "Whoever gets wet is slow for a while", More: true},
+	},
+	Yarn: {
+		{Name: "Yarn launcher", About: "It goes after them, then goes off. Good for crowds"},
+		{Name: "Squeaky mouse", About: "Every fifth one is a toy that they all run to, and then it goes off", Toy: true},
+		{Name: "Bigger bang", About: "Reaches a third further", Wide: 1.33},
+		{Name: "Quick knitting", About: "Refills in half the time", Fill: 0.5},
+		{Name: "Double knit", About: "Launches two at once", More: true},
+	},
+	Rifle: {
+		{Name: "Chopstick rifle", About: "Slow, but very hard, and through everyone in line"},
+		{Name: "Sharper tip", About: "Every hit does half as much again", Hurt: 1.5},
+		{Name: "Fresh rubber band", About: "Shoots half as often again", Wait: 0.66},
+		{Name: "Splinters", About: "Whoever it shoos out bursts into splinters that hit everyone near", More: true},
+	},
+	Tennis: {
+		{Name: "Tennis ball machine", About: "Takes a moment to get going. The balls bounce on to the next one"},
+		{Name: "Fresh felt", About: "Every hit does half as much again", Hurt: 1.5},
+		{Name: "Bigger basket", About: "Holds half as much again, and refills faster", Full: 1.5, Fill: 0.8},
+		{Name: "Match point", About: "Balls bounce five times, and hit harder every time", More: true},
+	},
+	Cannon: {
+		{Name: "Vacuum cannon", About: "Hold to suck in the small ones. Let go to fire them at the others"},
+		{Name: "Dust bombs", About: "Every hit does half as much again", Hurt: 1.5},
+		{Name: "Stronger motor", About: "Pulls from half as far again", Wide: 1.5},
+		{Name: "Bigger bag", About: "Six fit in instead of three", More: true},
+	},
+	Shoulder: {
+		{Name: "Shoulder laser", About: "Sits on your shoulder, and burns whoever is closest in front of you"},
+		{Name: "Brighter dot", About: "Every hit does half as much again", Hurt: 1.5},
+		{Name: "Fresh batteries", About: "Fires again a third sooner", Wait: 0.67},
+		{Name: "Two dots", About: "Burns the two closest at the same time", More: true},
+	},
+}
+
+// Arm is a weapon with everything that was picked for it.
+func (g *Game) Arm(w Gun) gunFacts {
+	k := Arms[w]
+	by := func(to *float64, much float64) {
+		if much > 0 {
+			*to *= much
+		}
+	}
+	for _, r := range Ranks[w][:min(g.P.Rank[w], len(Ranks[w]))] {
+		by(&k.Hurt, r.Hurt)
+		by(&k.Wait, r.Wait)
+		by(&k.Full, r.Full)
+		by(&k.Fill, r.Fill)
+		by(&k.Wide, r.Wide)
+		k.More, k.Toy = k.More || r.More, k.Toy || r.Toy
+	}
+	k.Hurt *= 1 + 0.06*float64(g.Perks[PerkClaws])
+	k.Fill /= 1 + 0.12*float64(g.Perks[PerkCharge])
+	if w == Shoulder {
+		k.Wait /= 1 + 0.12*float64(g.Perks[PerkCharge])
+	}
+	k.Full = math.Round(k.Full)
+	return k
+}
+
+// recharge fills up the weapons that are put away. The one in the paw has to wait.
+func (g *Game) recharge() {
+	p := &g.P
+	for w := Spray; w < Held; w++ {
+		if p.Rank[w] > 0 && p.Gun != w {
+			k := g.Arm(w)
+			p.Ammo[w] = math.Min(k.Full, p.Ammo[w]+k.Full/k.Fill*Tick)
+		}
+	}
+}

@@ -28,21 +28,13 @@ func (b *Bot) Play(g *Game) Input {
 	in := Input{Kind: 0.02, Hold: true}
 	if g.Phase == Choose {
 		in.Pick = 1
-		in.Yaw, in.Pitch = b.yaw, b.pitch
-		return in
-	}
-	if g.Phase == Shop {
-		for w := range Guns { // a new weapon first, and then whatever there is
-			if g.Can(w) && (in.Buy == 0 || p.Rank[w] == 0) {
-				in.Buy = int(w) + 1
+		for i, c := range g.Offer { // new weapons first, and then whatever comes first
+			if c.Weapon && p.Rank[c.N] == 0 {
+				in.Pick = i + 1
 			}
 		}
-		in.Shop = in.Buy == 0
 		in.Yaw, in.Pitch = b.yaw, b.pitch
 		return in
-	}
-	for w := range Guns {
-		in.Shop = in.Shop || g.Can(w)
 	}
 	if b.arena != g.Arena {
 		b.arena, b.map_, b.yaw = g.Arena, newGrid(g.Arena), g.Arena.Yaw
@@ -64,7 +56,7 @@ func (b *Bot) Play(g *Game) Input {
 		goal = g.Arena.Flap
 	}
 	for _, u := range g.Pickups {
-		if !g.Ready && u.Kind == Money || p.Hearts < p.Most {
+		if u.Kind == Fish && p.Hearts < p.Most {
 			goal = u.Pos
 		}
 	}
