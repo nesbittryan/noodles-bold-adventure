@@ -4,6 +4,7 @@ package main
 
 import (
 	"math"
+	"math/rand/v2"
 	"syscall/js"
 
 	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
@@ -11,7 +12,8 @@ import (
 )
 
 // tools are for trying things out. Open the page with #debug on the end of the address, and use them in the console:
-// noodles.go(2, 3) for the fourth wave on the moon, noodles.bot() to watch it play itself.
+// noodles.go("moon", 2, 5, 7) for the third place of a run, which is a moon, five minutes in, made from seed 7.
+// noodles.bot() plays by itself.
 func (a *app) tools() {
 	t := window.Get("Object").New()
 	add := func(name string, f func(x []js.Value) any) {
@@ -21,10 +23,8 @@ func (a *app) tools() {
 		if a.g == nil {
 			a.play()
 		}
-		a.g.Go(x[0].Int())
-		if len(x) > 1 {
-			a.g.Wave = x[1].Int()
-		}
+		a.g.N, a.g.Time = x[1].Int(), float64(x[2].Int())*60
+		a.g.Enter(game.Make(x[0].String(), rand.New(rand.NewPCG(uint64(x[3].Int()), 1))))
 		for w := range game.Guns {
 			a.g.P.Rank[w] = max(1, a.g.P.Rank[w])
 			a.g.P.Ammo[w] = a.g.Arm(w).Full
@@ -54,13 +54,16 @@ func (a *app) tools() {
 		a.g.Pickups = append(a.g.Pickups, &game.Pickup{Kind: game.Money, Coin: game.Coin(x[0].Int()), Pos: at})
 		return nil
 	})
-	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil }) // win this wave
+	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil }) // everybody goes
 	add("rich", func(x []js.Value) any {                         // so many of everything
 		for c := range a.g.P.Purse {
 			a.g.P.Purse[c] = x[0].Int()
 		}
 		return nil
 	})
+	add("open", func([]js.Value) any { a.g.Here, a.g.Boss = 1000, false; return nil }) // the flap
+	add("flap", func([]js.Value) any { f := a.g.Arena.Flap; return []any{f.X, f.Y, f.Z} })
+	add("nap", func([]js.Value) any { a.g.P.Hearts = 0; a.g.Nap(); return nil })
 	add("shop", func([]js.Value) any { a.in.Shop = true; return nil })
 	add("gun", func(x []js.Value) any { a.g.P.Gun = game.Gun(x[0].Int()); return nil })
 	add("hold", func([]js.Value) any { a.hold = true; return nil })
@@ -78,7 +81,7 @@ func (a *app) tools() {
 			return "title"
 		}
 		p := &a.g.P
-		return map[string]any{"arena": a.g.N, "wave": a.g.Wave, "phase": int(a.g.Phase), "hearts": p.Hearts, "score": a.g.Score, "x": p.Pos.X, "y": p.Pos.Y, "z": p.Pos.Z, "yaw": a.yaw, "pitch": a.pitch, "mode": int(a.mode), "gun": int(p.Gun), "foes": len(a.g.Foes), "time": a.g.Time, "locked": a.locked}
+		return map[string]any{"arena": a.g.N, "look": a.g.Arena.Look, "ready": a.g.Ready, "treats": a.treats, "earned": a.g.Treats, "phase": int(a.g.Phase), "hearts": p.Hearts, "score": a.g.Score, "x": p.Pos.X, "y": p.Pos.Y, "z": p.Pos.Z, "yaw": a.yaw, "pitch": a.pitch, "mode": int(a.mode), "gun": int(p.Gun), "foes": len(a.g.Foes), "time": a.g.Time, "locked": a.locked}
 	})
 	window.Set("noodles", t)
 }

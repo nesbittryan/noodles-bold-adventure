@@ -2,47 +2,80 @@ package game
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 )
 
-// run plays a whole game and says how it went.
-func run(t *testing.T, mood int, seed uint64) *Game {
+// run plays until the end, or for as long as anybody would.
+func run(t *testing.T, mood int, seed uint64, perks Perks) *Game {
 	t.Helper()
-	g := New(mood, seed)
+	g := New(mood, seed, perks)
 	b := &Bot{Shaky: 0.12, Slow: 3.5}
-	ends, hits := []float64{}, 0
-	for g.Phase != Won && g.Time < 45*60 && g.Naps < 25 {
-		if g.Phase == Lost {
-			g.Again()
-		}
+	places := []float64{}
+	for g.Phase != Lost && g.Time < 25*60 {
 		g.Step(b.Play(g))
 		for _, e := range g.Take() {
-			if e.Kind == Ouch {
-				hits++
-			}
 			if e.Kind == Enter {
-				ends = append(ends, math.Round(g.Time))
+				places = append(places, math.Round(g.Time))
 			}
 		}
 		if p := g.P.Pos; math.IsNaN(p.X+p.Y+p.Z) || math.Abs(p.X) > g.Arena.Half || p.Y > 40 {
 			t.Fatalf("the cat is at %v", p)
 		}
 	}
-	t.Logf("%s: phase %d, arena %d wave %d, %.0f s, %d naps, %d hits, score %d, best combo %d, arenas from %v, weapons %v, purse %v", g.Mood.Name, g.Phase, g.N, g.Wave, g.Time, g.Naps, hits, g.Score, g.Best, ends, g.P.Rank, g.P.Purse)
-	if g.Phase != Won {
-		for _, f := range g.Foes {
-			t.Logf("  left: %s at %v hp %.0f mode %d", FoeName(f.Kind), f.Pos, f.HP, f.Mode)
-		}
-		t.Error("it was not won")
-	}
+	t.Logf("%s: %.0f s, %d shooed, thief beaten %d times, score %d, %.0f treats, places from %v, weapons %v, purse %v", g.Mood.Name, g.Time, g.Shooed, g.Beat, g.Score, g.Treats, places, g.P.Rank, g.P.Purse)
 	return g
 }
 
-func TestCanBeWon(t *testing.T) {
-	for mood := range Moods {
-		for seed := range uint64(3) {
-			t.Run(Moods[mood].Name, func(t *testing.T) { t.Parallel(); run(t, mood, uint64(mood)*3+seed+1) })
+// A run should last a while, and end at some point. What was kept from earlier runs should help.
+func TestRuns(t *testing.T) {
+	const seeds = 5
+	var times [2][seeds]float64
+	t.Run("all", func(t *testing.T) {
+		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2}} {
+			for mood := range Moods {
+				for seed := range seeds {
+					t.Run(Moods[mood].Name, func(t *testing.T) {
+						t.Parallel()
+						g := run(t, mood, uint64(mood*10+seed+1), perks)
+						if mood == 1 {
+							times[k][seed] = g.Time
+						}
+						if mood > 0 && g.Phase != Lost {
+							t.Errorf("still going after %.0f s, in place %d, %d around", g.Time, g.N, len(g.Foes))
+						}
+					})
+				}
+			}
 		}
+	})
+	sum := func(k int) (s float64) {
+		for _, x := range times[k] {
+			s += x / seeds
+		}
+		return
+	}
+	t.Logf("Bold lasts %.0f s, and %.0f s with every perk", sum(0), sum(1))
+	if sum(0) < 150 || sum(1) < sum(0)*1.3 {
+		t.Error("that is not how long it should last")
+	}
+}
+
+func TestMake(t *testing.T) {
+	for _, look := range looks {
+		t.Run(look, func(t *testing.T) {
+			t.Parallel()
+			names, solids := map[string]bool{}, 0
+			for seed := range uint64(150) {
+				a := Make(look, rand.New(rand.NewPCG(seed, 1)))
+				if f := a.flaw(); f != "" {
+					t.Errorf("%d: %s", seed, f)
+				}
+				names[a.Name] = true
+				solids += len(a.Solids)
+			}
+			t.Logf("%d names, %d solids each", len(names), solids/150)
+		})
 	}
 }
 
@@ -83,7 +116,7 @@ func TestShop(t *testing.T) {
 func TestRecharge(t *testing.T) {
 	for w := Scatter; w < Guns; w++ {
 		g := empty()
-		g.P.Rank[w], g.P.Gun = 1, w
+		g.P.Rank[w], g.P.Gun, g.P.Ammo[w] = 1, w, 0
 		g.wait(2, Input{})
 		if g.P.Ammo[w] != 0 {
 			t.Errorf("%s filled up while it was held", Arms[w].Name)
@@ -105,10 +138,9 @@ func TestRecharge(t *testing.T) {
 }
 
 func empty() *Game {
-	g := New(1, 1)
-	g.Arena = &Arena{Half: 20, Gravity: 24, Waves: []string{"s"}, Start: V{}, Spawns: []V{{X: 15}}}
-	g.Arenas = []*Arena{g.Arena, g.Arena}
-	g.Go(0)
+	g := New(1, 1, Perks{})
+	g.Enter(&Arena{Half: 20, Gravity: 24, Start: V{}, Spawns: []V{{X: 15}}, Flap: V{Z: 19}})
+	g.next = 1e9 // nobody comes
 	return g
 }
 func (g *Game) wait(seconds float64, in Input) {
@@ -178,67 +210,14 @@ func TestShotsStopAtWalls(t *testing.T) {
 }
 
 func TestFallingCostsOneHeart(t *testing.T) {
-	g := New(1, 1)
-	g.Go(1)
+	g := New(1, 1, Perks{})
+	g.Enter(Make("roofs", g.rnd))
+	g.next = 1e9
 	g.wait(0.2, Input{})
-	g.P.Pos = V{X: 11, Y: 0, Z: 8}
+	g.P.Pos = V{X: 25.5, Y: -1, Z: 25.5}
 	was := g.P.Hearts
 	g.wait(2, Input{})
 	if g.P.Hearts != was-1 || g.P.Pos.Y < -0.1 {
 		t.Errorf("%d hearts of %d, at %v", g.P.Hearts, was, g.P.Pos)
-	}
-}
-
-// Everything that starts somewhere should start on firm ground, and be able to reach the cat.
-func TestArenas(t *testing.T) {
-	for _, a := range Arenas() {
-		g := newGrid(a)
-		g.aim(a, a.Start, 1.3)
-		for _, s := range a.Spawns {
-			if h := a.Height(s.X, s.Z); h != s.Y {
-				t.Errorf("%s: arriving at %v, but the ground is at %v", a.Name, s, h)
-			}
-			if g.steps[g.cell(a, s)] == unreached {
-				t.Errorf("%s: no way from %v to the start", a.Name, s)
-			}
-		}
-		for _, p := range a.Pads {
-			if h := a.Height(p.Pos.X, p.Pos.Z); h != p.Pos.Y {
-				t.Errorf("%s: a pad at %v, but the ground is at %v", a.Name, p.Pos, h)
-			}
-		}
-		for _, p := range []V{a.Start, a.Prize} {
-			if h := a.Height(p.X, p.Z); h != p.Y {
-				t.Errorf("%s: %v should be on the ground, at %v", a.Name, p, h)
-			}
-		}
-	}
-}
-
-// A gap that is only just too narrow would be a trap.
-func TestNoTraps(t *testing.T) {
-	for _, a := range Arenas() {
-		for i, s := range a.Solids {
-			for _, o := range a.Solids[i+1:] {
-				if s.Max.Y <= o.Min.Y || o.Max.Y <= s.Min.Y || math.Abs(s.Max.Y-o.Max.Y) > 90 {
-					continue
-				}
-				gap := 0.0
-				switch {
-				case s.Round && o.Round:
-					gap = s.Mid().Sub(o.Mid()).Flat().Len() - s.radius() - o.radius()
-				case s.Round:
-					gap, _ = o.apart(s.Mid().X, s.Mid().Z, s.radius())
-				case o.Round:
-					gap, _ = s.apart(o.Mid().X, o.Mid().Z, o.radius())
-				default:
-					dx, dz := math.Max(s.Min.X-o.Max.X, o.Min.X-s.Max.X), math.Max(s.Min.Z-o.Max.Z, o.Min.Z-s.Max.Z)
-					gap = math.Hypot(math.Max(dx, 0), math.Max(dz, 0))
-				}
-				if gap > 0.01 && gap < 1 {
-					t.Errorf("%s: only %.2f between a %s at %v and a %s at %v", a.Name, gap, s.Kind, s.Mid(), o.Kind, o.Mid())
-				}
-			}
-		}
 	}
 }

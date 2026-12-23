@@ -60,20 +60,20 @@ func (a *app) shop() {
 		for i := range game.Ranks[w] {
 			pips += map[bool]string{true: "<i class=on></i>", false: "<i></i>"}[i < rank]
 		}
-		name, about, price, state := "All done", "Nothing left to add", "", "done"
-		if r := g.Next(w); r != nil {
-			name, about, state = r.Name, r.About, "no"
-			if g.Can(w) {
-				state = "yes"
-			}
-			for c, n := range r.Price {
-				if n > 0 {
-					short := ""
-					if g.P.Purse[c] < n {
-						short = ` class="short"`
-					}
-					price += fmt.Sprintf("<span%s>%s%d</span>", short, coin(c), n)
+		if more := rank - len(game.Ranks[w]); more > 0 {
+			pips += "<b>+" + strconv.Itoa(more) + "</b>"
+		}
+		r, price, state := g.Next(w), "", "no"
+		if g.Can(w) {
+			state = "yes"
+		}
+		for c, n := range r.Price {
+			if n > 0 {
+				short := ""
+				if g.P.Purse[c] < n {
+					short = ` class="short"`
 				}
+				price += fmt.Sprintf("<span%s>%s%d</span>", short, coin(c), n)
 			}
 		}
 		top := game.Arms[w].Name
@@ -81,7 +81,7 @@ func (a *app) shop() {
 			top = "New weapon"
 		}
 		fmt.Fprintf(&b, `<button data-n="%d" class="%s"><kbd>%d</kbd><small>%s</small><svg class="gun" viewBox="0 0 100 50" stroke="#1b1a2e" stroke-width="3.500" stroke-linejoin="round" aria-hidden="true">%s</svg><div class="pips">%s</div><b>%s</b><span>%s</span><div class="purse">%s</div></button>`,
-			w+1, state, w+1, top, weapons[w], pips, name, about, price)
+			w+1, state, w+1, top, weapons[w], pips, r.Name, r.About, price)
 	}
 	html("goods", b.String())
 	html("have", purse(g.P.Purse))
@@ -125,23 +125,19 @@ func (a *app) hud(dt float64) {
 		fmt.Fprintf(&b, `<div class="%s"><span>%d</span><span>%s</span><b>%s</b>%s</div>`, on, i+1, w.Name, left, bar)
 	}
 	html("guns", b.String())
-	can := ""
-	for w := range game.Guns {
-		if g.Can(w) {
-			can = "<kbd>B</kbd> Shop"
-		}
+	shop := ""
+	if can(g) {
+		shop = "<kbd>B</kbd> Shop"
 	}
-	html("money", purse(p.Purse)+"<em>"+can+"</em>")
-	left := "Get ready"
+	html("money", purse(p.Purse)+"<span class=gold>"+treat+strconv.Itoa(int(g.Treats))+"</span><em>"+shop+"</em>")
+	left := "The flap opens in " + clock(math.Max(0, g.Opens()))
 	switch {
-	case g.Phase == game.Fight && g.Left() == 1:
-		left = "1 left to shoo out"
-	case g.Phase == game.Fight:
-		left = strconv.Itoa(g.Left()) + " left to shoo out"
-	case g.Phase == game.Leave:
-		left = "All clear"
+	case g.Ready:
+		left = "The flap is open"
+	case g.Boss:
+		left = "Shoo out the Thief"
 	}
-	html("where", fmt.Sprintf(`%s<small>Wave %d of %d</small><small>%s</small>`, g.Arena.Name, g.Wave+1, len(g.Arena.Waves), left))
+	html("where", fmt.Sprintf(`<b>%s</b>%s<small>%s</small>`, clock(g.Time), g.Arena.Name, left))
 	a.points += (float64(g.Score) - a.points) * math.Min(1, dt*9)
 	html("points", strconv.Itoa(int(math.Round(a.points))))
 	combo := ""
@@ -216,7 +212,7 @@ func (a *app) banner(big, small string, long float64) {
 // tips says what to press, the first time round.
 func (a *app) tips() {
 	g, text := a.g, ""
-	if g.N == 0 && g.Wave == 0 && g.Phase != game.Choose && g.Phase != game.Shop {
+	if g.N == 0 && g.Time < 45 && g.Phase != game.Choose && g.Phase != game.Shop {
 		switch {
 		case !a.did["run"]:
 			text = "<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to run, mouse or arrows to look"
@@ -227,8 +223,8 @@ func (a *app) tips() {
 		case !a.did["pounce"]:
 			text = "<kbd>E</kbd> or right click to pounce. Nothing can hurt you while you do"
 		}
-	} else if g.N == 0 && g.Wave > 0 && !a.did["shop"] && g.Phase == game.Ready {
-		text = "Press <kbd>B</kbd> at any time to spend what they drop"
+	} else if g.N == 0 && !a.did["shop"] && can(g) {
+		text = "Press <kbd>B</kbd> to spend what they dropped. The game waits"
 	} else if g.N == 0 && g.P.Rank[game.Scatter] > 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < 6 {
 		text = "Swap weapon with the wheel or <kbd>1</kbd> to <kbd>4</kbd>. What you put away fills up again"
 	} else if g.P.Gun == game.Hairball && g.P.Rank[game.Scatter] > 0 {
@@ -239,6 +235,16 @@ func (a *app) tips() {
 		show("tip", text != "")
 		find("#tip span").Set("innerHTML", text)
 	}
+}
+
+// can says whether there is anything to buy.
+func can(g *game.Game) bool {
+	for w := range game.Guns {
+		if g.Can(w) {
+			return true
+		}
+	}
+	return false
 }
 
 // radar shows who is around, with ahead at the top.
@@ -272,6 +278,10 @@ func (a *app) radar() {
 			c = [game.Coins]string{"#ffb84a", "#8fc4ff", "#ff9ad0", "#7df08a"}[u.Coin]
 		}
 		put(u.Pos, 6, c)
+	}
+	if g.Ready {
+		put(g.Arena.Flap, 13, "#1b1a2e")
+		put(g.Arena.Flap, 10, "#6fe0ff")
 	}
 	for _, f := range g.Foes {
 		size := 8.0

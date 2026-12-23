@@ -16,8 +16,6 @@ const (
 	Thief
 )
 
-var letters = map[rune]FoeKind{'s': Squirrel, 'p': Pigeon, 'h': Hedgehog, 'v': Vacuum, 'T': Thief}
-
 var facts = [...]struct {
 	Name     string
 	HP, R, H float64
@@ -28,7 +26,7 @@ var facts = [...]struct {
 	{"Pigeon", 22, 0.6, 1.0, 7.0, 120},
 	{"Hedgehog", 75, 0.7, 1.1, 3.0, 180},
 	{"Robot vacuum", 150, 0.95, 0.8, 4.2, 250},
-	{"The Thief", 2100, 1.75, 3.2, 5.0, 5000},
+	{"The Thief", 900, 1.75, 3.2, 5.0, 3000},
 }
 
 type Mode int
@@ -74,7 +72,7 @@ func (f *Foe) Mid() V {
 
 func (g *Game) addFoe(kind FoeKind, at V) *Foe {
 	k := facts[kind]
-	f := &Foe{Kind: kind, HP: k.HP * g.Mood.Tough * (1 + 0.12*float64(g.N)), Body: Body{Pos: at, R: k.R, H: k.H, Step: 0.45}, Age: g.chance() * 9, Wait: 1 + g.chance()*1.5, side: 1, last: at}
+	f := &Foe{Kind: kind, HP: k.HP * g.Mood.Tough * (1 + 0.11*g.Threat()), Body: Body{Pos: at, R: k.R, H: k.H, Step: 0.45}, Age: g.chance() * 9, Wait: 1 + g.chance()*1.5, side: 1, last: at}
 	f.Full = f.HP
 	f.Yaw = vec.Yaw(g.P.Pos.Sub(at))
 	if g.chance() < 0.5 {
@@ -101,7 +99,6 @@ func (g *Game) Pose(kind FoeKind, at V, m Mode) {
 
 // Shoo sends everybody away at once.
 func (g *Game) Shoo() {
-	g.queue = nil
 	for _, f := range g.Foes {
 		f.HP = 0
 	}
@@ -153,7 +150,13 @@ func (g *Game) tidy() {
 		if f.HP > 0 {
 			continue
 		}
-		boss = boss || f.Kind == Thief
+		if f.Kind == Thief {
+			boss = true
+			g.Boss = false
+			g.Beat++
+			g.Treats += 10 * g.Mood.Treats
+			g.say(Event{Kind: Beaten, At: f.Mid()})
+		}
 		g.Shooed++
 		g.Combo++
 		g.ComboFor = 3.2
@@ -174,7 +177,10 @@ func (g *Game) tidy() {
 		for _, f := range g.Foes {
 			g.say(Event{Kind: Gone, At: f.Mid(), Foe: f.Kind})
 		}
-		g.Foes, g.queue = nil, nil
+		for _, f := range g.Foes {
+			g.drop(f)
+		}
+		g.Foes = nil
 	}
 }
 
@@ -421,7 +427,7 @@ func (g *Game) thief(f *Foe, flat V, far, speed, face float64) (float64, float64
 		for i, k := range more {
 			g.addFoe(k, g.Arena.Spawns[(i+1)%len(g.Arena.Spawns)])
 		}
-		g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: g.Arena.Prize})
+		g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: g.Arena.Middle})
 	}
 	switch f.Mode {
 	case Walk:

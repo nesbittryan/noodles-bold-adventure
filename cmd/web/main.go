@@ -30,7 +30,7 @@ type app struct {
 	canvas js.Value
 	dish   js.Value
 	g      *game.Game
-	arenas []*game.Arena
+	porch  *game.Arena
 	scene  art.Scene
 	world  art.Batch
 	paws   art.Batch
@@ -38,6 +38,9 @@ type app struct {
 
 	mode       mode
 	mood       int
+	perks      game.Perks
+	treats     int
+	banked     int // how many of this run are already counted
 	keys       map[string]bool
 	in         game.Input
 	yaw, pitch float64
@@ -73,7 +76,7 @@ type app struct {
 }
 
 func main() {
-	a := &app{canvas: el("game"), keys: map[string]bool{}, did: map[string]bool{}, sharp: 1, arenas: game.Arenas()}
+	a := &app{canvas: el("game"), keys: map[string]bool{}, did: map[string]bool{}, sharp: 1, porch: game.Porch()}
 	var err error
 	if a.screen, err = gl.Open(a.canvas); err != nil {
 		el("load").Set("textContent", "Sorry, "+err.Error()+".")
@@ -82,6 +85,7 @@ func main() {
 	a.debug = window.Get("location").Get("hash").String() == "#debug"
 	a.sound = newSpeaker()
 	a.mood = int(vec.Clamp(loadNumber("mood", 1), 0, 2))
+	a.remember()
 	a.settings()
 	a.menus()
 	a.controls()
@@ -166,18 +170,20 @@ func (a *app) menus() {
 	click("play", a.play)
 	click("settings", func() { a.sheet("Settings", false) })
 	click("resume", a.resume)
-	click("again", func() { a.g.Again(); a.arrive(); a.resume() })
+	click("again", a.play)
 	click("quit", a.home)
 	click("home", a.home)
-	click("next", func() {
-		if a.g.Phase == game.Won {
-			a.play()
-			return
+	click("next", a.play)
+	click("open", a.basket)
+	click("spend", a.basket)
+	click("shut", func() { show("basket", false); a.press() })
+	on(el("perks"), "click", func(e js.Value) {
+		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
+			i, _ := strconv.Atoi(b.Get("dataset").Get("n").String())
+			a.spend(i)
 		}
-		a.g.Again()
-		a.arrive()
-		a.resume()
 	})
+	on(window, "pagehide", func(js.Value) { a.bank() })
 	on(el("cards"), "click", func(e js.Value) {
 		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
 			a.in.Pick, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
@@ -193,9 +199,12 @@ func (a *app) press() {
 		list.Index(i).Call("setAttribute", "aria-pressed", i == a.mood)
 	}
 	best := ""
-	if x := loadNumber("best"+strconv.Itoa(a.mood), 0); x > 0 {
-		best = "Best score: " + strconv.Itoa(int(x))
+	if x := loadNumber("long"+strconv.Itoa(a.mood), 0); x > 0 {
+		best = "Best: " + clock(x) + ", " + strconv.Itoa(int(loadNumber("run"+strconv.Itoa(a.mood), 0))) + " points"
 	}
+	n := strconv.Itoa(a.treats)
+	html("open", "Cat basket "+treat+n)
+	html("spend", "Cat basket "+treat+n)
 	html("best", best)
 }
 
@@ -208,13 +217,18 @@ func (a *app) sheet(name string, inGame bool) {
 	el("resume").Call("focus")
 }
 
+// clock writes seconds the way people do.
+func clock(s float64) string { return fmt.Sprintf("%d:%02d", int(s)/60, int(s)%60) }
+
 // home goes back to the first screen.
 func (a *app) home() {
-	a.mode, a.g = title, nil
+	a.mode = title
 	a.letGo()
-	a.setStage(a.arenas[0])
+	a.bank()
+	a.g = nil
+	a.setStage(a.porch)
 	a.scene = art.Scene{}
-	for _, id := range []string{"hud", "pause", "over", "offer", "shop", "boss"} {
+	for _, id := range []string{"hud", "pause", "basket", "over", "offer", "shop", "boss"} {
 		show(id, false)
 	}
 	a.boss = false
@@ -226,19 +240,20 @@ func (a *app) home() {
 }
 
 func (a *app) setStage(to *game.Arena) {
-	if a.stage != nil && a.stage.Look == to.Look {
+	if a.stage == to {
 		return
 	}
 	a.stage = to
 	var b art.Batch
 	art.Stage(&b, to)
-	a.screen.Stage(&b, art.Looks[to.Look], to.Half)
+	a.screen.Stage(&b, art.LookOf(to), to.Half)
 	a.lamps = b.Lights
 }
 
 func (a *app) play() {
 	a.sound.wake()
-	a.g = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()))
+	a.bank()
+	a.g, a.banked = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()), a.perks), 0
 	a.points = 0
 	a.did = map[string]bool{}
 	a.arrive()
@@ -536,7 +551,7 @@ func (a *app) pass(now float64) {
 	case over, title:
 		a.scene.Pass(dt)
 	}
-	if a.g == nil || (a.mode == over && a.g.Phase == game.Won) {
+	if a.g == nil {
 		a.drawHome()
 		return
 	}
@@ -665,24 +680,32 @@ func (a *app) tell(e game.Event) {
 		there("roll")
 	case game.Arrive:
 		there("arrive")
-	case game.Wave:
-		here("wave")
-		if g.N == len(g.Arenas)-1 && g.LastWave() {
-			a.banner("The Thief!", "When it runs into something, it needs a moment. So do not stand still", 3.4)
-		} else {
-			a.banner("Wave "+strconv.Itoa(e.N), "", 1.5)
+		if name := game.FoeName(e.Foe); !a.did[name] {
+			a.did[name] = e.Foe != game.Thief
+			if e.Foe != game.Squirrel {
+				a.banner(name+"!", [...]string{game.Pigeon: "It hangs still before it swoops. Pounce aside", game.Hedgehog: "It curls up before it rolls. Get out of the way",
+					game.Vacuum: "It never stops, and it pulls you in. Keep away", game.Thief: "When it runs into something, it needs a moment. So do not stand still"}[e.Foe], 3)
+			}
 		}
-	case game.Clear:
+	case game.Open:
 		here("clear")
-		a.banner("All clear!", "", 1.6)
+		a.banner("The cat flap is open!", "Go through for a new place and an upgrade, or stay a little longer", 3.4)
+	case game.Beaten:
+		here("win")
+		a.bank()
+		a.banner("The Thief runs off!", "It dropped some of everything, and ten golden treats. It will be back", 3.4)
+	case game.Again:
+		here("got")
+		a.banner("Spare life!", "", 2)
 	case game.Offer:
 		here("offer")
-		a.button = false
+		a.button, a.bannerFor = false, 0
 		a.offer()
 	case game.Picked:
 		here("picked")
 		show("offer", false)
 		a.last = 0
+		a.welcome()
 	case game.Opened:
 		here("offer")
 		a.letGo()
@@ -695,9 +718,11 @@ func (a *app) tell(e game.Event) {
 	case game.Closed:
 		show("shop", false)
 		a.last = 0
+		a.welcome()
 	case game.Enter:
 		a.arrive()
-		a.banner(e.Text, g.Arena.Line, 3.6)
+		a.bank()
+		a.welcome()
 	case game.Slam:
 		there("slam")
 	case game.Call:
@@ -708,53 +733,51 @@ func (a *app) tell(e game.Event) {
 		there("zap")
 	case game.Nap:
 		here("nap")
-		a.end("Time for a nap!", "You keep every upgrade you found. The arena starts over, and it costs a quarter of your points.", "Try again")
-	case game.Win:
-		here("win")
-		a.end("You got it all back!", "Every toy, every treat, and the good laser pointer. The Thief says it is not upset about it. It is VERY upset about it.", "Play again")
-		a.setStage(a.arenas[0])
-		a.sound.sing("title")
+		a.end()
 	}
 }
 
-func (a *app) end(big, small, button string) {
+// welcome says where this is, just after arriving.
+func (a *app) welcome() {
+	if a.g.Here > 0.5 {
+		return
+	}
+	line := map[string]string{"garden": "They are after the treats. Shoo them out!", "roofs": "Mind the gaps. Falling costs a heart",
+		"moon": "Everything falls slowly up here. Aim where they will be", "oak": "They all live here, and they do not like visitors"}[a.g.Arena.Look]
+	if a.g.Boss {
+		line = "Somebody is hiding here. Shoo out the Thief to open the flap"
+	}
+	a.banner(a.g.Arena.Name, line, 3.6)
+}
+
+// end shows how it went.
+func (a *app) end() {
 	a.mode = over
 	a.letGo()
 	show("hud", false)
-	g := a.g
-	find("#over h2").Set("textContent", big)
-	key := "best" + strconv.Itoa(a.mood)
-	if g.Phase == game.Won {
-		if float64(g.Score) > loadNumber(key, 0) {
-			save(key, strconv.Itoa(g.Score))
-			small += " That is your best score yet!"
-		}
+	g, n := a.g, strconv.Itoa(a.mood)
+	small := "Everything starts over, but the golden treats are yours to keep. Spend them in the cat basket."
+	if g.Time > loadNumber("long"+n, 0) {
+		save("long"+n, num(g.Time))
+		small = "That is the longest you have ever lasted! " + small
 	}
+	if float64(g.Score) > loadNumber("run"+n, 0) {
+		save("run"+n, strconv.Itoa(g.Score))
+	}
+	a.bank()
+	find("#over h2").Set("textContent", "Time for a nap!")
 	find("#over p").Set("textContent", small)
 	fact := func(k, v string) string { return "<div><b>" + v + "</b>" + k + "</div>" }
-	find("#over .facts").Set("innerHTML", fact("Points", strconv.Itoa(g.Score))+fact("Shooed out", strconv.Itoa(g.Shooed))+
-		fact("Best combo", strconv.Itoa(g.Best))+fact("Naps", strconv.Itoa(g.Naps))+fact("Time", fmt.Sprintf("%d:%02d", int(g.Time)/60, int(g.Time)%60)))
-	el("next").Set("textContent", button)
-	class("over", "win", g.Phase == game.Won)
+	find("#over .facts").Set("innerHTML", fact("Survived", clock(g.Time))+fact("Golden treats", "+"+strconv.Itoa(int(g.Treats)))+fact("Points", strconv.Itoa(g.Score))+
+		fact("Shooed out", strconv.Itoa(g.Shooed))+fact("Places", strconv.Itoa(g.N+1))+fact("Best combo", strconv.Itoa(g.Best)))
+	a.press()
 	show("over", true)
 }
 
 // drawHome shows Noodle on the tree stump.
 func (a *app) drawHome() {
 	a.world.Clear()
-	won, glee := a.g != nil, 0.0
-	if won {
-		glee = 0.9
-	}
-	art.Cat(art.NewPen(&a.world).At(0.25, 1, 1.35).Yaw(math.Pi+0.3+math.Sin(a.t*0.4)*0.06).Size(1.42), a.t, glee)
-	if won {
-		if a.frame%70 == 0 {
-			a.scene.Tell(game.Event{Kind: game.Win, At: game.V{Y: 2, Z: 0.5}})
-		}
-		quiet := *a.g
-		quiet.Foes, quiet.Shots, quiet.Pickups, quiet.Arena = nil, nil, nil, a.stage
-		a.scene.Draw(&a.world, &quiet, a.t)
-	}
+	art.Cat(art.NewPen(&a.world).At(0.25, 1, 1.35).Yaw(math.Pi+0.3+math.Sin(a.t*0.4)*0.06).Size(1.42), a.t, 0)
 	wide := float64(a.screen.W) / float64(a.screen.H)
 	aside := -1.55 * vec.Clamp(wide-0.9, 0, 0.9) / 0.9
 	at := vec.Ident.At(aside+math.Sin(a.t*0.23)*0.18, 2.05+math.Sin(a.t*0.31)*0.06, 5.9).Yaw(0.0).Pitch(-0.09)

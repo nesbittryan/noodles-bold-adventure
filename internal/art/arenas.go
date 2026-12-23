@@ -23,15 +23,37 @@ type Look struct {
 	Ink                  Color
 }
 
-var Looks = map[string]Look{
-	"garden": {Zenith: 0x3f8fe0, Mid: 0x86c5f4, Horizon: 0xdff3fb, Sun: v(0.45, 0.8, 0.38), Sunlight: 0xfff0cf, Bright: 1.38, Sky: 0xa9d2ff, Ground: 0x7f9c68, Ambient: 0.56, Fog: 0xcfeaf5, Haze: 0.0085, Clouds: 1, Ink: 0x1b1a2e},
-	"roofs":  {Zenith: 0x0f1238, Mid: 0x33296b, Horizon: 0xa8508c, Sun: v(-0.42, 0.62, -0.55), Sunlight: 0xaec0ff, Bright: 0.85, Sky: 0x6a72d8, Ground: 0x9a4c8a, Ambient: 0.6, Fog: 0x553472, Haze: 0.011, Stars: 0.8, Clouds: 0.25, Disc: v(-0.42, 0.42, -0.72), DiscKind: 1, Ink: 0x0c0b1e},
-	"moon":   {Zenith: 0x04040f, Mid: 0x0a0b22, Horizon: 0x1d1c40, Sun: v(0.62, 0.55, 0.3), Sunlight: 0xfff6e6, Bright: 1.75, Sky: 0x6d78b8, Ground: 0x6a6a8c, Ambient: 0.42, Fog: 0x17172f, Haze: 0.004, Stars: 1, Disc: v(-0.35, 0.36, -0.8), DiscKind: 2, Ink: 0x0c0c1c},
-	"oak":    {Zenith: 0x5b3f8f, Mid: 0xd9707e, Horizon: 0xffc677, Sun: v(-0.55, 0.42, -0.6), Sunlight: 0xffc98a, Bright: 1.6, Sky: 0xc79ad0, Ground: 0xb8764a, Ambient: 0.6, Fog: 0xe8a07c, Haze: 0.0055, Clouds: 0.9, Disc: v(-0.6, 0.2, -0.75), DiscKind: 3, Ink: 0x23162a},
+// looks has three times of day for every kind of place.
+var looks = map[string][game.Lights]Look{
+	"garden": {
+		{Zenith: 0x3f8fe0, Mid: 0x86c5f4, Horizon: 0xdff3fb, Sun: v(0.45, 0.8, 0.38), Sunlight: 0xfff0cf, Bright: 1.38, Sky: 0xa9d2ff, Ground: 0x7f9c68, Ambient: 0.56, Fog: 0xcfeaf5, Haze: 0.0085, Clouds: 1, Ink: 0x1b1a2e},
+		{Zenith: 0x4a4f9c, Mid: 0xe08a78, Horizon: 0xffd08a, Sun: v(-0.6, 0.38, 0.45), Sunlight: 0xffc07a, Bright: 1.55, Sky: 0xb49ad0, Ground: 0xa08a58, Ambient: 0.6, Fog: 0xf0b48a, Haze: 0.0075, Clouds: 1, Ink: 0x23162e},
+		{Zenith: 0x0b1a3f, Mid: 0x1f4470, Horizon: 0x4a86a0, Sun: v(0.4, 0.7, -0.5), Sunlight: 0xb4d4ff, Bright: 0.95, Sky: 0x5a86c8, Ground: 0x3f6a5a, Ambient: 0.62, Fog: 0x2f5a78, Haze: 0.0095, Stars: 0.9, Clouds: 0.2, Disc: v(0.4, 0.42, -0.75), DiscKind: 1, Ink: 0x0a1024},
+	},
+	"roofs": {
+		{Zenith: 0x0f1238, Mid: 0x33296b, Horizon: 0xa8508c, Sun: v(-0.42, 0.62, -0.55), Sunlight: 0xaec0ff, Bright: 0.85, Sky: 0x6a72d8, Ground: 0x9a4c8a, Ambient: 0.6, Fog: 0x553472, Haze: 0.011, Stars: 0.8, Clouds: 0.25, Disc: v(-0.42, 0.42, -0.72), DiscKind: 1, Ink: 0x0c0b1e},
+		{Zenith: 0x4a6ac0, Mid: 0xf0a0a8, Horizon: 0xffe0a8, Sun: v(0.6, 0.4, -0.5), Sunlight: 0xffd8a0, Bright: 1.35, Sky: 0xb0b4f0, Ground: 0xb08098, Ambient: 0.62, Fog: 0xf0b8b0, Haze: 0.009, Clouds: 1, Disc: v(0.62, 0.16, -0.75), DiscKind: 3, Ink: 0x231a38},
+		{Zenith: 0x081c26, Mid: 0x0f4a50, Horizon: 0x2fa08a, Sun: v(0.3, 0.75, 0.45), Sunlight: 0xa8ffe8, Bright: 0.8, Sky: 0x4aa0a8, Ground: 0x3a6a8a, Ambient: 0.62, Fog: 0x164a52, Haze: 0.013, Stars: 0.5, Clouds: 0.5, Ink: 0x06141c},
+	},
+	"moon": {
+		{Zenith: 0x04040f, Mid: 0x0a0b22, Horizon: 0x1d1c40, Sun: v(0.62, 0.55, 0.3), Sunlight: 0xfff6e6, Bright: 1.75, Sky: 0x6d78b8, Ground: 0x6a6a8c, Ambient: 0.42, Fog: 0x17172f, Haze: 0.004, Stars: 1, Disc: v(-0.35, 0.36, -0.8), DiscKind: 2, Ink: 0x0c0c1c},
+		{Zenith: 0x12040a, Mid: 0x2a0c18, Horizon: 0x5a2420, Sun: v(-0.6, 0.45, 0.35), Sunlight: 0xffb48a, Bright: 1.65, Sky: 0x9a6078, Ground: 0x8a5048, Ambient: 0.45, Fog: 0x32141c, Haze: 0.005, Stars: 1, Disc: v(0.45, 0.3, -0.8), DiscKind: 1, Ink: 0x1a0810},
+		{Zenith: 0x030c14, Mid: 0x082430, Horizon: 0x14506a, Sun: v(0.2, 0.5, -0.65), Sunlight: 0xc8f0ff, Bright: 1.5, Sky: 0x4a9ab8, Ground: 0x4a6a9a, Ambient: 0.48, Fog: 0x0c2c3c, Haze: 0.005, Stars: 1, Disc: v(0.1, 0.45, -0.8), DiscKind: 2, Ink: 0x061018},
+	},
+	"oak": {
+		{Zenith: 0x5b3f8f, Mid: 0xd9707e, Horizon: 0xffc677, Sun: v(-0.55, 0.42, -0.6), Sunlight: 0xffc98a, Bright: 1.6, Sky: 0xc79ad0, Ground: 0xb8764a, Ambient: 0.6, Fog: 0xe8a07c, Haze: 0.0055, Clouds: 0.9, Disc: v(-0.6, 0.2, -0.75), DiscKind: 3, Ink: 0x23162a},
+		{Zenith: 0x4a8ad0, Mid: 0xa8d0f0, Horizon: 0xfff0d0, Sun: v(0.5, 0.75, 0.3), Sunlight: 0xffe8b8, Bright: 1.5, Sky: 0xb8d0f0, Ground: 0xb89058, Ambient: 0.55, Fog: 0xf0dcb8, Haze: 0.006, Clouds: 1, Ink: 0x2a1a20},
+		{Zenith: 0x140e2c, Mid: 0x3a2458, Horizon: 0x7a4a78, Sun: v(-0.4, 0.65, -0.45), Sunlight: 0xc8b8ff, Bright: 1.05, Sky: 0x7a68b8, Ground: 0x7a4a58, Ambient: 0.62, Fog: 0x4a305c, Haze: 0.01, Stars: 0.9, Clouds: 0.2, Disc: v(-0.45, 0.4, -0.75), DiscKind: 1, Ink: 0x120a1e},
+	},
 }
+
+// LookOf is the sky and the light of an arena.
+func LookOf(a *game.Arena) Look { return looks[a.Look][a.Light] }
 
 // Stage draws everything in an arena that never moves.
 func Stage(b *Batch, a *game.Arena) {
+	seed = a.Seed
+	defer func() { seed = 0 }()
 	p := NewPen(b).Inked(0.03)
 	for i, s := range a.Solids {
 		solid(p, a, s, i)
@@ -278,9 +300,9 @@ func solid(p Pen, a *game.Arena, s game.Solid, n int) {
 		for i := range 5 {
 			k := float64(i)/4*2 - 1
 			if h.X > h.Z {
-				at.Of(Metal).Box(k*(h.X-0.05), h.Y+0.05, 0, 0.05, h.Y-0.03, h.Z+0.02, 0xe8ecf5)
+				at.Of(Metal).Box(k*(h.X-0.05), h.Y+0.05, 0, 0.05, h.Y-0.02, h.Z+0.05, 0xe8ecf5)
 			} else {
-				at.Of(Metal).Box(0, h.Y+0.05, k*(h.Z-0.05), h.X+0.02, h.Y-0.03, 0.05, 0xe8ecf5)
+				at.Of(Metal).Box(0, h.Y+0.05, k*(h.Z-0.05), h.X+0.05, h.Y-0.02, 0.05, 0xe8ecf5)
 			}
 		}
 	case "trunk":
@@ -404,9 +426,9 @@ func tree(p Pen, x, z, h float64, n int, c, d Color) {
 
 func garden(p Pen, a *game.Arena) {
 	p.Of(Grass).Box(0, -0.5, 0, 90, 0.5, 90, 0x5f9f4c)
-	grass(p, a, 16000, 0x47893c, 0x86bd58)
+	grass(p, a, int(33*a.Half*a.Half), 0x47893c, 0x86bd58)
 	for i := range 90 {
-		x, z := (hash(i*2+900)*2-1)*21, (hash(i*2+901)*2-1)*21
+		x, z := (hash(i*2+900)*2-1)*(a.Half-1), (hash(i*2+901)*2-1)*(a.Half-1)
 		if free(a, x, z, 0.6) {
 			if i%4 == 0 {
 				p.Of(Stone).Ball(x, 0.02, z, 0.2+0.15*hash(i), 0.12, 0.2, 0xb9b9c4)
@@ -416,7 +438,7 @@ func garden(p Pen, a *game.Arena) {
 		}
 	}
 	// home
-	h := p.Inked(0.05).At(6, 0, 37)
+	h := p.Inked(0.05).At(6, 0, a.Half+15)
 	h.Of(Brick).Box(0, 8, 4, 19, 9, 5, 0xe9cfa6)
 	h.Of(Wood).At(0, 17, 2).Pitch(0.6).Box(0, 2.6, 0, 20.5, 0.35, 5.4, 0xb5523f)
 	for i := range 4 {
@@ -437,13 +459,13 @@ func garden(p Pen, a *game.Arena) {
 	h.Of(Metal).Ball(5.8, 3.4, -1.4, 0.16, 0.16, 0.16, 0xf7d23e)
 	for i := range 40 { // the fence next door, and the trees behind it
 		x := -40 + float64(i)*2
-		p.Of(Wood).Box(x, 3.2, -28, 0.85, 3.2, 0.15, 0xf0e2c4)
-		p.Of(Wood).Cone(x, 6.8, -28, 0.85, 0.45, 0xf0e2c4)
+		p.Of(Wood).Box(x, 3.2, -a.Half-6, 0.85, 3.2, 0.15, 0xf0e2c4)
+		p.Of(Wood).Cone(x, 6.8, -a.Half-6, 0.85, 0.45, 0xf0e2c4)
 	}
 	for i := range 34 {
 		t := float64(i) / 34 * 2 * math.Pi
-		q := 38 + 16*hash(i)
-		if x, z := math.Sin(t)*q, -math.Cos(t)*q; z < 26 {
+		q := a.Half + 16 + 16*hash(i)
+		if x, z := math.Sin(t)*q, -math.Cos(t)*q; z < a.Half+4 {
 			tree(p, x, z, 11+7*hash(i*3), i, 0x3f8a42, 0x86c95a)
 		}
 	}
@@ -455,7 +477,7 @@ func garden(p Pen, a *game.Arena) {
 
 func city(p Pen, a *game.Arena) {
 	for i := range 130 {
-		t, q := float64(i)*2.4, 40+math.Sqrt(float64(i))*8.5
+		t, q := float64(i)*2.4, a.Half+17+math.Sqrt(float64(i))*8.5
 		w, d, h := 4+4*hash(i), 4+4*hash(i+500), -16+34*hash(i*3)*math.Min(1, q/80)
 		x, z := math.Cos(t)*q, math.Sin(t)*q
 		c := Color(0x2c2a5c).Mix(0x5a3f7a, hash(i*7))
@@ -488,16 +510,22 @@ func city(p Pen, a *game.Arena) {
 		}
 		p.B.Lights = append(p.B.Lights, Light{At: q.M.On(v(0, 0, -4)), Color: c.RGB(), Far: 26})
 	}
-	sign(-6, 9, -36, math.Pi, 0xff6fa8, true)
-	sign(37, 8, 4, -math.Pi/2, 0xffb04a, false)
-	sign(-37, 10, -6, math.Pi/2, 0x7a9cff, true)
+	sign(-6, 9, -a.Half-12, math.Pi, 0xff6fa8, true)
+	sign(a.Half+13, 8, 4, -math.Pi/2, 0xffb04a, false)
+	sign(-a.Half-13, 10, -6, math.Pi/2, 0x7a9cff, true)
 	// a line of washing
-	from, to := v(-12, 6, -14), v(14, 6, -14)
+	var on game.Solid
+	for _, s := range a.Solids {
+		if s.Kind == "roof" {
+			on = s
+		}
+	}
+	from, to := v(on.Min.X+0.3, on.Max.Y+4.6, on.Max.Z-0.3), v(on.Max.X-0.3, on.Max.Y+4.6, on.Max.Z-0.3)
 	for _, e := range []V{from, to} {
-		p.Of(Metal).Rod(v(e.X, 1, e.Z), e, 0.07, 0x8a86a8)
+		p.Of(Metal).Rod(v(e.X, on.Max.Y, e.Z), e, 0.07, 0x8a86a8)
 	}
 	for i := range 20 {
-		k := func(i int) V { t := float64(i) / 20; return from.To(to, t).Up(-4 * 0.5 * t * (1 - t)) }
+		k := func(i int) V { t := float64(i) / 20; return from.To(to, t).Up(-2 * t * (1 - t)) }
 		p.Rod(k(i), k(i+1), 0.02, 0xe8e4f5)
 		if i%3 == 1 {
 			q := k(i)
@@ -510,14 +538,14 @@ func city(p Pen, a *game.Arena) {
 func space(p Pen, a *game.Arena) {
 	p.Of(Regolith).Box(0, -0.5, 0, 140, 0.5, 140, 0xb0b1c9)
 	for i := range 26 { // craters
-		x, z, r := (hash(i*2+40)*2-1)*22, (hash(i*2+41)*2-1)*22, 0.7+1.6*hash(i*3)
+		x, z, r := (hash(i*2+40)*2-1)*(a.Half-3), (hash(i*2+41)*2-1)*(a.Half-3), 0.7+1.6*hash(i*3)
 		if free(a, x, z, r) {
 			p.Of(Regolith).Ring(x, -0.04, z, r, 1.9, 0xb9bace)
 			p.Of(Regolith).Can(x, 0.004, z, r*0.93, 0.008, 0x86879f)
 		}
 	}
 	for i := range 120 {
-		x, z := (hash(i*2+300)*2-1)*24, (hash(i*2+301)*2-1)*24
+		x, z := (hash(i*2+300)*2-1)*(a.Half-1), (hash(i*2+301)*2-1)*(a.Half-1)
 		if free(a, x, z, 0.3) {
 			q := 0.08 + 0.2*hash(i)*hash(i+3)
 			p.Of(Stone).Yaw(float64(i)).Soft(x*math.Cos(float64(i))+z*math.Sin(float64(i)), q*0.4, -x*math.Sin(float64(i))+z*math.Cos(float64(i)), q, q*0.7, q*1.2, 0x9a9bb5)
@@ -529,7 +557,7 @@ func space(p Pen, a *game.Arena) {
 		p.Of(Regolith).Soft(math.Cos(t)*q, -2, math.Sin(t)*q, 14, 6+13*hash(i*5), 12, 0x8a8ba8)
 	}
 	// somebody was here before
-	f := p.Inked(0.03).At(5, 0, 7)
+	f := p.Inked(0.03).At(a.Middle.X+1.5, a.Middle.Y, a.Middle.Z)
 	f.Of(Metal).Rod(v(0, 0, 0), v(0, 3.2, 0), 0.045, 0xe8ecf5)
 	f.Of(Cloth).Box(0.85, 2.6, 0, 0.8, 0.5, 0.03, 0xff7f9f)
 	for i := range 4 {
@@ -541,15 +569,15 @@ func space(p Pen, a *game.Arena) {
 
 func woods(p Pen, a *game.Arena) {
 	p.Of(Grass).Box(0, -0.5, 0, 90, 0.5, 90, 0xb59a48)
-	grass(p, a, 12000, 0x9a8a3a, 0xe0b04f)
+	grass(p, a, int(21*a.Half*a.Half), 0x9a8a3a, 0xe0b04f)
 	for i := range 700 { // leaves on the ground
-		x, z := (hash(i*2+70)*2-1)*23, (hash(i*2+71)*2-1)*23
+		x, z := (hash(i*2+70)*2-1)*(a.Half-1), (hash(i*2+71)*2-1)*(a.Half-1)
 		if free(a, x, z, 0.1) {
 			p.Of(Leaves).At(x, 0.03+0.03*hash(i), z).Yaw(hash(i)*6).Roll(hash(i+1)*0.6-0.3).Ball(0, 0, 0, 0.14, 0.012, 0.09, []Color{0xe0662f, 0xf2a83f, 0xc9432f, 0xf7d060}[i%4])
 		}
 	}
 	for i := range 40 {
-		x, z := (hash(i*2+170)*2-1)*22, (hash(i*2+171)*2-1)*22
+		x, z := (hash(i*2+170)*2-1)*(a.Half-2), (hash(i*2+171)*2-1)*(a.Half-2)
 		if free(a, x, z, 0.4) {
 			for k := range 3 {
 				toadstool(p.At(x+hash(i+k)*0.6, 0, z+hash(i*3+k)*0.6), 0.12+0.14*hash(i*5+k), []Color{0xe8483f, 0xe8c79a}[i%2])
@@ -558,11 +586,16 @@ func woods(p Pen, a *game.Arena) {
 	}
 	for i := range 60 {
 		t := float64(i) / 60 * 2 * math.Pi
-		q := 31 + 26*hash(i)
+		q := a.Half + 8 + 26*hash(i)
 		tree(p, math.Sin(t)*q, -math.Cos(t)*q, 13+10*hash(i*3), i, 0xa8442f, 0xf0a040)
 	}
 	// everything it has taken, in heaps by the door
 	h := p.Inked(0.025)
+	for _, s := range a.Solids {
+		if s.Kind == "trunk" {
+			h = h.At(s.Mid().X, 0, s.Mid().Z+2)
+		}
+	}
 	for i := range 26 {
 		s := 1.0
 		if i%2 == 0 {
