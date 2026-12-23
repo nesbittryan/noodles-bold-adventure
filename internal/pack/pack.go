@@ -69,12 +69,16 @@ func Page(root string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	font, err := os.ReadFile(filepath.Join(root, "web", "fredoka.woff2"))
-	if err != nil {
-		return nil, err
+	var fonts [2]string
+	for i, name := range []string{"chakra-petch-500.woff2", "chakra-petch-700.woff2"} {
+		b, err := os.ReadFile(filepath.Join(root, "web", name))
+		if err != nil {
+			return nil, err
+		}
+		fonts[i] = base64.StdEncoding.EncodeToString(b)
 	}
 	return []byte(strings.NewReplacer(
-		"{{FONT}}", base64.StdEncoding.EncodeToString(font),
+		"{{FONT}}", fonts[0], "{{BOLD}}", fonts[1],
 		"{{EXEC}}", string(glue),
 		"{{WASM}}", base64.StdEncoding.EncodeToString(small.Bytes()),
 	).Replace(string(page))), nil

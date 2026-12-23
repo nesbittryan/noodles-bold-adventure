@@ -1,0 +1,195 @@
+package game
+
+import "math"
+
+// Coin is what they drop. Each kind of animal has its own, and each weapon wants mostly one of them.
+type Coin int
+
+const (
+	Nut Coin = iota
+	Feather
+	Quill
+	Battery
+	Coins
+)
+
+type Purse [Coins]int
+
+var CoinNames = [Coins]string{"Acorns", "Feathers", "Quills", "Batteries"}
+
+// drops is what each of them leaves behind, and how much of it.
+var drops = [...]struct {
+	Coin Coin
+	N    int
+}{Squirrel: {Nut, 1}, Pigeon: {Feather, 1}, Hedgehog: {Quill, 2}, Vacuum: {Battery, 2}, Thief: {}}
+
+// Rank is one thing to buy for a weapon. The numbers multiply what it had before, and 0 leaves it as it was.
+type Rank struct {
+	Name, About string
+	Price       Purse
+	Hurt, Wait  float64
+	Full, Fill  float64 // how much it holds, and how long that takes to come back
+	Wide        float64 // how far a bang reaches
+	More        bool    // the special thing that only this weapon can do, see fire
+}
+
+// Ranks are bought in this order. The first one is the weapon itself.
+var Ranks = [Guns][]Rank{
+	Hairball: {
+		{Name: "Hairballs"},
+		{Name: "Thicker fluff", About: "Every hit does half as much again", Price: Purse{Nut: 5}, Hurt: 1.5},
+		{Name: "Quick paws", About: "Throw them a third faster", Price: Purse{Nut: 10, Feather: 4}, Wait: 0.75},
+		{Name: "Two at a time", About: "Throw a pair with every throw", Price: Purse{Nut: 18, Quill: 6}, More: true},
+	},
+	Scatter: {
+		{Name: "Fluff blaster", About: "A big burst of fluff. Best up close", Price: Purse{Nut: 5, Feather: 2}},
+		{Name: "Bigger tins", About: "Holds half as much again, and refills faster", Price: Purse{Nut: 4, Feather: 7}, Full: 1.5, Fill: 0.8},
+		{Name: "Packed tight", About: "Every hit does half as much again", Price: Purse{Feather: 10}, Hurt: 1.5},
+		{Name: "Fluff storm", About: "Half as many bits again in every burst", Price: Purse{Feather: 12, Battery: 5}, More: true},
+	},
+	Yarn: {
+		{Name: "Yarn launcher", About: "It bounces, then goes off. Good for crowds", Price: Purse{Nut: 6, Quill: 8}},
+		{Name: "Bigger bang", About: "Reaches a third further", Price: Purse{Quill: 8}, Wide: 1.33},
+		{Name: "Spare wool", About: "Holds half as much again, and refills faster", Price: Purse{Feather: 5, Quill: 8}, Full: 1.5, Fill: 0.8},
+		{Name: "Double knit", About: "Launches two at once", Price: Purse{Quill: 10, Battery: 6}, More: true},
+	},
+	Laser: {
+		{Name: "Laser pointer", About: "Keep the dot on them", Price: Purse{Feather: 5, Battery: 10}},
+		{Name: "Brighter dot", About: "Every hit does half as much again", Price: Purse{Battery: 7}, Hurt: 1.5},
+		{Name: "Fresh batteries", About: "Holds half as much again, and refills faster", Price: Purse{Nut: 6, Battery: 7}, Full: 1.5, Fill: 0.8},
+		{Name: "Right through", About: "The beam hits everyone in its way", Price: Purse{Quill: 8, Battery: 8}, More: true},
+	},
+}
+
+// Arm is a weapon with everything that was bought for it.
+func (g *Game) Arm(w Gun) gunFacts {
+	k := Arms[w]
+	by := func(to *float64, much float64) {
+		if much > 0 {
+			*to *= much
+		}
+	}
+	for _, r := range Ranks[w][:g.P.Rank[w]] {
+		by(&k.Hurt, r.Hurt)
+		by(&k.Wait, r.Wait)
+		by(&k.Full, r.Full)
+		by(&k.Fill, r.Fill)
+		by(&k.Wide, r.Wide)
+		k.More = k.More || r.More
+	}
+	k.Full = math.Round(k.Full)
+	return k
+}
+
+// Next is what can be bought for a weapon now, or nil when it has everything.
+func (g *Game) Next(w Gun) *Rank {
+	if n := g.P.Rank[w]; n < len(Ranks[w]) {
+		return &Ranks[w][n]
+	}
+	return nil
+}
+
+// Can says whether there is enough for the next thing for a weapon.
+func (g *Game) Can(w Gun) bool {
+	r := g.Next(w)
+	if r == nil {
+		return false
+	}
+	for c, n := range r.Price {
+		if g.P.Purse[c] < n {
+			return false
+		}
+	}
+	return true
+}
+
+func (g *Game) buy(w Gun) {
+	if w < 0 || w >= Guns || !g.Can(w) {
+		g.say(Event{Kind: Dry})
+		return
+	}
+	p, r := &g.P, g.Next(w)
+	for c, n := range r.Price {
+		p.Purse[c] -= n
+	}
+	p.Rank[w]++
+	p.Ammo[w] = g.Arm(w).Full
+	if p.Rank[w] == 1 {
+		p.Gun = w
+	}
+	g.say(Event{Kind: Bought, N: int(w), Text: r.Name})
+}
+
+// open stops the clock and shows the shop. Afterwards the game goes on with what it was doing.
+func (g *Game) open(next Phase, clock float64) {
+	g.afterShop, g.shopClock = next, clock
+	g.phase(Shop)
+	g.say(Event{Kind: Opened})
+}
+
+func (g *Game) shop(in Input) {
+	if g.Clock < 0.3 { // whatever was pressed was meant for something else
+		return
+	}
+	if in.Buy > 0 {
+		g.buy(Gun(in.Buy - 1))
+	}
+	if in.Shop {
+		for w := range Guns {
+			g.seen[w] = g.P.Rank[w]
+			if g.Can(w) {
+				g.seen[w]++
+			}
+		}
+		g.phase(g.afterShop)
+		g.Clock = g.shopClock
+		g.say(Event{Kind: Closed})
+	}
+}
+
+// visit goes to the shop if there is something new to buy, and otherwise straight on.
+func (g *Game) visit(next Phase) {
+	for w := range Guns {
+		if g.Can(w) && g.seen[w] <= g.P.Rank[w] {
+			g.open(next, 0)
+			return
+		}
+	}
+	g.phase(next)
+}
+
+// drop leaves something behind where somebody was.
+func (g *Game) drop(f *Foe) {
+	d := drops[f.Kind]
+	for range d.N {
+		if f.Pos.Y < -1 { // too far down to fetch
+			g.P.Purse[d.Coin]++
+			continue
+		}
+		at := f.Pos.Add(V{X: g.spread(0.5), Y: 0.8, Z: g.spread(0.5)})
+		g.Pickups = append(g.Pickups, &Pickup{Kind: Money, Coin: d.Coin, Pos: at, Vel: 5 + g.spread(1)})
+	}
+}
+
+// sweep picks up everything that is still lying around, so that nothing is lost when a wave ends.
+func (g *Game) sweep() {
+	for _, u := range g.Pickups {
+		if u.Kind == Money {
+			u.gone = true
+			g.P.Purse[u.Coin]++
+			g.say(Event{Kind: Got, At: u.Pos, N: int(u.Coin)})
+		}
+	}
+	g.Pickups = keep(g.Pickups, func(u *Pickup) bool { return !u.gone })
+}
+
+// recharge fills up the weapons that are put away. The one in the paw has to wait.
+func (g *Game) recharge() {
+	p := &g.P
+	for w := Scatter; w < Guns; w++ {
+		if p.Rank[w] > 0 && p.Gun != w {
+			k := g.Arm(w)
+			p.Ammo[w] = math.Min(k.Full, p.Ammo[w]+k.Full/k.Fill*Tick)
+		}
+	}
+}

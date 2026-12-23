@@ -7,6 +7,7 @@ import (
 	"syscall/js"
 
 	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
+	"github.com/nesbittryan/noodles-bold-adventure/internal/vec"
 )
 
 // tools are for trying things out. Open the page with #debug on the end of the address, and use them in the console:
@@ -25,7 +26,8 @@ func (a *app) tools() {
 			a.g.Wave = x[1].Int()
 		}
 		for w := range game.Guns {
-			a.g.P.Has[w], a.g.P.Ammo[w] = true, a.g.Holds(w)
+			a.g.P.Rank[w] = max(1, a.g.P.Rank[w])
+			a.g.P.Ammo[w] = a.g.Arm(w).Full
 		}
 		return nil
 	})
@@ -47,7 +49,19 @@ func (a *app) tools() {
 		a.g.Pose(game.FoeKind(x[0].Int()), a.g.P.Pos.Add(d), game.Mode(x[2].Int()))
 		return nil
 	})
+	add("coin", func(x []js.Value) any { // something to pick up, so far ahead and to the side
+		at := a.g.P.Pos.Add(vec.Dir(a.yaw, 0).Mul(x[1].Float())).Add(vec.Dir(a.yaw+math.Pi/2, 0).Mul(x[2].Float()))
+		a.g.Pickups = append(a.g.Pickups, &game.Pickup{Kind: game.Money, Coin: game.Coin(x[0].Int()), Pos: at})
+		return nil
+	})
 	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil }) // win this wave
+	add("rich", func(x []js.Value) any {                         // so many of everything
+		for c := range a.g.P.Purse {
+			a.g.P.Purse[c] = x[0].Int()
+		}
+		return nil
+	})
+	add("shop", func([]js.Value) any { a.in.Shop = true; return nil })
 	add("gun", func(x []js.Value) any { a.g.P.Gun = game.Gun(x[0].Int()); return nil })
 	add("hold", func([]js.Value) any { a.hold = true; return nil })
 	add("pass", func(x []js.Value) any { // move on by so many seconds, and draw once

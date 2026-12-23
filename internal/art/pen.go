@@ -13,13 +13,23 @@ type V = vec.V
 type Mesh int
 
 const (
-	Ball Mesh = iota // one across from the middle, like all of them
-	Soft             // a box with very round corners
+	Ball Mesh = iota // a cut stone, one across from the middle, like most of them
+	Soft             // a box with its edges cut off
 	Box
-	Can  // an upright cylinder
-	Cone // points up
+	Can  // an upright pillar
+	Cone // a spike that points up
 	Ring // lies flat
 	Blade
+	// The parts of Noodle, and what is painted on them.
+	Head
+	Blaze
+	Iris
+	Slit
+	Glint
+	Chest
+	Bib
+	Haunch
+	Foot
 	Glow // always faces you, and adds light. Only in Batch.Glows
 	Meshes
 )

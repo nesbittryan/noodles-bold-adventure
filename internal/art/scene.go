@@ -87,7 +87,7 @@ func (s *Scene) Tell(e game.Event) {
 		s.flashes = append(s.flashes, flash{at: at, r: 1.7 * big, color: 0xfff0c0, end: 0.2}, flash{at: at, r: 2 * big, color: 0xffffff, end: 0.3, ring: true})
 	case game.Boom:
 		s.burst(at, 30, 11, 0.16, 0.8, 12, Wool, Ball, 0xff6f91, 0xffa9c0, 0xffffff)
-		s.flashes = append(s.flashes, flash{at: at, r: 4.2, color: 0xffb070, end: 0.28}, flash{at: at, r: 3.8, color: 0xffd0e0, end: 0.35, ring: true})
+		s.flashes = append(s.flashes, flash{at: at, r: float64(e.N) * 0.11, color: 0xffb070, end: 0.28}, flash{at: at, r: float64(e.N) * 0.1, color: 0xffd0e0, end: 0.35, ring: true})
 		s.Shake = math.Max(s.Shake, 0.35)
 	case game.Arrive:
 		s.burst(at, 14, 4.5, 0.18, 0.6, -1, Fur, Ball, 0xffffff, 0xd9e8c4)
@@ -104,7 +104,9 @@ func (s *Scene) Tell(e game.Event) {
 		}
 	case game.Bounce:
 		s.burst(at.Up(0.3), 10, 5, 0.09, 0.5, 6, Lit, Ball, 0xffe26a, 0x8fe8ff)
-	case game.Eat, game.Got:
+	case game.Got:
+		s.burst(at.Up(0.4), 5, 3, 0.06, 0.35, 2, Lit, Ball, coins[e.N], 0xffffff)
+	case game.Eat:
 		s.burst(at.Up(0.4), 14, 4, 0.08, 0.5, 2, Lit, Ball, 0xffe26a, 0xffffff, 0x8fe8a0)
 	case game.Slam:
 		s.Shake = 1
@@ -242,26 +244,39 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 func pickup(p Pen, u *game.Pickup, t float64) {
 	y := 0.55 + math.Sin(t*2.6+u.Pos.X)*0.1
 	q := p.At(u.Pos.X, u.Pos.Y+y, u.Pos.Z).Yaw(t * 1.8).Inked(ink)
-	c := Color(0x8fe8ff)
-	switch u.Kind {
-	case game.Fish:
-		c = 0xffa9b8
+	if u.Kind == game.Fish {
 		fish(q, 0.42, 0xff8f7a)
-	case game.Refill:
-		c = 0xffe28a
-		q.Of(Wool).Ball(0, 0, 0, 0.3, 0.3, 0.3, 0xffb84a)
-		q.Of(Wool).Roll(0.5).Ring(0, 0, 0, 0.29, 0.5, 0xffd88a)
-	case game.Weapon:
-		c = hairs[u.Gun]
-		weapon(q.At(0, 0.35, 0).Size(1.7), u.Gun, 0, t, false)
-		for i := range 2 {
-			p.Of(Lit).At(u.Pos.X, u.Pos.Y+0.06+float64(i)*0.05, u.Pos.Z).Ring(0, 0, 0, 1.1-0.2*float64(i)+0.06*math.Sin(t*4), 0.35, c)
-		}
-		if len(p.B.Lights) < 4 {
-			p.B.Lights = append(p.B.Lights, Light{At: u.Pos.Up(1.4), Color: c.RGB(), Far: 7})
-		}
+		p.Light(u.Pos.Up(y), 1.1, 0xffa9b8, 0.35)
+		return
 	}
-	p.Light(u.Pos.Up(y), 1.1, c, 0.35)
+	c := coins[u.Coin]
+	coin(q.Roll(0.25), u.Coin)
+	p.Light(u.Pos.Up(y), 0.85, c, 0.4)
+}
+
+var coins = [game.Coins]Color{0xffb84a, 0x8fc4ff, 0xff9ad0, 0x7df08a}
+
+// coin is what an animal leaves behind.
+func coin(p Pen, c game.Coin) {
+	bare := p
+	bare.Ink = 0
+	switch c {
+	case game.Nut:
+		Acorn(p, 0.24)
+	case game.Feather:
+		p.Of(Cloth).Pitch(0.15).Ball(0, 0.04, 0, 0.13, 0.36, 0.035, coins[c])
+		bare.Rod(v(0, -0.42, 0), v(0, 0.3, 0), 0.022, 0xffffff)
+	case game.Quill: // three of them, tied together
+		for i := range 3 {
+			k := float64(i - 1)
+			p.Thorn(v(k*0.05, -0.28, 0), v(k*0.2, 0.36-math.Abs(k)*0.08, 0), 0.07, Color(0xf6e2bb))
+		}
+		p.Can(0, -0.12, 0, 0.13, 0.05, coins[c])
+	case game.Battery:
+		p.Of(Metal).Can(0, -0.05, 0, 0.16, 0.24, 0x3a3f52)
+		p.Can(0, 0.08, 0, 0.168, 0.09, coins[c])
+		p.Of(Metal).Can(0, 0.23, 0, 0.07, 0.05, 0xf0f3fa)
+	}
 }
 
 func (s *Scene) shot(p Pen, o *game.Shot, t float64) {
@@ -351,7 +366,6 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	if p.Gun != s.gun {
 		s.gun, s.Swap = p.Gun, 1
 	}
-	k := Coats[p.Hero.ID]
 	pen := NewPen(b)
 	pen.M = m
 	fast := math.Min(1, p.Vel.Flat().Len()/9)
@@ -365,10 +379,11 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	weapon(hand, p.Gun, s.Kick, t, true)
 	arm := func(from, to V) {
 		q := pen.Of(Fur).Inked(0.0055)
-		q.Rod(from, to.To(from, 0.12), 0.075, k.Fur)
-		q.Ball(to.X, to.Y, to.Z, 0.088, 0.082, 0.1, k.Paw)
+		q.Rod(from, to.To(from, 0.1), 0.058, noodleFur)
+		q.Rod(to.To(from, 0.2), to.To(from, 0.06), 0.066, noodlePaw)
+		q.Shape(Foot, to.X, to.Y, to.Z, 0.068, 0.055, 0.09, noodlePaw)
 		for i := range 3 { // toes
-			q.Ball(to.X-0.045+float64(i)*0.045, to.Y+0.03, to.Z-0.075, 0.032, 0.034, 0.038, k.Paw)
+			q.Shape(Foot, to.X-0.044+float64(i)*0.044, to.Y-0.012, to.Z-0.09, 0.021, 0.034, 0.03, noodlePaw)
 		}
 	}
 	grip := hand.M.On(v(0.02, -0.1, 0.12))

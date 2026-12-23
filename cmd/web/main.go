@@ -36,18 +36,17 @@ type app struct {
 	paws   art.Batch
 	bot    *game.Bot
 
-	mode          mode
-	hero, mood    int
-	style, styled int // chosen, and the one on the screen
-	keys          map[string]bool
-	in            game.Input
-	yaw, pitch    float64
-	spin          float64
-	mouse         bool // the mouse is being used to look, and not the arrows
-	locked        bool
-	refused       int
-	button        bool
-	edge          float64 // where the mouse is, when the browser will not let go of it
+	mode       mode
+	mood       int
+	keys       map[string]bool
+	in         game.Input
+	yaw, pitch float64
+	spin       float64
+	mouse      bool // the mouse is being used to look, and not the arrows
+	locked     bool
+	refused    int
+	button     bool
+	edge       float64 // where the mouse is, when the browser will not let go of it
 
 	last, spare, t float64
 	frame          int
@@ -82,10 +81,7 @@ func main() {
 	}
 	a.debug = window.Get("location").Get("hash").String() == "#debug"
 	a.sound = newSpeaker()
-	a.hero = int(vec.Clamp(loadNumber("hero", 0), 0, 2))
 	a.mood = int(vec.Clamp(loadNumber("mood", 1), 0, 2))
-	a.style = int(vec.Clamp(loadNumber("style", 0), 0, float64(len(art.Styles)-1)))
-	a.restyle()
 	a.settings()
 	a.menus()
 	a.controls()
@@ -148,36 +144,25 @@ func (a *app) settings() {
 
 func (a *app) menus() {
 	list := ""
-	for i, h := range game.Heroes {
-		list += fmt.Sprintf(`<button data-n="%d">%s<small>%s</small></button>`, i, h.Name, h.About)
-	}
-	el("heroes").Set("innerHTML", list)
-	list = ""
 	for i, m := range game.Moods {
 		list += fmt.Sprintf(`<button data-n="%d">%s<small>%s</small></button>`, i, m.Name, []string{"Take it easy", "As it should be", "Double points"}[i])
 	}
 	el("moods").Set("innerHTML", list)
-	list = ""
-	for i, s := range art.Styles {
-		list += fmt.Sprintf(`<button data-n="%d">%s<small>%s</small></button>`, i, s.Name, s.About)
-	}
-	el("styles").Set("innerHTML", list)
-	choose := func(id string, to *int) {
-		on(el(id), "click", func(e js.Value) {
-			b := e.Get("target").Call("closest", "button")
-			if !b.Truthy() {
-				return
-			}
-			*to, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
-			save(map[string]string{"heroes": "hero", "moods": "mood", "styles": "style"}[id], strconv.Itoa(*to))
+	on(el("moods"), "click", func(e js.Value) {
+		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
+			a.mood, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
+			save("mood", strconv.Itoa(a.mood))
 			a.press()
-			a.restyle()
 			a.sound.play("pick", 1, 0)
-		})
-	}
-	choose("heroes", &a.hero)
-	choose("moods", &a.mood)
-	choose("styles", &a.style)
+		}
+	})
+	on(el("goods"), "click", func(e js.Value) {
+		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
+			a.in.Buy, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
+			a.chosen = a.in.Buy - 1
+		}
+	})
+	click("leave", a.leave)
 	click("play", a.play)
 	click("settings", func() { a.sheet("Settings", false) })
 	click("resume", a.resume)
@@ -203,11 +188,9 @@ func (a *app) menus() {
 
 // press shows which buttons are chosen.
 func (a *app) press() {
-	for id, n := range map[string]int{"heroes": a.hero, "moods": a.mood, "styles": a.style} {
-		list := el(id).Get("children")
-		for i := range list.Length() {
-			list.Index(i).Call("setAttribute", "aria-pressed", i == n)
-		}
+	list := el("moods").Get("children")
+	for i := range list.Length() {
+		list.Index(i).Call("setAttribute", "aria-pressed", i == a.mood)
 	}
 	best := ""
 	if x := loadNumber("best"+strconv.Itoa(a.mood), 0); x > 0 {
@@ -231,7 +214,7 @@ func (a *app) home() {
 	a.letGo()
 	a.setStage(a.arenas[0])
 	a.scene = art.Scene{}
-	for _, id := range []string{"hud", "pause", "over", "offer", "boss"} {
+	for _, id := range []string{"hud", "pause", "over", "offer", "shop", "boss"} {
 		show(id, false)
 	}
 	a.boss = false
@@ -240,19 +223,6 @@ func (a *app) home() {
 	a.sound.hush = false
 	a.sound.levels()
 	a.sound.sing("title")
-}
-
-// restyle draws everything in the style that is chosen, if it is not already.
-func (a *app) restyle() {
-	if a.styled == a.style {
-		return
-	}
-	a.styled = a.style
-	a.screen.Style(art.Styles[a.style])
-	if now := a.stage; now != nil {
-		a.stage = nil
-		a.setStage(now)
-	}
 }
 
 func (a *app) setStage(to *game.Arena) {
@@ -268,7 +238,7 @@ func (a *app) setStage(to *game.Arena) {
 
 func (a *app) play() {
 	a.sound.wake()
-	a.g = game.New(a.hero, a.mood, uint64(window.Get("Date").Call("now").Float()))
+	a.g = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()))
 	a.points = 0
 	a.did = map[string]bool{}
 	a.arrive()
@@ -278,6 +248,7 @@ func (a *app) play() {
 // arrive is called whenever an arena begins.
 func (a *app) arrive() {
 	show("offer", false)
+	show("shop", false)
 	a.setStage(a.g.Arena)
 	a.scene = art.Scene{Swap: 1}
 	a.yaw, a.pitch, a.spin = a.g.Arena.Yaw, 0, 0
@@ -297,7 +268,9 @@ func (a *app) resume() {
 	show("hud", true)
 	a.sound.hush = false
 	a.sound.levels()
-	a.lock()
+	if a.g.Phase != game.Shop { // the mouse is for clicking there
+		a.lock()
+	}
 }
 
 func (a *app) pause() {
@@ -365,6 +338,10 @@ func (a *app) controls() {
 			a.choosing(code)
 			return
 		}
+		if a.g.Phase == game.Shop {
+			a.shopping(code)
+			return
+		}
 		switch code {
 		case "Space":
 			a.in.Jump = true
@@ -378,12 +355,9 @@ func (a *app) controls() {
 			a.swap(1)
 		case "Escape", "KeyP":
 			a.pause()
-		case "KeyV": // the next style, to compare them on the spot
-			a.style = (a.style + 1) % len(art.Styles)
-			save("style", strconv.Itoa(a.style))
-			a.restyle()
-			a.press()
-			a.banner(art.Styles[a.style].Name, "", 1.2)
+		case "KeyB":
+			a.in.Shop = true
+			a.did["shop"] = true
 		case "KeyM":
 			a.sound.Music, a.sound.Loud = 0, 0
 			for id, x := range map[string]*float64{"loud": &a.sound.Loud, "song": &a.sound.Music} {
@@ -407,13 +381,13 @@ func (a *app) controls() {
 		a.locked = doc.Get("pointerLockElement").Equal(a.canvas)
 		if a.locked {
 			a.refused = 0
-		} else if was {
+		} else if was && (a.g == nil || a.g.Phase != game.Shop) {
 			a.pause() // Esc lets go of the mouse
 		}
 	})
 	on(a.canvas, "mousedown", func(e js.Value) {
 		a.sound.wake()
-		if a.mode != playing {
+		if a.mode != playing || a.g.Phase == game.Shop {
 			return
 		}
 		e.Call("preventDefault")
@@ -447,9 +421,12 @@ func (a *app) controls() {
 			if a.slid += dx; a.locked && math.Abs(a.slid) > 110 {
 				a.chosen = int(vec.Clamp(float64(a.chosen)+math.Copysign(1, a.slid), 0, float64(len(a.g.Offer)-1)))
 				a.slid = 0
-				a.point()
+				a.point("cards")
 				a.sound.play("pick", 0.6, 0)
 			}
+			return
+		}
+		if a.g.Phase == game.Shop {
 			return
 		}
 		a.mouse = true
@@ -464,7 +441,7 @@ func (a *app) controls() {
 	opt := map[string]any{"passive": false}
 	a.canvas.Call("addEventListener", "wheel", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		args[0].Call("preventDefault")
-		if a.mode == playing && a.t-a.wheeled > 0.09 {
+		if a.mode == playing && a.g.Phase != game.Shop && a.t-a.wheeled > 0.09 {
 			a.wheeled = a.t
 			a.swap(int(math.Copysign(1, args[0].Get("deltaY").Float())))
 		}
@@ -481,7 +458,7 @@ func (a *app) swap(by int) {
 	p := &a.g.P
 	for i := 1; i <= int(game.Guns); i++ {
 		k := (int(p.Gun) + by*i + 4*int(game.Guns)) % int(game.Guns)
-		if p.Has[k] && (k == 0 || p.Ammo[k] > 0) {
+		if p.Rank[k] > 0 && (k == 0 || p.Ammo[k] >= 1) {
 			a.in.Swap = k + 1
 			return
 		}
@@ -502,7 +479,32 @@ func (a *app) choosing(code string) {
 	case "Escape", "KeyP":
 		a.pause()
 	}
-	a.point()
+	a.point("cards")
+}
+
+// leave goes out of the shop, and back to the game.
+func (a *app) leave() {
+	a.in.Shop = true
+	a.lock()
+}
+
+func (a *app) shopping(code string) {
+	switch code {
+	case "Digit1", "Digit2", "Digit3", "Digit4":
+		a.chosen = int(code[5]-'0') - 1
+		a.in.Buy = a.chosen + 1
+	case "ArrowLeft", "KeyA":
+		a.chosen = max(0, a.chosen-1)
+	case "ArrowRight", "KeyD":
+		a.chosen = min(int(game.Guns)-1, a.chosen+1)
+	case "Space", "Enter":
+		a.in.Buy = a.chosen + 1
+	case "KeyB", "Escape":
+		a.leave()
+	case "KeyP":
+		a.pause()
+	}
+	a.point("goods")
 }
 
 func (a *app) down(codes ...string) float64 {
@@ -568,7 +570,7 @@ func (a *app) advance(dt float64) {
 	if a.edge != 0 {
 		turn += a.edge
 	}
-	if g.Phase != game.Choose {
+	if g.Phase != game.Choose && g.Phase != game.Shop {
 		a.spin += (turn - a.spin) * math.Min(1, dt*10)
 		a.yaw += a.spin * 2.9 * dt
 		a.pitch = vec.Clamp(a.pitch+tilt*1.7*dt, -1.5, 1.5)
@@ -596,7 +598,7 @@ func (a *app) advance(dt float64) {
 			a.yaw, a.pitch = in.Yaw, in.Pitch
 		}
 		g.Step(*in)
-		in.Jump, in.Dash, in.Swap, in.Pick = false, false, 0, 0
+		in.Jump, in.Dash, in.Swap, in.Pick, in.Buy, in.Shop = false, false, 0, 0, 0, false
 		for _, e := range g.Take() {
 			a.tell(e)
 		}
@@ -654,10 +656,7 @@ func (a *app) tell(e game.Event) {
 	case game.Eat:
 		here("eat")
 	case game.Got:
-		here("got")
-		if e.N >= 0 {
-			a.banner(e.Text+"!", [...]string{"", "Best up close", "It bounces, then it goes off. Aim at their feet, or your own", "Keep the dot on them"}[e.N], 2.6)
-		}
+		here("coin")
 	case game.Throw:
 		there("throw")
 	case game.Warn:
@@ -683,6 +682,18 @@ func (a *app) tell(e game.Event) {
 	case game.Picked:
 		here("picked")
 		show("offer", false)
+		a.last = 0
+	case game.Opened:
+		here("offer")
+		a.letGo()
+		a.chosen, a.bannerFor = 0, 0
+		a.shop()
+		show("shop", true)
+	case game.Bought:
+		here("buy")
+		a.shop()
+	case game.Closed:
+		show("shop", false)
 		a.last = 0
 	case game.Enter:
 		a.arrive()
@@ -728,22 +739,14 @@ func (a *app) end(big, small, button string) {
 	show("over", true)
 }
 
-// drawHome shows the three of them on the tree stump.
+// drawHome shows Noodle on the tree stump.
 func (a *app) drawHome() {
 	a.world.Clear()
-	won := a.g != nil
-	p := art.NewPen(&a.world)
-	for i, h := range game.Heroes {
-		x, z, glee := float64(i-1)*1.3, 0.7, 0.0
-		if i == a.hero {
-			z = 1.5
-			glee = 0.35
-		}
-		if won {
-			glee = 0.9
-		}
-		art.Cat(p.At(x, 1, z).Yaw(math.Pi-x*0.16), h.ID, a.t+float64(i)*1.7, glee)
+	won, glee := a.g != nil, 0.0
+	if won {
+		glee = 0.9
 	}
+	art.Cat(art.NewPen(&a.world).At(0.25, 1, 1.35).Yaw(math.Pi+0.3+math.Sin(a.t*0.4)*0.06).Size(1.42), a.t, glee)
 	if won {
 		if a.frame%70 == 0 {
 			a.scene.Tell(game.Event{Kind: game.Win, At: game.V{Y: 2, Z: 0.5}})

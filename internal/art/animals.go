@@ -4,128 +4,81 @@ import (
 	"math"
 
 	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
-	"github.com/nesbittryan/noodles-bold-adventure/internal/vec"
 )
 
 const ink = 0.022
 
-// Coat is what one of the three is wearing, all year round.
-type Coat struct {
-	Fur, Shade, Paw, Belly, Eye, Ear Color
+// The coat Noodle is wearing, all year round.
+const (
+	noodleFur  Color = 0x34344f
+	noodleDark Color = 0x24243a
+	noodlePaw  Color = 0xfbf6f0
+	noodleEye  Color = 0xf7d22c
+	noodleEar  Color = 0xf08a9a
+)
+
+// paint puts a patch on the shape that it was cut from, just in front of it.
+func (p Pen) paint(mesh Mesh, layer int, c Color) {
+	p.Ink = 0
+	p.Shape(mesh, 0, 0, -0.003*float64(layer), 1, 1, 1, c)
 }
 
-var Coats = map[string]Coat{
-	"noodle": {0x34344f, 0x232338, 0xfbf6f0, 0xfbf6f0, 0xf2cf2e, 0xf08a9a},
-	"tagoh":  {0xfaf4ee, 0x9a98a4, 0xfcd3d6, 0xffffff, 0x1d1a2b, 0xf79aa8},
-	"pup":    {0xf0dcbb, 0xd2b48c, 0xffffff, 0xfffaf2, 0x1d1a2b, 0xf9c9cb},
-}
-
-// Cat draws one of the three sitting up and looking at whoever is there. Glee makes it bounce.
-func Cat(p Pen, id string, t, glee float64) {
-	k := Coats[id]
-	p = p.Inked(ink).Of(Fur)
-	hop := math.Abs(math.Sin(t*6)) * 0.25 * glee
-	p = p.At(0, hop, 0)
-	breath := math.Sin(t*2.2) * 0.012
-	// body
-	p.Soft(0, 0.42, 0.08, 0.36+breath, 0.44, 0.36, k.Fur)
-	p.Ball(0, 0.22, 0.14, 0.44, 0.27, 0.42, k.Fur)
-	q := p
-	q.Ink = 0
-	q.Ball(0, 0.5, -0.17, 0.2, 0.3, 0.14, k.Belly)
+// Cat draws Noodle sitting up and looking at whoever is there. Glee makes it bounce.
+func Cat(p Pen, t, glee float64) {
+	p = p.Inked(ink*0.8).Of(Fur).At(0, math.Abs(math.Sin(t*6))*0.25*glee, 0)
+	breath := math.Sin(t*2.2) * 0.01
+	p.Shape(Chest, 0, 0, 0, 1+breath, 1+breath*0.5, 1+breath, noodleFur)
+	p.paint(Bib, 1, noodlePaw)
 	for _, s := range []float64{-1, 1} {
-		p.Rod(v(s*0.15, 0.42, -0.2), v(s*0.17, 0.08, -0.32), 0.095, k.Fur)
-		p.Ball(s*0.17, 0.075, -0.37, 0.115, 0.08, 0.15, k.Paw)
-		p.Ball(s*0.36, 0.08, -0.13, 0.13, 0.085, 0.2, k.Paw)
+		p.Shape(Haunch, s*0.165, 0, 0.07, 1, 1, 1, noodleFur)
+		p.Rod(v(s*0.1, 0.52, -0.13), v(s*0.105, 0.27, -0.2), 0.072, noodleFur)
+		p.Rod(v(s*0.105, 0.29, -0.195), v(s*0.11, 0.05, -0.225), 0.056, noodleFur)
+		p.Shape(Foot, s*0.112, 0.055, -0.27, 0.078, 0.055, 0.115, noodlePaw)
+		p.Shape(Foot, s*0.235, 0.05, -0.1, 0.08, 0.05, 0.14, noodlePaw)
 	}
-	// tail
-	tip := k.Fur
-	if id == "tagoh" {
-		tip = k.Shade
+	// the tail comes round the side and stands up, with a white tip
+	at := func(a float64) V {
+		return v(0.1+0.42*math.Sin(a*2.3)+math.Sin(t*2+a*3)*0.05*a, 0.08+a*a*0.72, 0.36-0.05*math.Sin(a*4))
 	}
-	for i := range 9 {
-		a := float64(i) / 8
-		x := 0.32 + 0.34*math.Sin(a*2.4)
-		p.Ball(x+math.Sin(t*2+a*3)*0.05*a, 0.1+a*a*0.6, 0.34+0.1*math.Sin(a*5), 0.085, 0.1, 0.085, k.Fur.Mix(tip, vec.Ease(0.45, 0.7, a)))
+	const n = 5
+	for i := range n {
+		a, b := float64(i)/n, (float64(i)+1.12)/n
+		if i == n-1 {
+			p.Rod(at(a), at(1), 0.058, noodlePaw)
+			p.Thorn(at(1).To(at(a), 0.05), at(a).To(at(1), 1.45), 0.058, noodlePaw)
+		} else {
+			p.Rod(at(a), at(b), 0.074-0.004*float64(i), noodleFur)
+		}
 	}
-	head(p.At(0, 1.02+breath, -0.05).Roll(math.Sin(t*1.1)*0.05).Pitch(math.Sin(t*0.8)*0.04), id, k, t)
+	noodleHead(p.At(0, 1.08+breath, -0.06).Roll(math.Sin(t*1.1)*0.05).Pitch(math.Sin(t*0.8)*0.04), t)
 }
 
-func head(p Pen, id string, k Coat, t float64) {
+func noodleHead(p Pen, t float64) {
 	bare := p
 	bare.Ink = 0
-	round := 0.4
-	if id == "tagoh" {
-		round = 0.45
-	}
-	p.Ball(0, 0, 0, round+0.03, round*0.86, round*0.9, k.Fur)
+	p.Shape(Head, 0, 0, 0, 1, 1, 1, noodleFur)
+	p.Shine(0.12).paint(Blaze, 1, noodlePaw)
 	for _, s := range []float64{-1, 1} {
-		switch id {
-		case "pup": // big ears that stick out
-			a, b := v(s*0.3, 0.1, 0.02), v(s*0.68, 0.36, 0.05)
-			p.Thorn(a, b, 0.17, k.Fur)
-			bare.Thorn(a.Add(v(s*0.05, 0.02, -0.09)), a.To(b, 0.8).Add(v(0, 0, -0.07)), 0.1, k.Ear)
-		default:
-			a, b := v(s*0.24, 0.2, 0), v(s*0.35, 0.62, 0.02)
-			p.Thorn(a, b, 0.17, k.Fur)
-			bare.Thorn(a.Add(v(0, 0.02, -0.08)), a.To(b, 0.78).Add(v(0, 0, -0.06)), 0.105, k.Ear)
-		}
+		a, b := v(s*0.2, 0.17, -0.02), v(s*0.3, 0.62, 0.02)
+		p.Thorn(a, b, 0.15, noodleFur)
+		bare.Thorn(a.Add(v(0, 0.04, -0.075)), a.To(b, 0.8).Add(v(0, 0, -0.06)), 0.085, noodleEar)
 	}
-	face := -round * 0.9
-	switch id {
-	case "noodle": // a white blaze down to the chin, and a smudge beside the nose
-		bare.Ball(0, -0.17, face+0.1, 0.22, 0.14, 0.13, k.Belly)
-		bare.Thorn(v(0, -0.1, face+0.035), v(0, 0.24, face+0.09), 0.1, k.Belly)
-		bare.Ball(0.085, -0.13, face-0.018, 0.035, 0.028, 0.02, k.Fur)
-	case "tagoh": // a grey cap with stripes
-		bare.Ball(0, 0.085, 0.045, round+0.005, round*0.85, round*0.9, k.Shade)
-		for i := -2; i <= 2; i++ {
-			x := float64(i) * 0.085
-			bare.Ball(x, 0.215-math.Abs(x)*0.2, face+0.12+math.Abs(x)*0.25, 0.016, 0.09, 0.03, k.Shade)
-		}
-		for _, s := range []float64{-1, 1} {
-			bare.Ball(s*0.26, -0.13, face+0.115, 0.07, 0.04, 0.03, 0xfbb9bd)
-		}
-		bare.Ball(0, -0.13, face+0.075, 0.15, 0.1, 0.1, k.Belly)
-	case "pup": // hair, and a serious nose
-		for i := range 15 {
-			a, r := float64(i)*2.4, 0.05+0.02*float64(i)
-			x, z := math.Cos(a)*r*0.8, math.Sin(a)*r*0.7
-			p.Thorn(v(x, 0.24, z), v(x*1.5, 0.5+0.12*hash(i), z*1.4-0.06), 0.085, 0x2c2c33)
-		}
-		bare.Ball(0, 0.2, 0.05, 0.36, 0.2, 0.32, 0x3a3a42)
-		bare.Ball(0, -0.14, face+0.02, 0.17, 0.12, 0.14, k.Belly)
+	if math.Mod(t+2, 4.3) > 0.13 { // or else it blinks
+		p.Shine(0.45).paint(Iris, 1, noodleEye)
+		p.paint(Slit, 2, 0x14121f)
+		p.Of(Lit).paint(Glint, 3, 0xffffff)
 	}
-	nose, nx := k.Ear, 0.04
-	if id == "pup" {
-		nose, nx = 0x4a3030, 0.06
-	}
-	nz := face - 0.03
-	if id == "pup" {
-		nz = face - 0.11
-	}
-	bare.Ball(0, -0.09, nz, nx, 0.03, 0.03, nose)
-	bare.Ball(0, -0.175, nz+0.035, 0.035, 0.018, 0.02, 0x5a3a40)
-	open := 1.0
-	if math.Mod(t+hash(int(k.Fur%97))*4, 4.3) < 0.13 {
-		open = 0.12
-	}
-	for _, s := range []float64{-1, 1} { // eyes
-		e := bare.At(s*0.185, 0.045, face+0.055).Yaw(s * 0.32)
-		if id == "noodle" {
-			e.Ball(0, 0, 0, 0.105, 0.105*open, 0.045, k.Eye)
-			e.Ball(-s*0.008, 0, -0.03, 0.045, 0.082*open, 0.026, 0x14121f)
-		} else {
-			e.Ball(0, 0, 0, 0.085, 0.09*open, 0.045, k.Eye)
-		}
-		if open > 0.5 {
-			e.Of(Lit).Ball(-s*0.03+0.01, 0.038, -0.045, 0.024, 0.024, 0.014, 0xffffff)
-		}
+	// the nose, the mouth, and a smudge beside them
+	bare.Shape(Foot, 0, -0.055, -0.385, 0.045, 0.026, 0.03, noodleEar)
+	bare.Rod(v(0, -0.08, -0.383), v(0, -0.125, -0.362), 0.007, 0x5a3a40)
+	for _, s := range []float64{-1, 1} {
+		bare.Rod(v(0, -0.123, -0.364), v(s*0.055, -0.15, -0.342), 0.007, 0x5a3a40)
 		for i := range 2 { // whiskers
 			y := -0.1 - float64(i)*0.05
-			bare.Rod(v(s*0.2, y, face+0.1), v(s*0.58, y+0.05-float64(i)*0.08, face+0.02), 0.006, 0xe6dfe8)
+			bare.Rod(v(s*0.16, y, -0.29), v(s*0.56, y+0.07-float64(i)*0.09, -0.3), 0.0055, 0xe6dfe8)
 		}
 	}
+	bare.Ball(0.085, -0.1, -0.352, 0.03, 0.024, 0.014, noodleFur)
 }
 
 // Foe draws one of them.

@@ -79,14 +79,14 @@ func solid(p Pen, a *game.Arena, s game.Solid, n int) {
 			if alongX {
 				x, z = z, x
 			}
-			q.Ball(m.X+x, top-0.35+g*0.12, m.Z+z, 0.85, 0.5+g*0.15, 0.85, c.Mix(d, 0.35+g*0.65))
+			q.At(m.X+x, top-0.35+g*0.12, m.Z+z).Yaw(g*6).Ball(0, 0, 0, 0.85, 0.5+g*0.15, 0.85, c.Mix(d, 0.35+g*0.65))
 			for _, side := range []float64{-1, 1} { // and bulging out at the sides
 				if y := s.Min.Y + high*(0.25+0.5*hash(k*5+n+int(side))); high > 1 {
 					x, z = side*(w-0.32), t
 					if alongX {
 						x, z = z, x
 					}
-					q.Ball(m.X+x, y, m.Z+z, 0.62, 0.6, 0.62, c.Mix(d, g*0.5))
+					q.At(m.X+x, y, m.Z+z).Yaw(y*9).Ball(0, 0, 0, 0.62, 0.6, 0.62, c.Mix(d, g*0.5))
 				}
 			}
 			if s.Kind == "hedge" && k%3 == 0 {
@@ -292,7 +292,7 @@ func solid(p Pen, a *game.Arena, s game.Solid, n int) {
 		}
 		for i := range 46 { // the leaves
 			t, q := float64(i)*2.4, math.Sqrt(float64(i)/46)*13
-			bare.Of(Leaves).Ball(m.X+math.Cos(t)*q, high+2.5+hash(i)*4-q*0.12, m.Z+math.Sin(t)*q, 3.4, 2.4, 3.4, Color(0xc9582f).Mix(0xf2a83f, hash(i*3)))
+			bare.Of(Leaves).At(m.X+math.Cos(t)*q, high+2.5+hash(i)*4-q*0.12, m.Z+math.Sin(t)*q).Yaw(t).Ball(0, 0, 0, 3.4, 2.4, 3.4, Color(0xc9582f).Mix(0xf2a83f, hash(i*3)))
 		}
 		// its front door, and what is behind it
 		at.At(0, 2, r-0.12).Ball(0, 0, 0, 1.15, 1.7, 0.35, 0x4f301d)
@@ -393,12 +393,12 @@ func grass(p Pen, a *game.Arena, n int, c, d Color) {
 }
 
 func tree(p Pen, x, z, h float64, n int, c, d Color) {
-	p = p.At(x, 0, z)
+	p = p.At(x, 0, z).Yaw(float64(n) * 1.3)
 	p.Of(Bark).Rod(v(0, -1, 0), v(0, h*0.6, 0), h*0.05, 0x7a5238)
 	for i := range 9 {
 		t := float64(i) * 2.4
 		q := h * 0.2 * math.Sqrt(float64(i)/5)
-		p.Of(Leaves).Ball(math.Cos(t)*q, h*(0.62+0.3*hash(i+n)), math.Sin(t)*q, h*0.21, h*0.17, h*0.21, c.Mix(d, hash(i*3+n)))
+		p.Of(Leaves).At(math.Cos(t)*q, h*(0.62+0.3*hash(i+n)), math.Sin(t)*q).Yaw(t).Ball(0, 0, 0, h*0.21, h*0.17, h*0.21, c.Mix(d, hash(i*3+n)))
 	}
 }
 

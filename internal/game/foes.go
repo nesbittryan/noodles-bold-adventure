@@ -161,13 +161,12 @@ func (g *Game) tidy() {
 		points := int(float64(facts[f.Kind].Points*min(g.Combo, 8)) * g.Mood.Points)
 		g.Score += points
 		g.say(Event{Kind: Gone, At: f.Mid(), N: points, Foe: f.Kind})
+		g.drop(f)
 		if f.Pos.Y < -5 {
 			continue
 		}
 		if g.chance() < 0.13+0.12*float64(g.Has[UpSnack])+0.1*(1-g.Mood.Rate) {
 			g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: f.Pos.Up(0.8), Vel: 5})
-		} else if g.P.Has[Scatter] && g.chance() < 0.3 {
-			g.Pickups = append(g.Pickups, &Pickup{Kind: Refill, Pos: f.Pos.Up(0.8), Vel: 5})
 		}
 	}
 	g.Foes = keep(g.Foes, func(f *Foe) bool { return f.HP > 0 })
@@ -365,7 +364,7 @@ func (g *Game) moveFoe(f *Foe) {
 	g.Arena.Move(&f.Body, Tick)
 	f.Step += f.Vel.Flat().Len() * Tick
 	if f.stuck += Tick; f.stuck > 1.5 && f.Kind != Thief { // hop out of wherever it got stuck
-		if f.Pos.Sub(f.last).Len() > 0.6 || far < 4 {
+		if f.Pos.Sub(f.last).Flat().Len() > 0.6 || (far < 4 && g.Arena.Sees(f.Mid(), g.P.Pos.Up(Eye))) {
 			f.tries = 0
 		} else if f.tries++; f.Ground && f.Kind != Vacuum && f.Mode == Walk {
 			f.Vel.Y = 8
@@ -422,7 +421,7 @@ func (g *Game) thief(f *Foe, flat V, far, speed, face float64) (float64, float64
 		for i, k := range more {
 			g.addFoe(k, g.Arena.Spawns[(i+1)%len(g.Arena.Spawns)])
 		}
-		g.Pickups = append(g.Pickups, &Pickup{Kind: Refill, Pos: g.Arena.Prize}, &Pickup{Kind: Fish, Pos: g.Arena.Prize.Add(V{X: 2})})
+		g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: g.Arena.Prize})
 	}
 	switch f.Mode {
 	case Walk:

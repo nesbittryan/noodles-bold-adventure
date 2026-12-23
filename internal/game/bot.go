@@ -31,6 +31,16 @@ func (b *Bot) Play(g *Game) Input {
 		in.Yaw, in.Pitch = b.yaw, b.pitch
 		return in
 	}
+	if g.Phase == Shop {
+		for w := range Guns { // a new weapon first, and then whatever there is
+			if g.Can(w) && (in.Buy == 0 || p.Rank[w] == 0) {
+				in.Buy = int(w) + 1
+			}
+		}
+		in.Shop = in.Buy == 0
+		in.Yaw, in.Pitch = b.yaw, b.pitch
+		return in
+	}
 	if b.arena != g.Arena {
 		b.arena, b.map_, b.yaw = g.Arena, newGrid(g.Arena), g.Arena.Yaw
 	}
@@ -48,7 +58,7 @@ func (b *Bot) Play(g *Game) Input {
 	}
 	goal := g.Arena.Prize
 	for _, u := range g.Pickups {
-		if u.Kind == Weapon || u.Kind == Refill || p.Hearts < p.Most {
+		if u.Kind == Money || p.Hearts < p.Most {
 			goal = u.Pos
 		}
 	}
@@ -92,7 +102,7 @@ func (b *Bot) Play(g *Game) Input {
 			in.Jump = true
 		}
 		for w := Laser; w > Hairball; w-- {
-			if p.Has[w] && p.Ammo[w] > 0 && !(w == Yarn && near < 5) && !(w == Scatter && near > 12) {
+			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) && !(w == Scatter && near > 12) {
 				in.Swap = int(w) + 1
 				break
 			}

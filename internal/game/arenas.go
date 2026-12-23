@@ -9,8 +9,7 @@ type Arena struct {
 	Gravity    float64
 	Start      V
 	Yaw        float64
-	Prize      V   // where the weapon waits
-	Gives      Gun // which one
+	Prize      V // the best place to be: high up, or in the middle
 	Waves      []string
 	Solids     []Solid
 	Pads       []Pad
@@ -37,7 +36,7 @@ func at(x, y, z float64) V { return V{X: x, Y: y, Z: z} }
 func Arenas() []*Arena {
 	garden := &Arena{
 		Name: "The Back Garden", Line: "They are after the treats. Shoo them out!", Look: "garden", Half: 22, Gravity: 24,
-		Start: at(0, 0, 18), Prize: at(0, 1, 0), Gives: Scatter,
+		Start: at(0, 0, 18), Prize: at(0, 1, 0),
 		Waves: []string{"sss", "sssspp", "hhsssp", "vhhsssspp", "vvhhssssspppp"},
 		Solids: append(around("hedge", 22, 4),
 			can("stump", 0, 0, 2.6, 0, 1),
@@ -52,7 +51,7 @@ func Arenas() []*Arena {
 	}
 	roofs := &Arena{
 		Name: "The Rooftops", Line: "Mind the gaps. Cats always land on their feet, but it stings.", Look: "roofs", Half: 24, Void: true, Gravity: 24,
-		Start: at(0, 0, 19), Prize: at(0, 1.2, 0), Gives: Yarn,
+		Start: at(0, 0, 19), Prize: at(0, 1.2, 0),
 		Waves: []string{"pppss", "vvsss", "ppppvvs", "hhhsssspp", "vvvsssssppppp"},
 		Solids: []Solid{
 			box("roof", -9, -20, -9, 9, 0, 9), box("roof", -14, -20, -24, 14, 1, -13), box("roof", 13, -20, -9, 24, 0, 13), box("roof", -24, -20, -9, -13, 1, 11), box("roof", -12, -20, 13, 12, 0, 24),
@@ -68,7 +67,7 @@ func Arenas() []*Arena {
 	}
 	moon := &Arena{
 		Name: "The Moon", Line: "Everything falls slowly up here. Aim where they will be.", Look: "moon", Half: 25, Gravity: 9.5,
-		Start: at(0, 0, 21), Prize: at(0, 2.4, 0), Gives: Laser,
+		Start: at(0, 0, 21), Prize: at(0, 2.4, 0),
 		Waves: []string{"sshh", "ppppsss", "hhhvvss", "ppppppsssss", "hhhvvvvssssspppp"},
 		Solids: append(around("cliff", 25, 7),
 			can("mesa", 0, 0, 5.4, 0, 1.2), can("mesa", 0, 0, 3, 1.2, 2.4),
@@ -79,7 +78,7 @@ func Arenas() []*Arena {
 	}
 	oak := &Arena{
 		Name: "The Old Oak", Line: "This is where it keeps everything it takes. There it is!", Look: "oak", Half: 24, Gravity: 24,
-		Start: at(0, 0, 20), Prize: at(0, 0, 14), Gives: Hairball,
+		Start: at(0, 0, 20), Prize: at(0, 0, 14),
 		Waves: []string{"hhssspp", "vvvhhhsssspp", "T"},
 		Solids: append(around("thicket", 24, 5),
 			can("trunk", 0, -2, 3.4, 0, 16), can("stump", -11, 6, 2, 0, 1.1), can("stump", 11, 6, 2, 0, 1.1), can("stump", -12, -10, 2.2, 0, 1.1), can("stump", 12, -10, 2.2, 0, 1.1),

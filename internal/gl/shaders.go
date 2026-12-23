@@ -44,7 +44,7 @@ precision highp sampler2DShadow;
 in vec3 vWorld; in vec3 vLocal; in vec3 vNormal; in vec4 vShade;
 flat in vec4 vColor; flat in vec4 vKind;
 uniform vec3 uEye, uSun, uSunlight, uSky, uGround, uFog;
-uniform float uHaze, uTime, uFlat;
+uniform float uHaze, uTime;
 uniform sampler2DShadow uShadow;
 uniform int uLights;
 uniform vec4 uLightAt[6];
@@ -54,6 +54,11 @@ float hash(vec2 p) { p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); re
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
 float cloud(vec2 p) { return noise(p)*.55 + noise(p*2.1+7.)*.3 + noise(p*4.3+3.)*.15; }
+vec3 tile(vec2 p) { // which triangle of a net this is in, and a number for it
+  p.x += p.y*.5; vec2 i = floor(p), f = fract(p); float up = step(1., f.x+f.y);
+  vec2 m = i + mix(vec2(.33), vec2(.67), up);
+  return vec3(m.x-m.y*.5, m.y, hash(i+up*17.3));
+}
 float line(float x, float w) { float d = abs(fract(x-.5)-.5), a = fwidth(x); return 1.-smoothstep(w-a, w+a, d); }
 vec3 windows(vec2 uv, vec3 base, out float lit) {
   vec2 c = floor(uv), f = fract(uv);
@@ -74,10 +79,10 @@ float shade() {
 }
 void main() {
   vec3 n = normalize(vNormal), c = vColor.rgb;
-  if (uFlat > 0. && vKind.z == 0.) { // one shade for every side, each a little different
+  if (vKind.z == 0.) { // one shade for every side, each a little different
     n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
     if (dot(n, uEye-vWorld) < 0.) n = -n;
-    vec3 q = floor(n*3.+.5); c *= .93+.14*fract(sin(dot(q, vec3(12.99, 78.23, 37.72)))*437.5);
+    vec3 q = floor(n*3.+.5); c *= .88+.24*fract(sin(dot(q, vec3(12.99, 78.23, 37.72)))*437.5);
   }
   vec3 a = abs(n);
   int kind = int(vKind.x+.5);
@@ -86,8 +91,8 @@ void main() {
   vec3 toEye = uEye - vWorld; float far = length(toEye); toEye /= far;
   float near = 1.-smoothstep(14., 40., far);
   if (kind == 12) { color = vec4(pow(mix(c*(1.+glow), uFog, 1.-exp(-far*uHaze*.6)), vec3(1./2.2)), 1.); return; }
-  if (kind == 1) { float q = cloud(uv*.22), w = noise(uv*3.); c *= .8 + .42*smoothstep(.3,.7,q); c *= .93+.14*step(.5, w)*near; }
-  else if (kind == 2) { float q = noise(uv*4.2+n.xz*2.), w = noise(uv*9.+4.); c *= mix(.72 + .3*step(.42, q) + .22*step(.62, w)*(.4+.6*near), 1., uFlat*.72); }
+  if (kind == 1) { vec3 k = tile(uv*.55), j = tile(uv*2.2+5.); float q = cloud(k.xy*.42); c *= .82 + .36*smoothstep(.3,.7,q) + .1*(k.z-.5); c *= .97+.06*j.z*near; }
+  else if (kind == 2) { float q = noise(uv*4.2+n.xz*2.), w = noise(uv*9.+4.); c *= .92 + .08*step(.42, q) + .06*step(.62, w)*(.4+.6*near); }
   else if (kind == 3) { float p = uv.y*1.9; if (a.y > .6) p = uv.x*1.9; float o = a.y > .6 ? uv.y : uv.x; c *= .87+.2*hash(vec2(floor(p), 3.)); c *= .93+.12*noise(vec2(o*1.4, p*9.)); c *= 1.-.42*line(p, .035)*(.3+.7*near); }
   else if (kind == 4) { vec2 b = uv*vec2(1.05, 2.6); b.x += .5*mod(floor(b.y), 2.); c *= .88+.24*hash(floor(b)); c = mix(c, c*.62, max(line(b.x,.035), line(b.y,.07))*near*(1.-step(.7,a.y))); }
   else if (kind == 5) { c *= .75+.5*noise(uv*7.); }
@@ -95,7 +100,7 @@ void main() {
     if (n.y > .5) { vec2 b = uv*.5; c *= .86+.2*hash(floor(b)); c *= 1.-.28*max(line(b.x,.018), line(b.y,.018))*near; float wet = smoothstep(.56,.64, cloud(uv*.33+5.)); c = mix(c, c*.6, wet); shine = wet*.9; gloss = 90.; }
     else { float l; c = windows(uv*vec2(.55,.45), c*.8, l); glow = max(glow, l*.9); } }
   else if (kind == 7) { if (n.y < .5) { float l; c = windows(uv*vec2(.6,.5), c, l); glow = max(glow, l*.8); } }
-  else if (kind == 8) { float q = cloud(uv*.6), w = noise(uv*5.); c *= .72+.5*q; c *= .94+.1*w; }
+  else if (kind == 8) { vec3 k = tile(uv*.8), j = tile(uv*3.+5.); float q = cloud(k.xy*.75); c *= .7+.5*q+.12*(k.z-.5); c *= .97+.06*j.z*near; }
   else if (kind == 9) { float q = noise(vec2(atan(vLocal.z, vLocal.x)*5.+noise(vWorld.xy)*1.6, vWorld.y*.7+vWorld.x*.5)); c *= .7+.5*smoothstep(.3,.65,q); }
   else if (kind == 10) { shine = .8; gloss = 60.; c *= .96+.08*noise(uv*3.); }
   else if (kind == 11) { c *= .95+.1*noise(vLocal.xy*9.+vLocal.z*5.); }
@@ -104,7 +109,7 @@ void main() {
   else if (kind == 15) { vec2 b = uv*7.; c *= .86+.18*mod(floor(b.x)+floor(b.y), 2.)*near + .09*(1.-near); }
   else if (kind == 16) { shine = 1.6; gloss = 120.; c = mix(c, uSky, .35*pow(1.-max(0., dot(n,toEye)), 2.)); }
   float d = dot(n, uSun), s = d > -.1 ? shade() : 0.;
-  float lit = smoothstep(-.06, .42+.5*uFlat, d)*s;
+  float lit = smoothstep(-.06, .95, d)*s;
   vec3 light = mix(uGround, uSky, n.y*.5+.5) + uSunlight*lit;
   for (int i = 0; i < uLights; i++) {
     vec3 t = uLightAt[i].xyz - vWorld; float l = length(t), k = max(0., 1.-l/uLightAt[i].w);
@@ -121,13 +126,12 @@ void main() {
 }`
 
 const inkVertex = instance + `
-uniform float uThick;
 out float vFar;
 void main() {
   vec3 p = place(aPos), o = aOut;
   vec3 d = dot(o, o) > .01 ? normalize(iX.xyz)*o.x + normalize(iY.xyz)*o.y + normalize(iZ.xyz)*o.z : turn(aNormal);
   float far = distance(p, uEye); vFar = far;
-  p += d*iKind.y*uThick*clamp(far*.16, .75, 2.6);
+  p += d*iKind.y*clamp(far*.16, .75, 2.6);
   gl_Position = iKind.y > 0. ? uView*vec4(p, 1.) : vec4(2., 2., 2., 1.);
 }`
 const inkFragment = `#version 300 es
@@ -202,7 +206,9 @@ void main() {
     }
   }
   if (uClouds > 0. && d.y > .015) {
-    vec2 p = d.xz/(d.y+.12)*1.1 + uTime*.012; float k = cloud(p), t = smoothstep(.5,.62,k)*smoothstep(.015,.2,d.y)*uClouds;
+    vec2 p = d.xz/(d.y+.12)*1.1 + uTime*.012; // cut into triangles, like the rest
+    vec2 g = p*3.2; g.x += g.y*.5; vec2 i = floor(g), f = fract(g); i += step(1., f.x+f.y)*.33+.33; p = vec2(i.x-i.y*.5, i.y)/3.2;
+    float k = cloud(p), t = smoothstep(.47,.6,k)*smoothstep(.015,.2,d.y)*uClouds;
     vec3 w = mix(uHorizon*1.05, vec3(1.), .55-.4*uStars); w = mix(w*.82, w, smoothstep(.0,.12, cloud(p+uSun.xz*.09)*-1.+k+.05));
     c = mix(c, w, t*.9);
   }

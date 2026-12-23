@@ -32,15 +32,15 @@ func (g *Game) fire(in Input) {
 	p := &g.P
 	p.Wait -= Tick
 	p.Beam = 0
-	if in.Swap > 0 && Gun(in.Swap-1) < Guns && p.Has[in.Swap-1] && p.Gun != Gun(in.Swap-1) {
+	if in.Swap > 0 && Gun(in.Swap-1) < Guns && p.Rank[in.Swap-1] > 0 && p.Gun != Gun(in.Swap-1) {
 		p.Gun = Gun(in.Swap - 1)
 		p.Wait = math.Max(p.Wait, 0.18)
 	}
 	if !in.Fire {
 		return
 	}
-	w := Arms[p.Gun]
-	if p.Gun != Hairball && p.Ammo[p.Gun] <= 0 {
+	w := g.Arm(p.Gun)
+	if p.Gun != Hairball && p.Ammo[p.Gun] < 1 {
 		if p.Wait <= 0 {
 			g.say(Event{Kind: Dry})
 			p.Gun, p.Wait = Hairball, 0.25
@@ -56,39 +56,58 @@ func (g *Game) fire(in Input) {
 				p.Beam, at = t, f
 			}
 		}
+		if w.More { // it goes on until there is a wall
+			p.Beam, _, _ = g.Arena.Ray(eye, way, 60)
+			for _, f := range g.Foes {
+				if t := cross(eye, way, f.Mid(), f.R+0.12); f != at && p.Wait <= 0 && t >= 0 && t < p.Beam {
+					g.hit(f, w.Hurt, eye.Add(way.Mul(t)), way.Mul(0.6))
+				}
+			}
+		}
 		if p.Wait <= 0 && at != nil {
-			g.hit(at, w.Hurt*g.strength(), eye.Add(way.Mul(p.Beam)), way.Mul(0.6))
+			g.hit(at, w.Hurt, eye.Add(way.Mul(p.Beam)), way.Mul(0.6))
 		}
 	}
 	if p.Wait > 0 {
 		return
 	}
-	p.Wait = w.Wait * math.Pow(0.82, float64(g.Has[UpQuick]))
+	p.Wait = w.Wait
 	if p.Gun != Hairball {
 		p.Ammo[p.Gun]--
 	}
 	g.say(Event{Kind: Shoot, N: int(p.Gun), At: eye.Add(g.paw())})
+	side := way.Cross(V{Y: 1}).Unit()
+	up := side.Cross(way)
 	switch p.Gun {
 	case Hairball:
+		if w.More {
+			g.shoot(eye.Add(side.Mul(0.16)), way, w)
+			eye = eye.Sub(side.Mul(0.16))
+		}
 		g.shoot(eye, way, w)
 	case Scatter:
-		side := way.Cross(V{Y: 1}).Unit()
-		up := side.Cross(way)
 		g.shoot(eye, way, w)
-		for i := range 8 {
-			a, r := float64(i)*math.Pi/4+g.spread(0.3), 0.035+0.035*float64(i%2)
+		n := 8
+		if w.More {
+			n = 13
+		}
+		for i := range n {
+			a, r := float64(i)*2*math.Pi/float64(n)+g.spread(0.3), 0.035+0.035*float64(i%2)
 			g.shoot(eye, way.Add(side.Mul(math.Cos(a)*r)).Add(up.Mul(math.Sin(a)*r)).Unit(), w)
 		}
 		p.Vel = p.Vel.Sub(way.Mul(2.5))
 	case Yarn:
-		g.shoot(eye, way.Up(0.07).Unit(), w)
+		way = way.Up(0.07)
+		if w.More {
+			g.shoot(eye, way.Add(side.Mul(0.09)).Unit(), w)
+			way = way.Sub(side.Mul(0.09))
+		}
+		g.shoot(eye, way.Unit(), w)
 	}
 }
 
-func (g *Game) strength() float64 { return 1 + 0.25*float64(g.Has[UpGiant]) }
-
 func (g *Game) shoot(eye, way V, w gunFacts) {
-	s := &Shot{Gun: g.P.Gun, Pos: eye, Vel: way.Mul(w.Speed), Life: 1.6, R: w.R * (1 + 0.2*float64(g.Has[UpGiant])), Hurt: w.Hurt * g.strength(), Off: g.paw()}
+	s := &Shot{Gun: g.P.Gun, Pos: eye, Vel: way.Mul(w.Speed), Life: 1.6, R: w.R, Hurt: w.Hurt, Off: g.paw()}
 	if s.Gun == Yarn {
 		s.Life, s.Drop = 1.7, 0.6
 	}
@@ -117,7 +136,7 @@ func (g *Game) moveShots() {
 		s.Age += Tick
 		if s.Age > s.Life {
 			if s.dead = true; s.Gun == Yarn && !s.Foe {
-				g.boom(s.Pos)
+				g.boom(s.Pos, s.Hurt)
 			}
 			continue
 		}
@@ -143,7 +162,7 @@ func (g *Game) moveShots() {
 			s.dead = true
 			spot := s.Pos.Add(way.Mul(k))
 			if s.Gun == Yarn {
-				g.boom(spot)
+				g.boom(spot, s.Hurt)
 			} else {
 				g.hit(f, s.Hurt, spot, way.Mul(2.2))
 			}
@@ -187,13 +206,13 @@ func (g *Game) first(o, d V, r, far float64) (*Foe, float64) {
 }
 
 // boom is a ball of yarn going off. It throws the cat as well, but does not hurt.
-func (g *Game) boom(at V) {
-	const wide = 3.8
-	g.say(Event{Kind: Boom, At: at})
+func (g *Game) boom(at V, hurt float64) {
+	wide := g.Arm(Yarn).Wide
+	g.say(Event{Kind: Boom, At: at, N: int(wide * 10)})
 	for _, f := range g.Foes {
 		to := f.Mid().Sub(at)
 		if d := math.Max(0, to.Len()-f.R); d < wide && g.Arena.Sees(at.Up(0.1), f.Mid()) {
-			g.hit(f, Arms[Yarn].Hurt*g.strength()*(1-0.6*d/wide), f.Mid(), to.Unit().Up(0.5).Mul(9*(1-d/wide)))
+			g.hit(f, hurt*(1-0.6*d/wide), f.Mid(), to.Unit().Up(0.5).Mul(9*(1-d/wide)))
 		}
 	}
 	p := &g.P

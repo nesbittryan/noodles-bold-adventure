@@ -19,22 +19,10 @@ const (
 	hopSpeed  = 8.0 // the second jump, in the air
 	dashSpeed = 25.0
 	dashTime  = 0.17
-	dashRest  = 1.15
+	DashRest  = 0.8 // between pounces
+	hearts    = 7
 	dazeTime  = 1.0 // how long nothing can hurt you after a hit
 )
-
-// Hero is one of the three to play as.
-type Hero struct {
-	ID, Name, About string
-	Hearts          int
-	Speed, Rest     float64 // running, and the wait between pounces, compared with everybody else
-}
-
-var Heroes = []Hero{
-	{"noodle", "Noodle", "Pounces more often", 7, 1, 0.7},
-	{"tagoh", "Lil Tagoh", "Two more hearts", 9, 0.95, 1},
-	{"pup", "f-boy pup", "Runs faster, one heart less", 6, 1.14, 1},
-}
 
 // Mood is how hard it is.
 type Mood struct {
@@ -44,7 +32,7 @@ type Mood struct {
 	Points      float64
 }
 
-var Moods = []Mood{{"Cosy", 0.75, 0.6, 0.78, 0.5}, {"Bold", 1, 1, 1, 1}, {"Wild", 1.25, 1.45, 1.18, 2}}
+var Moods = []Mood{{"Cosy", 0.75, 0.6, 0.78, 0.5}, {"Bold", 1, 1, 1, 1}, {"Wild", 1.15, 1.35, 1.15, 2}}
 
 type Gun int
 
@@ -62,15 +50,17 @@ type gunFacts struct {
 	Hurt  float64
 	Speed float64
 	R     float64
-	Full  int // how much it can hold. The first one never runs out
-	Refil int
+	Full  float64 // how much it can hold. The first one never runs out
+	Fill  float64 // how many seconds it takes to fill up again, while it is put away
+	Wide  float64 // how far a bang reaches
+	More  bool    // it has its special upgrade
 }
 
 var Arms = [Guns]gunFacts{
-	{"Hairballs", 0.15, 10, 42, 0.16, 0, 0},
-	{"Fluff blaster", 0.72, 7, 40, 0.13, 32, 10},
-	{"Yarn launcher", 0.85, 62, 21, 0.3, 20, 6},
-	{"Laser pointer", 0.05, 5.6, 0, 0, 240, 70},
+	{Name: "Hairballs", Wait: 0.15, Hurt: 10, Speed: 42, R: 0.16},
+	{Name: "Fluff blaster", Wait: 0.72, Hurt: 7, Speed: 40, R: 0.13, Full: 16, Fill: 10},
+	{Name: "Yarn launcher", Wait: 0.85, Hurt: 62, Speed: 21, R: 0.3, Full: 8, Fill: 16, Wide: 3.8},
+	{Name: "Laser pointer", Wait: 0.05, Hurt: 5.6, Full: 160, Fill: 13},
 }
 
 type Phase int
@@ -79,6 +69,7 @@ const (
 	Ready  Phase = iota // a moment to breathe before a wave
 	Fight               // the wave
 	Choose              // picking an upgrade. The clock stands still
+	Shop                // buying things. The clock stands still here too
 	Leave               // the arena is won
 	Lost
 	Won
@@ -86,7 +77,6 @@ const (
 
 type Player struct {
 	Body
-	Hero       Hero
 	Yaw, Pitch float64
 	Hearts     int
 	Most       int
@@ -99,8 +89,9 @@ type Player struct {
 	dashWay    V
 	dashHit    map[*Foe]bool
 	Gun        Gun
-	Has        [Guns]bool
-	Ammo       [Guns]int
+	Rank       [Guns]int // how much was bought for each weapon. 0 is not having it
+	Ammo       [Guns]float64
+	Purse      Purse
 	Wait       float64
 	safe       V
 	Beam       float64 // how far the laser reaches right now, 0 when it is off
@@ -125,13 +116,12 @@ type PickKind int
 
 const (
 	Fish PickKind = iota
-	Refill
-	Weapon
+	Money
 )
 
 type Pickup struct {
 	Kind PickKind
-	Gun  Gun
+	Coin Coin
 	Pos  V
 	Vel  float64
 	Age  float64
@@ -165,6 +155,9 @@ const (
 	Clear
 	Offer
 	Picked
+	Opened // the shop
+	Closed
+	Bought
 	Enter
 	Slam
 	Call
@@ -194,6 +187,8 @@ type Input struct {
 	Swap        int     // 1 to 4 for a weapon, 0 for none
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
 	Pick        int     // 1 to 3, when choosing
+	Buy         int     // 1 to 4, in the shop
+	Shop        bool    // just pressed: goes in, or out
 }
 
 type Game struct {
@@ -221,19 +216,20 @@ type Game struct {
 	queue     []FoeKind
 	next      float64
 	throw     float64 // nobody else throws until this is over
-	refill    float64
 	afterPick Phase
+	afterShop Phase
+	shopClock float64
+	seen      [Guns]int // what the shop has already shown and could have been bought
 	rnd       *rand.Rand
 	walk      *grid
 	roll      *grid
 	think     float64
 }
 
-func New(hero, mood int, seed uint64) *Game {
+func New(mood int, seed uint64) *Game {
 	g := &Game{Arenas: Arenas(), Mood: Moods[mood], rnd: rand.New(rand.NewPCG(seed, 7))}
-	h := Heroes[hero]
-	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hero: h, Hearts: h.Hearts, Most: h.Hearts}
-	g.P.Has[Hairball] = true
+	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hearts: hearts, Most: hearts}
+	g.P.Rank[Hairball] = 1
 	g.Go(0)
 	return g
 }
@@ -247,23 +243,16 @@ func (g *Game) Go(n int) {
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
 	p.Daze, p.Dash, p.DashRest, p.Beam, p.Wait = 0, 0, 0, 0, 0
 	g.Foes, g.Shots, g.Pickups = nil, nil, nil
-	if a.Gives != Hairball {
-		g.Pickups = append(g.Pickups, &Pickup{Kind: Weapon, Gun: a.Gives, Pos: a.Prize})
-	} else {
-		for i, w := range []Gun{Scatter, Yarn, Laser} { // everything, for the last fight
-			g.Pickups = append(g.Pickups, &Pickup{Kind: Weapon, Gun: w, Pos: a.Prize.Add(V{X: float64(i-1) * 2.5})})
-		}
-	}
-	g.refill = 22
 	g.phase(Ready)
 	g.say(Event{Kind: Enter, Text: a.Name})
 }
 
-// Again starts this arena over after a nap, keeping every upgrade.
+// Again starts this arena over after a nap, keeping every upgrade and everything in the purse.
 func (g *Game) Again() {
 	g.P.Hearts = g.P.Most
 	g.Score = g.Score * 3 / 4
 	g.Combo = 0
+	g.sweep()
 	g.Go(g.N)
 }
 
@@ -287,6 +276,9 @@ func (g *Game) Step(in Input) {
 			g.pick(g.Offer[in.Pick-1])
 		}
 		return
+	case Shop:
+		g.shop(in)
+		return
 	case Lost, Won:
 		return
 	case Ready:
@@ -299,7 +291,12 @@ func (g *Game) Step(in Input) {
 			return
 		}
 	}
+	if in.Shop {
+		g.open(g.Phase, g.Clock)
+		return
+	}
 	g.Time += Tick
+	g.recharge()
 	g.movePlayer(in)
 	g.fire(in)
 	g.moveShots()
@@ -367,6 +364,7 @@ func (g *Game) arrive() {
 
 func (g *Game) won() {
 	g.say(Event{Kind: Clear, N: g.Wave + 1})
+	g.sweep()
 	g.Score += int(float64(250*(g.N+1)) * g.Mood.Points)
 	for _, s := range g.Shots {
 		s.dead = s.dead || s.Foe
@@ -387,7 +385,7 @@ func (g *Game) won() {
 		g.offer()
 		return
 	}
-	g.phase(Ready)
+	g.visit(Ready)
 }
 
 func (g *Game) movePlayer(in Input) {
@@ -404,11 +402,11 @@ func (g *Game) movePlayer(in Input) {
 		if want.Len() < 0.1 {
 			p.dashWay = vec.Dir(p.Yaw, 0)
 		}
-		p.Dash, p.DashRest = dashTime, dashRest*p.Hero.Rest*math.Pow(0.75, float64(g.Has[UpPounce]))
+		p.Dash, p.DashRest = dashTime, DashRest*math.Pow(0.75, float64(g.Has[UpPounce]))
 		p.dashHit = map[*Foe]bool{}
 		g.say(Event{Kind: Pounce, At: p.Pos})
 	}
-	speed := runSpeed * p.Hero.Speed * (1 + 0.12*float64(g.Has[UpCatnip]))
+	speed := runSpeed * (1 + 0.12*float64(g.Has[UpCatnip]))
 	if p.Dash > 0 {
 		p.Dash -= Tick
 		p.Vel = p.dashWay.Mul(dashSpeed)
@@ -497,7 +495,7 @@ func (g *Game) wide(p V) bool {
 // hurt takes a heart, unless something just did.
 func (g *Game) hurt(from V) {
 	p := &g.P
-	if p.Daze > 0 || p.Dash > 0 || g.Phase == Won || g.Phase == Lost || g.Phase == Choose {
+	if p.Daze > 0 || p.Dash > 0 || g.Phase == Won || g.Phase == Lost || g.Phase == Choose || g.Phase == Shop {
 		return
 	}
 	p.Hearts--
@@ -513,19 +511,9 @@ func (g *Game) hurt(from V) {
 
 func (g *Game) movePickups() {
 	p := &g.P
-	if g.refill -= Tick; g.refill <= 0 {
-		g.refill = 22
-		fresh := true
-		for _, u := range g.Pickups {
-			fresh = fresh && !(u.Kind != Fish && u.Pos.Sub(g.Arena.Prize).Len() < 3)
-		}
-		if fresh {
-			g.Pickups = append(g.Pickups, &Pickup{Kind: Refill, Pos: g.Arena.Prize})
-		}
-	}
 	for _, u := range g.Pickups {
 		u.Age += Tick
-		if floor := g.Arena.Height(u.Pos.X, u.Pos.Z); u.Pos.Y > floor && floor != nowhere && u.Kind != Weapon {
+		if floor := g.Arena.Height(u.Pos.X, u.Pos.Z); u.Pos.Y > floor && floor != nowhere {
 			u.Vel -= g.Arena.Gravity * Tick
 			u.Pos.Y = math.Max(floor, u.Pos.Y+u.Vel*Tick)
 		}
@@ -533,7 +521,7 @@ func (g *Game) movePickups() {
 		if u.Kind == Fish && p.Hearts >= p.Most {
 			continue
 		}
-		if near := 3.2; u.Kind != Weapon && u.Age > 0.4 && to.Len() < near {
+		if u.Age > 0.4 && to.Len() < 4 {
 			u.Pos = u.Pos.Add(to.Unit().Mul(12 * Tick))
 		}
 		if to.Flat().Len() > 1.1 || math.Abs(to.Y) > 1.5 {
@@ -544,29 +532,12 @@ func (g *Game) movePickups() {
 		case Fish:
 			p.Hearts++
 			g.say(Event{Kind: Eat, At: u.Pos})
-		case Weapon:
-			first := !p.Has[u.Gun]
-			p.Has[u.Gun] = true
-			p.Ammo[u.Gun] = g.Holds(u.Gun)
-			if first {
-				p.Gun = u.Gun
-			}
-			g.say(Event{Kind: Got, At: u.Pos, N: int(u.Gun), Text: Arms[u.Gun].Name})
-		case Refill:
-			for w := Scatter; w < Guns; w++ {
-				if p.Has[w] {
-					p.Ammo[w] = min(g.Holds(w), p.Ammo[w]+Arms[w].Refil)
-				}
-			}
-			g.say(Event{Kind: Got, At: u.Pos, N: -1})
+		case Money:
+			p.Purse[u.Coin]++
+			g.say(Event{Kind: Got, At: u.Pos, N: int(u.Coin)})
 		}
 	}
-	g.Pickups = keep(g.Pickups, func(u *Pickup) bool { return !u.gone && (u.Kind == Weapon || u.Age < 40) })
-}
-
-// Holds is how much of its ammunition a weapon can hold.
-func (g *Game) Holds(w Gun) int {
-	return int(float64(Arms[w].Full) * (1 + 0.5*float64(g.Has[UpPockets])))
+	g.Pickups = keep(g.Pickups, func(u *Pickup) bool { return !u.gone && (u.Kind == Money || u.Age < 40) })
 }
 
 func keep[T any](list []T, yes func(T) bool) []T {

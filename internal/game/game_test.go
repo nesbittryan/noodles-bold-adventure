@@ -6,9 +6,9 @@ import (
 )
 
 // run plays a whole game and says how it went.
-func run(t *testing.T, hero, mood int, seed uint64) *Game {
+func run(t *testing.T, mood int, seed uint64) *Game {
 	t.Helper()
-	g := New(hero, mood, seed)
+	g := New(mood, seed)
 	b := &Bot{Shaky: 0.12, Slow: 3.5}
 	ends, hits := []float64{}, 0
 	for g.Phase != Won && g.Time < 45*60 && g.Naps < 25 {
@@ -28,7 +28,7 @@ func run(t *testing.T, hero, mood int, seed uint64) *Game {
 			t.Fatalf("the cat is at %v", p)
 		}
 	}
-	t.Logf("%s, %s: phase %d, arena %d wave %d, %.0f s, %d naps, %d hits, score %d, best combo %d, arenas from %v", g.P.Hero.Name, g.Mood.Name, g.Phase, g.N, g.Wave, g.Time, g.Naps, hits, g.Score, g.Best, ends)
+	t.Logf("%s: phase %d, arena %d wave %d, %.0f s, %d naps, %d hits, score %d, best combo %d, arenas from %v, weapons %v, purse %v", g.Mood.Name, g.Phase, g.N, g.Wave, g.Time, g.Naps, hits, g.Score, g.Best, ends, g.P.Rank, g.P.Purse)
 	if g.Phase != Won {
 		for _, f := range g.Foes {
 			t.Logf("  left: %s at %v hp %.0f mode %d", FoeName(f.Kind), f.Pos, f.HP, f.Mode)
@@ -39,15 +39,73 @@ func run(t *testing.T, hero, mood int, seed uint64) *Game {
 }
 
 func TestCanBeWon(t *testing.T) {
-	for hero := range Heroes {
-		for mood := range Moods {
-			t.Run(Heroes[hero].ID+Moods[mood].Name, func(t *testing.T) { t.Parallel(); run(t, hero, mood, uint64(hero*3+mood+1)) })
+	for mood := range Moods {
+		for seed := range uint64(3) {
+			t.Run(Moods[mood].Name, func(t *testing.T) { t.Parallel(); run(t, mood, uint64(mood)*3+seed+1) })
+		}
+	}
+}
+
+// Every one of them should leave something behind that ends up in the purse, and that buys things.
+func TestShop(t *testing.T) {
+	g := empty()
+	g.P.Pos = V{X: 10}
+	for kind := Squirrel; kind < Thief; kind++ {
+		g.addFoe(kind, V{X: -10})
+	}
+	g.phase(Fight)
+	g.Shoo()
+	g.tidy()
+	if n := len(g.Pickups); n < 6 {
+		t.Fatalf("only %d things were dropped", n)
+	}
+	g.sweep()
+	if g.P.Purse != (Purse{1, 1, 2, 2}) {
+		t.Fatalf("the purse has %v", g.P.Purse)
+	}
+	g.buy(Scatter)
+	if g.P.Rank[Scatter] != 0 {
+		t.Error("bought something without enough to pay for it")
+	}
+	g.P.Purse = Purse{Nut: 6, Feather: 2}
+	g.Step(Input{Shop: true})
+	g.wait(0.4, Input{})
+	g.Step(Input{Buy: int(Scatter) + 1})
+	if g.P.Rank[Scatter] != 1 || g.P.Purse != (Purse{Nut: 1}) || g.P.Gun != Scatter {
+		t.Errorf("rank %d, purse %v, holding %d", g.P.Rank[Scatter], g.P.Purse, g.P.Gun)
+	}
+	g.Step(Input{Shop: true})
+	if g.Phase != Fight {
+		t.Errorf("phase %d after the shop", g.Phase)
+	}
+}
+
+func TestRecharge(t *testing.T) {
+	for w := Scatter; w < Guns; w++ {
+		g := empty()
+		g.P.Rank[w], g.P.Gun = 1, w
+		g.wait(2, Input{})
+		if g.P.Ammo[w] != 0 {
+			t.Errorf("%s filled up while it was held", Arms[w].Name)
+		}
+		g.P.Gun = Hairball
+		for range int(Arms[w].Fill * 0.95 / Tick) {
+			g.recharge()
+		}
+		if g.P.Ammo[w] >= Arms[w].Full {
+			t.Errorf("%s was full too soon", Arms[w].Name)
+		}
+		for range int(Arms[w].Fill * 0.06 / Tick) {
+			g.recharge()
+		}
+		if g.P.Ammo[w] != Arms[w].Full {
+			t.Errorf("%s has %.1f of %.0f", Arms[w].Name, g.P.Ammo[w], Arms[w].Full)
 		}
 	}
 }
 
 func empty() *Game {
-	g := New(0, 1, 1)
+	g := New(1, 1)
 	g.Arena = &Arena{Half: 20, Gravity: 24, Waves: []string{"s"}, Start: V{}, Spawns: []V{{X: 15}}}
 	g.Arenas = []*Arena{g.Arena, g.Arena}
 	g.Go(0)
@@ -120,7 +178,7 @@ func TestShotsStopAtWalls(t *testing.T) {
 }
 
 func TestFallingCostsOneHeart(t *testing.T) {
-	g := New(0, 1, 1)
+	g := New(1, 1)
 	g.Go(1)
 	g.wait(0.2, Input{})
 	g.P.Pos = V{X: 11, Y: 0, Z: 8}
