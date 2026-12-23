@@ -5,7 +5,7 @@ import "math"
 const (
 	UpCatnip = iota
 	UpLives
-	UpHop
+	UpJet
 	UpPounce
 	UpSnack
 	UpStatic
@@ -19,11 +19,19 @@ var Upgrades = [...]struct {
 }{
 	{"catnip", "Catnip", "Run faster", 2},
 	{"lives", "Nine lives", "Two more hearts, and all of them full", 3},
-	{"hop", "Triple hop", "One more jump in the air", 2},
-	{"pounce", "Mighty pounce", "Pouncing hurts them, and is ready sooner", 2},
+	{"jet", "Jetpack", "After the second jump, hold Space to fly for a moment", 2},
+	{"pounce", "Mighty pounce", "Pouncing hurts them, ends in a paw slam, and is ready sooner", 2},
 	{"snack", "Snack break", "More of them drop a fish", 2},
 	{"static", "Static fur", "Hits spark across to another one nearby", 2},
 	{"dinner", "Big dinner", "All hearts full again", 1 << 30},
+}
+
+// Up is what an upgrade is called, and what it does when it is picked now.
+func (g *Game) Up(i int) (name, about string) {
+	if i == UpJet && g.Has[i] > 0 {
+		return "Bigger tank", "Twice as much fuel for the jetpack"
+	}
+	return Upgrades[i].Name, Upgrades[i].About
 }
 
 // Choice is one of the things to pick from: a step up for a weapon, or something for the cat.
@@ -70,7 +78,7 @@ func (g *Game) offer() {
 	arms, cat := g.left()
 	if len(arms)+len(cat) == 0 { // it has everything there is
 		g.P.Hearts = min(g.P.Most, g.P.Hearts+1)
-		g.Treats += g.Mood.Treats
+		g.earn(1)
 		g.say(Event{Kind: Eat, At: g.P.Pos})
 		return
 	}
@@ -113,7 +121,7 @@ func (g *Game) gain(c Choice) {
 	if c.Weapon {
 		w := Gun(c.N)
 		p.Rank[w]++
-		p.Ammo[w] = g.Arm(w).Full
+		p.Ammo[w], p.Load[w] = g.Arm(w).Full, 0
 		if p.Rank[w] == 1 && w < Held {
 			p.Gun = w
 		}
@@ -126,5 +134,7 @@ func (g *Game) gain(c Choice) {
 		p.Hearts = p.Most
 	case UpDinner:
 		p.Hearts = p.Most
+	case UpJet:
+		p.Fuel = g.Tank()
 	}
 }

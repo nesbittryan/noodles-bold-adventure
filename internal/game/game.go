@@ -15,8 +15,11 @@ const Tick = 1.0 / 120 // the rules move on in steps of this long
 const (
 	Eye       = 1.0
 	runSpeed  = 11.0
-	jumpSpeed = 8.6 // reaches about one and a half cats high
-	hopSpeed  = 8.0 // the second jump, in the air
+	jumpSpeed = 8.6  // reaches about one and a half cats high
+	hopSpeed  = 8.0  // the second jump, in the air
+	jetRise   = 5.0  // how fast the jetpack goes up
+	jetPush   = 34.0 // and how soon it gets there
+	jetFill   = 1.5  // how long it takes to fill up again
 	dashSpeed = 30.0
 	dashTime  = 0.17
 	DashRest  = 0.65 // between pounces
@@ -60,15 +63,16 @@ type gunFacts struct {
 	Wide  float64 // how far a bang or a squirt reaches
 	More  bool    // it has its special upgrade
 	Toy   bool    // its shots turn into toys
+	Once  bool    // it only fills up when it is empty, and then all at once
 }
 
 var Arms = [Guns]gunFacts{
 	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
-	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 5.5},
+	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 6.5},
 	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 10, Fill: 11, Wide: 4},
-	{Name: "Chopstick rifle", Wait: 1.1, Hurt: 230, Full: 8, Fill: 9},
-	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 400, Fill: 12},
-	{Name: "Shoulder laser", Wait: 3.5, Hurt: 15},
+	{Name: "Chopstick rail gun", Wait: 1.1, Hurt: 230, Full: 16, Fill: 12},
+	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 400, Fill: 48, Once: true},
+	{Name: "Shoulder laser", Wait: 6, Hurt: 15},
 }
 
 type Phase int
@@ -85,16 +89,20 @@ type Player struct {
 	Hearts     int
 	Most       int
 	Daze       float64
-	Jumps      int // how many are left in the air
+	Jumps      int     // how many are left in the air
+	Fuel       float64 // of the jetpack, in seconds
+	Jet        bool    // it is on
 	coyote     float64
 	early      float64 // jump was pressed just before landing
 	Dash       float64 // how much longer the pounce lasts
 	DashRest   float64
 	dashWay    V
 	dashHit    map[*Foe]bool
+	Slam       bool // the mighty pounce: a paw is up, and comes down where the cat lands
 	Gun        Gun
 	Rank       [Guns]int // how far each weapon has come. 0 is not having it
 	Ammo       [Guns]float64
+	Load       [Guns]float64 // how far a weapon that fills up all at once has come, up to 1
 	Wait       float64
 	safe       V
 	Charge     float64 // of the shoulder laser, up to 1
@@ -191,6 +199,8 @@ const (
 	Blast
 	Mew
 	Splinters
+	Stamp  // the paw comes down at the end of a mighty pounce
+	Filled // a weapon that is put away has everything again
 )
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
@@ -292,11 +302,14 @@ func (g *Game) Enter(a *Arena) {
 	g.Boss = Hides(g.N)
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
+	p.Fuel, p.Jet = g.Tank(), false
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
-	p.Daze, p.Dash, p.DashRest, p.Wait = 0, 0, 0, 0
+	p.Daze, p.Dash, p.DashRest, p.Wait, p.Slam = 0, 0, 0, 0, false
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
 	for w := Spray; w < Held; w++ {
-		p.Ammo[w] = g.Arm(w).Full
+		if k := g.Arm(w); !k.Once { // that one goes on with what it has
+			p.Ammo[w] = k.Full
+		}
 	}
 	g.Foes, g.Shots, g.Pickups, g.Clouds, g.Kittens = nil, nil, nil, nil, nil
 	p.Spin = 0
@@ -308,11 +321,14 @@ func (g *Game) Enter(a *Arena) {
 func (g *Game) leave() {
 	g.sweep()
 	g.N++
-	g.Treats += 3 * g.Mood.Treats
+	g.earn(3)
 	g.Score += int(500 * g.Mood.Points)
 	g.Enter(g.someplace())
 	g.gift = true
 }
+
+// earn adds golden treats.
+func (g *Game) earn(n float64) { g.Treats += n * 1.05 * g.Mood.Treats }
 
 func (g *Game) phase(p Phase)            { g.Phase, g.Clock = p, 0 }
 func (g *Game) say(e Event)              { g.Events = append(g.Events, e) }
@@ -337,7 +353,7 @@ func (g *Game) Step(in Input) {
 	}
 	g.Time += Tick
 	g.Here += Tick
-	g.Treats += Tick / 20 * g.Mood.Treats
+	g.earn(Tick / 20)
 	g.recharge()
 	g.movePlayer(in)
 	g.powers(in)
@@ -469,6 +485,7 @@ func (g *Game) movePlayer(in Input) {
 		}
 		p.Dash, p.DashRest = dashTime, DashRest*math.Pow(0.75, float64(g.Has[UpPounce]))
 		p.dashHit = map[*Foe]bool{}
+		p.Slam = g.Has[UpPounce] > 0
 		g.say(Event{Kind: Pounce, At: p.Pos})
 		g.catnip()
 	}
@@ -490,6 +507,9 @@ func (g *Game) movePlayer(in Input) {
 		k := 16.0
 		if !p.Ground {
 			k = 3.2
+			if p.Jet {
+				k = 6
+			}
 			if want.Len() < 0.1 {
 				k = 0.4
 			} else if flat.Len() > speed && flat.Dot(goal) > 0 { // keep going after a big push
@@ -505,7 +525,7 @@ func (g *Game) movePlayer(in Input) {
 	}
 	if p.coyote -= Tick; p.Ground {
 		p.coyote = 0.1
-		p.Jumps = 1 + g.Has[UpHop]
+		p.Jumps = 1
 	}
 	if p.early > 0 {
 		if p.coyote > 0 {
@@ -517,6 +537,7 @@ func (g *Game) movePlayer(in Input) {
 			g.say(Event{Kind: Hop, At: p.Pos})
 		}
 	}
+	g.fly(in)
 	if !in.Hold && p.Vel.Y > 3.5 && p.Vel.Y < jumpSpeed { // let go early for a smaller jump
 		p.Vel.Y -= 26 * Tick
 	}
@@ -534,13 +555,17 @@ func (g *Game) movePlayer(in Input) {
 			if p.Pos.Sub(pad.Pos).Len() < pad.R {
 				p.Vel = pad.Push.Add(p.Vel.Flat().Mul(0.45))
 				p.Ground, p.coyote, p.Dash = false, 0, 0
-				p.Jumps = 1 + g.Has[UpHop]
+				p.Jumps = 1
 				g.say(Event{Kind: Bounce, At: pad.Pos})
 			}
 		}
 	}
+	if p.Slam && p.Dash <= 0 && p.Ground {
+		p.Slam = false
+		g.say(Event{Kind: Stamp, At: p.Pos, To: p.Vel.Flat(), Text: a.Look})
+	}
 	if p.Pos.Y < -9 {
-		p.Pos, p.Vel, p.Daze, p.Dash = p.safe, V{}, 0, 0
+		p.Pos, p.Vel, p.Daze, p.Dash, p.Slam = p.safe, V{}, 0, 0, false
 		g.say(Event{Kind: Fell, At: p.Pos})
 		g.hurt(p.Pos.Up(-3))
 	}
@@ -551,6 +576,22 @@ func (g *Game) movePlayer(in Input) {
 				g.hit(f, 35*float64(g.Has[UpPounce]), f.Mid(), p.dashWay.Mul(8))
 			}
 		}
+	}
+}
+
+// Tank is how long the jetpack lasts, in seconds, or 0 without one.
+func (g *Game) Tank() float64 { return [...]float64{0, 0.9, 1.8}[g.Has[UpJet]] }
+
+// fly is the jetpack: after the second jump, for as long as the button is held and there is fuel. It fills up on the ground.
+func (g *Game) fly(in Input) {
+	p, tank := &g.P, g.Tank()
+	if p.Ground {
+		p.Fuel = math.Min(tank, p.Fuel+tank/jetFill*Tick)
+	}
+	p.Jet = in.Hold && !p.Ground && p.Jumps == 0 && p.Dash <= 0 && p.Fuel > 0 && p.Vel.Y <= jetRise
+	if p.Jet {
+		p.Fuel = math.Max(0, p.Fuel-Tick)
+		p.Vel.Y = math.Min(jetRise, p.Vel.Y+(g.Arena.Gravity+jetPush)*Tick)
 	}
 }
 

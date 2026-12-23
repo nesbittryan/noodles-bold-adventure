@@ -36,7 +36,7 @@ func TestRuns(t *testing.T) {
 	const seeds = 6
 	var times [3][seeds]float64
 	t.Run("all", func(t *testing.T) {
-		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2}, {4, 6, 4, 3, 3, 3, 1, 1, 2, 1, 1, 3, 3, 3, 3, 3}} {
+		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2, PerkSpray: 1, PerkYarn: 1, PerkLaser: 1}, {4, 6, 4, 3, 3, 3, 1, 1, 2, 1, 1, 3, 3, 3, 3, 3, 1, 1, 1}} {
 			for mood := range Moods {
 				for seed := range seeds {
 					if k > 0 && mood != 1 || k == 2 && seed > 2 { // these take long, and say little more
@@ -130,6 +130,29 @@ func TestOrbs(t *testing.T) {
 	}
 }
 
+// Only the hairballs are there without golden treats, and each of the others has a perk of its own.
+func TestLocked(t *testing.T) {
+	g := empty()
+	for w := range Guns {
+		if g.Locked(w) != (w != Hairball) {
+			t.Errorf("%s: locked is %v", Ranks[w][0].Name, g.Locked(w))
+		}
+	}
+	for w := Spray; w < Guns; w++ {
+		one := Perks{}
+		one[keys[w]] = 1
+		g := New(1, 1, one)
+		for o := Spray; o < Guns; o++ {
+			if g.Locked(o) != (o != w) {
+				t.Errorf("with the %s, the %s: locked is %v", PerkList[keys[w]].Name, Ranks[o][0].Name, g.Locked(o))
+			}
+		}
+	}
+	if g := New(1, 1, Perks{PerkToy: 1}); g.Locked(Spray) || g.P.Rank[Spray] != 1 {
+		t.Error("the favourite toy does not bring the spray bottle")
+	}
+}
+
 // Whatever is picked, it never offers something twice, something locked, or something that is used up, and it ends.
 func TestOffer(t *testing.T) {
 	for seed := range uint64(60) {
@@ -170,7 +193,7 @@ func TestRecharge(t *testing.T) {
 		for range int(Arms[w].Fill * 0.95 / Tick) {
 			g.recharge()
 		}
-		if g.P.Ammo[w] >= Arms[w].Full {
+		if g.P.Ammo[w] >= Arms[w].Full || Arms[w].Once && g.P.Ammo[w] > 0 {
 			t.Errorf("%s was full too soon", Arms[w].Name)
 		}
 		for range int(Arms[w].Fill * 0.06 / Tick) {
@@ -178,6 +201,73 @@ func TestRecharge(t *testing.T) {
 		}
 		if g.P.Ammo[w] != Arms[w].Full {
 			t.Errorf("%s has %.1f of %.0f", Arms[w].Name, g.P.Ammo[w], Arms[w].Full)
+		}
+	}
+}
+
+// The tennis ball machine keeps what is left, and only fills up once all of it is gone.
+func TestTennisRefill(t *testing.T) {
+	g := empty()
+	g.P.Rank[Tennis], g.P.Ammo[Tennis] = 1, 50
+	for range int(60 / Tick) {
+		g.recharge()
+	}
+	if g.P.Ammo[Tennis] != 50 {
+		t.Errorf("it went from 50 to %.0f", g.P.Ammo[Tennis])
+	}
+	g.P.Gun = Tennis
+	g.wait(8, Input{Fire: true})
+	if g.P.Ammo[Tennis] != 0 || g.P.Gun != Hairball {
+		t.Fatalf("%.0f left, holding %d", g.P.Ammo[Tennis], g.P.Gun)
+	}
+	g.Take()
+	for s := 0.0; s < 49; s += Tick {
+		g.recharge()
+	}
+	if e := g.Take(); g.P.Ammo[Tennis] != Arms[Tennis].Full || len(e) != 1 || e[0].Kind != Filled {
+		t.Errorf("%.0f after 49 seconds, and %d events", g.P.Ammo[Tennis], len(e))
+	}
+}
+
+// A new place fills up everything but the tennis ball machine.
+func TestTennisCarriesOver(t *testing.T) {
+	g := wild()
+	g.P.Ammo[Tennis], g.P.Load[Tennis], g.P.Ammo[Spray] = 0, 0.5, 0
+	g.leave()
+	if g.P.Ammo[Tennis] != 0 || g.P.Load[Tennis] != 0.5 || g.P.Ammo[Spray] != g.Arm(Spray).Full {
+		t.Errorf("ammo %v, load %v", g.P.Ammo, g.P.Load)
+	}
+}
+
+// Every mighty pounce ends with one stamp, on the ground, also when it began in the air. A plain one has none.
+func TestStamp(t *testing.T) {
+	for _, c := range []struct {
+		has  int
+		jump bool
+		want int
+	}{{0, false, 0}, {1, false, 1}, {1, true, 1}} {
+		g := empty()
+		g.Has[UpPounce] = c.has
+		g.wait(0.1, Input{})
+		if c.jump {
+			g.Step(Input{Jump: true, Hold: true})
+			g.wait(0.2, Input{Hold: true})
+		}
+		g.Take()
+		g.Step(Input{Dash: true, Ahead: 1})
+		n := 0
+		for range int(2 / Tick) {
+			g.Step(Input{})
+			for _, e := range g.Take() {
+				if e.Kind == Stamp {
+					if n++; !g.P.Ground {
+						t.Error("it stamped in the air")
+					}
+				}
+			}
+		}
+		if n != c.want {
+			t.Errorf("%v: %d stamps", c, n)
 		}
 	}
 }
@@ -238,7 +328,7 @@ func TestShoulder(t *testing.T) {
 		t.Error("it did not stop to charge")
 	}
 	g.P.Rank[Shoulder] = len(Ranks[Shoulder])
-	pass(2)
+	pass(4)
 	if far.HP == far.Full {
 		t.Error("the second dot did nothing")
 	}
@@ -475,6 +565,40 @@ func (g *Game) wait(seconds float64, in Input) {
 	for range int(seconds / Tick) {
 		g.Step(in)
 		in.Jump, in.Dash = false, false
+	}
+}
+
+// The jetpack takes over after the second jump, runs dry, and fills up on the ground. It does not get anybody out.
+func TestJetpack(t *testing.T) {
+	top := func(has int) (high, burnt float64) {
+		g := empty()
+		g.Has[UpJet] = has
+		g.P.Fuel = g.Tank()
+		g.wait(0.1, Input{})
+		g.Step(Input{Jump: true, Hold: true, Ahead: 1})
+		g.wait(0.3, Input{Hold: true, Ahead: 1})
+		g.Step(Input{Jump: true, Hold: true, Ahead: 1})
+		for range int(6 / Tick) {
+			g.Step(Input{Hold: true, Ahead: 1})
+			high = math.Max(high, g.P.Pos.Y)
+			if g.P.Jet {
+				burnt += Tick
+			}
+			if p := g.P.Pos; math.Abs(p.X) > g.Arena.Half || math.Abs(p.Z) > g.Arena.Half {
+				t.Fatalf("out at %v", p)
+			}
+		}
+		if g.P.Fuel != g.Tank() || !g.P.Ground {
+			t.Errorf("%d: %.2f of %.2f fuel after landing", has, g.P.Fuel, g.Tank())
+		}
+		return
+	}
+	none, _ := top(0)
+	one, a := top(1)
+	two, b := top(2)
+	t.Logf("%.1f high without, %.1f with, %.1f with the bigger tank", none, one, two)
+	if one < none+2.5 || two < one+3 || math.Abs(a-0.9) > 0.05 || math.Abs(b-1.8) > 0.05 {
+		t.Errorf("burnt %.2f and %.2f seconds", a, b)
 	}
 }
 

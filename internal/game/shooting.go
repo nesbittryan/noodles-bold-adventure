@@ -177,7 +177,7 @@ func (g *Game) squirt(eye, way V, w gunFacts) {
 }
 
 const (
-	sprayWide = 0.32 // in radians, to each side
+	sprayWide = 0.25 // in radians, to each side
 	toyStays  = 2.6  // how long a toy sits there before it goes off
 	toyCalls  = 15.0 // how far away they notice it
 	ToyEvery  = 5    // one in so many

@@ -161,7 +161,7 @@ func (g *Game) tidy() {
 			boss = true
 			g.Boss = false
 			g.Beat++
-			g.Treats += 10 * g.Mood.Treats
+			g.earn(10)
 			g.say(Event{Kind: Beaten, At: f.Mid()})
 		}
 		g.Shooed++

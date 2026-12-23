@@ -2,17 +2,15 @@ package game
 
 import "math"
 
-// These have to be unlocked with golden treats before they can be picked.
+// keys is the perk that unlocks each weapon. Only the hairballs are there from the start.
+var keys = [Guns]int{Spray: PerkSpray, Yarn: PerkYarn, Rifle: PerkRifle, Tennis: PerkTennis, Shoulder: PerkLaser}
 
-// Locked says whether a weapon is not among the choices yet.
+// Locked says whether a weapon still has to be unlocked with golden treats before it can be picked.
 func (g *Game) Locked(w Gun) bool {
-	switch w {
-	case Rifle:
-		return g.Perks[PerkRifle] == 0
-	case Tennis:
-		return g.Perks[PerkTennis] == 0
+	if w == Spray && g.Perks[PerkToy] > 0 { // it is in the paw already
+		return false
 	}
-	return false
+	return w != Hairball && g.Perks[keys[w]] == 0
 }
 
 // skewer is a chopstick: it is there at once, and goes through everybody in line.

@@ -54,9 +54,10 @@ func (a *app) tools() {
 		a.g.Pickups = append(a.g.Pickups, &game.Pickup{Kind: game.Orb, Pos: at.Up(0.6)})
 		return nil
 	})
-	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil })              // everybody goes
-	add("level", func(x []js.Value) any { a.g.Give(x[0].Int()); return nil }) // so many levels up
-	add("ammo", func(x []js.Value) any {                                      // fill what is in the paw, from 0 to 1
+	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil })                       // everybody goes
+	add("level", func(x []js.Value) any { a.g.Give(x[0].Int()); return nil })          // so many levels up
+	add("up", func(x []js.Value) any { a.g.Has[x[0].Int()] = x[1].Int(); return nil }) // so many steps of an upgrade for the cat
+	add("ammo", func(x []js.Value) any {                                               // fill what is in the paw, from 0 to 1
 		a.g.P.Ammo[a.g.P.Gun] = math.Round(x[0].Float() * a.g.Arm(a.g.P.Gun).Full)
 		return nil
 	})

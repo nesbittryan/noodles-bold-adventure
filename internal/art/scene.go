@@ -39,6 +39,8 @@ type Scene struct {
 	turned  float64
 	Slash   float64 // a swipe, from 1 to 0
 	hand    int
+	raise   float64 // how far up the paw is for a mighty pounce, up to 1
+	stamp   float64 // since it came down, from 1 to 0
 	Kick    float64 // the weapon jumps back
 	Shake   float64
 	Swap    float64 // the weapon comes up again
@@ -75,7 +77,7 @@ func (s *Scene) Tell(e game.Event) {
 			s.jet(at, e.To)
 		} else if g == game.Rifle {
 			s.streaks = append(s.streaks, streak{a: at, b: at.Add(e.To.Mul(70))})
-			s.burst(at.Add(e.To.Mul(0.5)), 8, 3, 0.05, 0.25, 6, Wood, Box, 0xe8c07a, 0xfff0c8)
+			s.burst(at.Add(e.To.Mul(0.5)), 12, 4, 0.04, 0.25, 0, Lit, Ball, 0x6fe0ff, 0xffffff)
 			s.Shake = math.Max(s.Shake, 0.3)
 		} else {
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[g], end: 0.07})
@@ -110,6 +112,9 @@ func (s *Scene) Tell(e game.Event) {
 		s.Shake = 0.8
 	case game.Pounce:
 		s.burst(at.Up(0.2), 8, 3, 0.12, 0.4, 0, Fur, Ball, 0xffffff)
+	case game.Stamp:
+		s.stamp, s.raise, s.Shake = 1, 0, math.Max(s.Shake, 0.55)
+		s.dust(at.Add(e.To.Mul(0.12)), e.To.Mul(0.4), e.Text)
 	case game.Hop:
 		s.burst(at, 8, 3, 0.1, 0.35, 2, Fur, Ball, 0xffffff)
 	case game.Land:
@@ -149,14 +154,31 @@ func (s *Scene) jet(at, way V) {
 	side := way.Cross(v(0, 1, 0)).Unit()
 	up := side.Cross(way)
 	for i := range 46 {
-		a, r := s.rnd()*2*math.Pi, 0.3*math.Sqrt(s.rnd())
-		d := way.Add(side.Mul(math.Cos(a) * r)).Add(up.Mul(math.Sin(a) * r)).Unit().Mul(14 + 12*s.rnd())
+		a, r := s.rnd()*2*math.Pi, 0.24*math.Sqrt(s.rnd())
+		d := way.Add(side.Mul(math.Cos(a) * r)).Add(up.Mul(math.Sin(a) * r)).Unit().Mul(18 + 14*s.rnd())
 		s.bits = append(s.bits, bit{pos: at, vel: d, size: 0.035 + 0.06*s.rnd(), color: []Color{0x6fd0ff, 0xc8f0ff, 0xffffff}[i%3], end: 0.2 + 0.14*s.rnd(), fall: 9, mesh: Ball, mat: Lit})
 	}
 	for i := range 4 {
 		k := float64(i + 1)
 		s.flashes = append(s.flashes, flash{at: at.Add(way.Mul(k * 1.1)), r: 0.35 + k*0.3, color: 0x9fe0ff, end: 0.1 + k*0.03})
 	}
+}
+
+// dust rolls away in all directions from where a paw came down. Along is how fast it is carried with the cat.
+func (s *Scene) dust(at, along V, look string) {
+	c := map[string]Color{"garden": 0xb59a6a, "roofs": 0xa79cc4, "moon": 0xd4d5e6, "oak": 0xb07a4a}[look]
+	for i := range 150 {
+		a := (float64(i) + s.rnd()) / 150 * 2 * math.Pi
+		d := v(math.Cos(a), 0, math.Sin(a))
+		b := bit{pos: at.Add(d.Mul(1.1 + 0.9*s.rnd())).Up(0.03 + 0.2*s.rnd()), vel: d.Mul(2.5 + 5*s.rnd()).Add(along).Up(0.2 + 1.3*s.rnd())}
+		b.size, b.end, b.fall, b.spin = 0.025+0.06*s.rnd(), 0.45+0.5*s.rnd(), -0.3, s.rnd()*4
+		b.color, b.mesh, b.mat = c.Mix(0xffffff, 0.25+0.45*s.rnd()), Ball, Cloth
+		if i%3 == 0 { // the haze between the crumbs
+			b.mesh, b.size, b.end, b.vel, b.fall = Glow, 0.7+0.7*s.rnd(), 0.8+0.6*s.rnd(), b.vel.Mul(0.6), -0.5
+		}
+		s.bits = append(s.bits, b)
+	}
+	s.flashes = append(s.flashes, flash{at: at.Up(0.12), r: 4.2, color: c.Mix(0xffffff, 0.6), end: 0.32, ring: true})
 }
 
 // Pass moves the small things on.
@@ -197,6 +219,7 @@ func (s *Scene) Pass(dt float64) {
 	}
 	s.streaks = s.streaks[:n]
 	s.Slash = math.Max(0, s.Slash-5.5*dt)
+	s.stamp = math.Max(0, s.stamp-2*dt)
 	s.Kick = math.Max(0, s.Kick-s.Kick*13*dt-dt*0.2)
 	s.Shake = math.Max(0, s.Shake-1.9*dt)
 	s.Swap = math.Max(0, s.Swap-4.5*dt)
@@ -245,6 +268,10 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 	}
 	for _, o := range s.bits {
 		k := 1 - o.age/o.end
+		if o.mesh == Glow {
+			p.Light(o.pos, o.size*(1.5-0.6*k), o.color, 0.24*k)
+			continue
+		}
 		q := p.Of(o.mat).At(o.pos.X, o.pos.Y, o.pos.Z).Yaw(o.spin * o.age * 2).Pitch(o.spin * o.age)
 		z := o.size * math.Min(1, k*1.8)
 		if o.mesh == Box {
@@ -516,25 +543,45 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 			}
 			face.Ball(0, -0.018, 0.064, 0.013, 0.01, 0.01, 0xffe26a)
 		}
-	case game.Rifle: // a takeaway box, a rubber band and a chopstick
-		p.Of(Wood).Rod(v(0, 0, 0.1), v(0, 0, -0.72), 0.04, 0xc98a4a)
-		p.Of(Plain).Box(0, 0, 0.16, 0.085, 0.09, 0.15, 0xfff6e6)
-		p.Of(Plain).Box(0, 0.075, 0.16, 0.095, 0.02, 0.16, 0xe8483f)
-		for i := range int(g.P.Ammo[gun]) { // the ones that are left stand in the box
-			x, z := (float64(i%4)-1.5)*0.042, 0.2+float64(i/4)*0.06
-			p.Of(Wood).Rod(v(x, 0.05, z), v(x*1.5, 0.27, z+0.02), 0.012, 0xffe0a0)
-			bare.Rod(v(x*1.36, 0.225, z+0.016), v(x*1.44, 0.25, z+0.018), 0.014, 0xe8483f)
+	case game.Rifle: // two rails with magnets along them, and a rack on top that the chopsticks fall out of
+		wait := vec.Clamp(g.P.Wait/g.Arm(gun).Wait, 0, 1)
+		fell := vec.Clamp((0.8-wait)/0.35, 0, 1) // how far the next one has come down
+		fell *= fell
+		p.Of(Metal).Box(0, -0.045, 0.13, 0.07, 0.05, 0.19, 0x3a3f52)
+		p.Of(Metal).Box(0, -0.03, -0.42, 0.028, 0.02, 0.4, 0x545b75)
+		for _, s := range []float64{-1, 1} {
+			p.Of(Metal).Box(s*0.043, 0.012, -0.3, 0.012, 0.02, 0.52, 0xdfe4ee)
 		}
-		bare.Box(0.086, 0, 0.16, 0.003, 0.05, 0.05, 0xe8483f)
-		p.Of(Wood).Box(0, 0.0, -0.66, 0.11, 0.022, 0.022, 0x8a5a34)
-		back := 0.06 - 0.6*math.Min(1, heat*0.9)
-		for _, s := range []float64{-1, 1} { // the band snaps forward, and is pulled back again
-			p.Rod(v(s*0.105, 0.02, -0.66), v(0, 0.05, back), 0.01, 0xff6f91)
+		for i := range 5 { // they light up one after the other
+			z := -0.24 - float64(i)*0.135
+			c := Color(0x2b4a66)
+			if (1-wait)*5 > float64(i)+0.4 {
+				c = 0x6fe0ff
+			}
+			c = c.Mix(0xffffff, math.Min(1, heat*0.6))
+			p.Of(Metal).Box(0, -0.035, z, 0.075, 0.018, 0.024, 0x3a3f52)
+			for _, s := range []float64{-1, 1} {
+				p.Of(Lit).Box(s*0.07, 0.015, z, 0.014, 0.04, 0.024, c)
+			}
 		}
-		if heat < 0.5 {
-			p.Of(Wood).Rod(v(0, 0.055, back), v(0, 0.055, -0.8), 0.016, 0xffe0a0)
-			p.Of(Wood).Thorn(v(0, 0.055, -0.8), v(0, 0.055, -0.9), 0.016, 0xfff6e6)
+		slot := func(i int) V { // the first one is on the rails, and the others are above it, from side to side
+			if i == 0 {
+				return v(0, 0.018, 0)
+			}
+			return v([]float64{-0.017, 0.017}[i%2], 0.07+0.0165*float64(i), 0)
 		}
+		for i := range int(g.P.Ammo[gun]) {
+			o := slot(i+1).To(slot(i), fell)
+			q := p.At(o.X, o.Y, 0).Inked(0.003)
+			q.Of(Wood).Rod(v(0, 0, 0.24), v(0, 0, -0.26), 0.0135, 0xffe0a0)
+			q.Rod(v(0, 0, 0.245), v(0, 0, 0.17), 0.0145, 0xe8483f)
+		}
+		p.Of(Plain).Box(0.05, 0.2, -0.01, 0.006, 0.15, 0.2, 0xfff6e6) // the rack is open on this side, to see them drop
+		p.Of(Plain).Box(0, 0.2, -0.21, 0.056, 0.15, 0.008, 0xfff6e6)
+		p.Of(Plain).Box(-0.05, 0.2, 0.17, 0.007, 0.15, 0.01, 0xe8483f)
+		p.Of(Plain).Box(-0.05, 0.075, -0.01, 0.007, 0.018, 0.2, 0xe8483f)
+		p.Of(Plain).Box(-0.05, 0.345, -0.01, 0.007, 0.01, 0.2, 0xe8483f)
+		p.Of(Plain).Box(0.05, 0.345, -0.01, 0.009, 0.01, 0.2, 0xe8483f)
 	case game.Tennis: // the machine itself. The barrels are drawn with the paws, since they turn
 		p.Of(Metal).Box(0, 0, 0.14, 0.12, 0.12, 0.14, 0x3f8a6f)
 		p.Of(Metal).Rod(v(0, 0.12, 0.14), v(0, 0.27, 0.14), 0.1, 0x8fd9bb)
@@ -571,6 +618,13 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 		s.shoulder(b, pen, g, m, t)
 		return
 	}
+	if p.Jet { // sparks from the jetpack, on both sides
+		at, down := v(0, 0, 0), v(0, -5, 0).Add(p.Vel.Mul(0.6))
+		for _, side := range []float64{-1, 1} {
+			at = m.On(v(side*0.62, -0.42, -1.05))
+			s.bits = append(s.bits, bit{pos: at, vel: down.Add(v(s.rnd()-0.5, -s.rnd(), s.rnd()-0.5)), size: 0.05 + 0.05*s.rnd(), color: []Color{0xffd84a, 0xff8a3a, 0xffffff}[s.n%3], end: 0.25, mesh: Ball, mat: Lit})
+		}
+	}
 	weapon(hand, g, s.Kick, t)
 	if p.Gun == game.Tennis { // the drum goes round
 		s.turned += p.Spin * 0.5
@@ -601,7 +655,35 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	if p.Gun != game.Hairball && p.Gun != game.Spray {
 		off = inv(hand.M.On(v(-0.09, -0.1, -0.14)))
 	}
-	arm(v(-0.5, -0.66, -0.05), off)
+	if p.Slam {
+		s.raise = math.Min(1, s.raise+0.16)
+	} else if s.stamp <= 0 {
+		s.raise = 0
+	}
+	if s.raise > 0 || s.stamp > 0 { // one big paw goes up, and comes down hard
+		up, down := v(-0.2, 0.2, -0.85), v(-0.1, -0.29, -1)
+		to, tilt := v(-0.4, -0.55, -0.6).To(up, s.raise*(2-s.raise)), 0.9*s.raise
+		if s.stamp > 0 {
+			k := 1 - s.stamp
+			to, tilt = up.To(down, math.Min(1, k*9)), 0.9-0.8*math.Min(1, k*9)
+			if k > 0.55 {
+				to = down.To(v(-0.45, -0.75, -0.6), (k-0.55)/0.45)
+			}
+		}
+		from := v(-0.62, -0.72, -0.1)
+		q := pen.Of(Fur).Inked(0.0055)
+		q.Rod(from, to.To(from, 0.1), 0.066, noodleFur)
+		q.Rod(to.To(from, 0.24), to.To(from, 0.06), 0.076, noodlePaw)
+		q = q.At(to.X, to.Y, to.Z).Pitch(tilt)
+		q.Shape(Foot, 0, 0, 0, 0.15, 0.085, 0.16, noodlePaw)
+		for i := range 4 {
+			x := (float64(i) - 1.5) * 0.074
+			q.Shape(Foot, x, -0.01, -0.155, 0.04, 0.055, 0.055, noodlePaw)
+			q.Of(Metal).Thorn(v(x, 0, -0.2), v(x, -0.035, -0.28), 0.014, 0xfff6e6)
+		}
+	} else {
+		arm(v(-0.5, -0.66, -0.05), off)
+	}
 	s.shoulder(b, pen, g, m, t)
 }
 

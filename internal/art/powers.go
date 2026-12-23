@@ -81,8 +81,10 @@ func (s *Scene) company(p Pen, g *game.Game, t float64) {
 	}
 	for _, z := range s.streaks {
 		k := 1 - z.age/0.2
-		p.Of(Lit).Rod(z.a, z.b, 0.022*k, 0xfff0c8)
-		p.Light(z.a.To(z.b, 0.02), 0.5, 0xffe0a0, k)
+		p.Of(Lit).Rod(z.a, z.b, 0.026*k, 0xc8f6ff)
+		for i := range 14 {
+			p.Light(z.a.To(z.b, 0.015*float64(i+1)), 0.45, 0x6fe0ff, 0.5*k)
+		}
 	}
 }
 

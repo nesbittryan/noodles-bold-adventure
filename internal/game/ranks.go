@@ -34,13 +34,13 @@ var Ranks = [Guns][]Rank{
 		{Name: "Double knit", About: "Launches two at once", More: true},
 	},
 	Rifle: {
-		{Name: "Chopstick rifle", About: "Slow, but very hard, and through everyone in line"},
+		{Name: "Chopstick rail gun", About: "Slow, but very hard, and through everyone in line"},
 		{Name: "Sharper tip", About: "Every hit does half as much again", Hurt: 1.5},
-		{Name: "Fresh rubber band", About: "Shoots half as often again", Wait: 0.66},
+		{Name: "Stronger magnets", About: "Shoots half as often again", Wait: 0.66},
 		{Name: "Splinters", About: "Whoever it shoos out bursts into splinters that hit everyone near", More: true},
 	},
 	Tennis: {
-		{Name: "Tennis ball machine", About: "Takes a moment to get going. The balls bounce on to the next one"},
+		{Name: "Tennis ball machine", About: "The balls bounce on to the next one. It has to be empty before it refills"},
 		{Name: "Fresh felt", About: "Every hit does half as much again", Hurt: 1.5},
 		{Name: "Bigger basket", About: "Holds half as much again, and refills faster", Full: 1.5, Fill: 0.8},
 		{Name: "Match point", About: "Balls hit harder, and bounce five times", Hurt: 1.4, More: true},
@@ -82,9 +82,22 @@ func (g *Game) Arm(w Gun) gunFacts {
 func (g *Game) recharge() {
 	p := &g.P
 	for w := Spray; w < Held; w++ {
-		if p.Rank[w] > 0 && p.Gun != w {
-			k := g.Arm(w)
+		k := g.Arm(w)
+		if p.Rank[w] == 0 || p.Gun == w || p.Ammo[w] >= k.Full {
+			continue
+		}
+		if k.Once {
+			if p.Ammo[w] >= 1 {
+				continue
+			}
+			if p.Load[w] += Tick / k.Fill; p.Load[w] >= 1 {
+				p.Ammo[w], p.Load[w] = k.Full, 0
+			}
+		} else {
 			p.Ammo[w] = math.Min(k.Full, p.Ammo[w]+k.Full/k.Fill*Tick)
+		}
+		if p.Ammo[w] >= k.Full {
+			g.say(Event{Kind: Filled, N: int(w)})
 		}
 	}
 }

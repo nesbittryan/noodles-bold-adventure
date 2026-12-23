@@ -18,7 +18,7 @@ const heart = `<svg viewBox="0 0 32 30"><path d="M16 28 2 13 5 4l7-2 4 5 4-5 7 2
 var pictures = map[string]string{
 	"catnip": `<path d="M50 86V44" fill="none"/><path d="M50 60C26 62 20 44 22 32c18 0 28 10 28 28Zm0-10c0-20 12-28 28-30 2 18-8 30-28 30Z" fill="#7cc465"/>`,
 	"lives":  `<path d="M50 82C24 64 16 52 16 38a18 18 0 0 1 34-9 18 18 0 0 1 34 9c0 14-8 26-34 44Z" fill="#ff6f91"/>`,
-	"hop":    `<path d="M50 14 72 38H60v14H40V38H28z" fill="#8fe0ff"/><path d="M30 64h40M36 78h28" fill="none"/>`,
+	"jet":    `<path d="M22 24q10-14 20 0v40H22zM58 24q10-14 20 0v40H58z" fill="#dfe4ee"/><path d="M42 32h16v20H42z" fill="#ff6f91"/><path d="M24 66h16l-8 24zM60 66h16l-8 24z" fill="#ffb03a"/>`,
 	"pounce": `<ellipse cx="50" cy="62" rx="21" ry="17" fill="#ff9a5a"/><ellipse cx="25" cy="42" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="42" cy="28" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="60" cy="28" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="76" cy="42" rx="8" ry="11" fill="#ff9a5a"/>`,
 	"snack":  `<path d="M16 50 4 32v36zM16 50c14-26 48-28 70 0-22 28-56 26-70 0Z" fill="#ff8f7a"/><circle cx="68" cy="44" r="3" fill="#1b1a2e"/>`,
 	"dinner": `<path d="M12 52h76l-10 30H22z" fill="#8fe0ff"/><path d="M20 52c6-22 54-22 60 0z" fill="#c98a4a"/><path d="M62 30l12-10M62 30l-2-14" fill="none"/>`,
@@ -30,7 +30,7 @@ var weapons = [game.Guns]string{
 	`<path d="M6 24 88 8v32L6 40z" fill="#d9b07a"/><path d="m24 20 10-2v24H24zM50 15l10-2v28H50z" fill="#7a5bd0"/>`,
 	`<path d="M34 20h20v6l8 8v14H26V34l8-8z" fill="#8fdcff"/><path d="M26 38h36v10H26z" fill="#3fa9f0"/><path d="M28 6h40v14H28z" fill="#fff"/><path d="M68 9h9v8h-9zM58 20h7l3 10h-5z" fill="#ff6f91"/><path d="M83 13h11M82 7l9-4M82 19l9 4" stroke="#3fa9f0" stroke-width="3.500"/>`,
 	`<path d="M8 14h66v24H8z" fill="#5fae8f"/><path d="M66 8h14v36H66z" fill="#8fd9bb"/><path d="m80 16 10 2 5 8-5 8-10 2z" fill="#ff6f91"/>`,
-	`<path d="M22 22h72v6H22z" fill="#c98a4a"/><path d="M4 14h30v24H4z" fill="#fff6e6"/><path d="M4 10h30v6H4z" fill="#e8483f"/><path d="M34 19h56l8 1-8 1H34" fill="#ffe0a0" stroke-width="2.500"/>`,
+	`<path d="M8 32h36v12H8z" fill="#3a3f52"/><path d="M30 30h66v5H30zM30 40h66v5H30z" fill="#dfe4ee"/><path d="M52 27h6v21h-6zM66 27h6v21h-6zM80 27h6v21h-6z" fill="#6fe0ff"/><path d="M12 4h32v26H12z" fill="#fff6e6"/><path d="M8 9h40M8 16h40M8 23h40" stroke="#c98a4a"/>`,
 	`<path d="M6 20h30v24H6z" fill="#3f8a6f"/><path d="M36 22h48v5H36zM36 30h48v5H36zM36 38h48v5H36z" fill="#dfe4ee"/><path d="M12 6h18v14H12z" fill="#8fd9bb"/><circle cx="16" cy="7" r="5" fill="#d6f04a"/><circle cx="26" cy="6" r="5" fill="#d6f04a"/><circle cx="93" cy="32" r="5" fill="#d6f04a"/>`,
 	`<path d="M8 46c2-14 14-18 28-16l6 16z" fill="#3a3a52"/><path d="M32 22h8v12h-8z" fill="#8d96b0"/><path d="M18 10h40v14H18z" fill="#dfe4ee"/><path d="M58 7h10v20H58z" fill="#3a3f52"/><path d="M68 17h28" stroke="#ff3a4a" stroke-width="6"/>`,
 }
@@ -51,6 +51,21 @@ func (a *app) hud(dt float64) {
 	rest := game.DashRest * math.Pow(0.75, float64(g.Has[game.UpPounce]))
 	set("#dash b", "transform", "scaleX("+strconv.FormatFloat(1-vec.Clamp(p.DashRest/rest, 0, 1), 'f', 2, 64)+")")
 
+	if tank := g.Tank(); tank > 0 {
+		set("#jet b", "transform", "scaleX("+strconv.FormatFloat(p.Fuel/tank, 'f', 2, 64)+")")
+	}
+	if on := g.Tank() > 0; on != a.jet {
+		a.jet = on
+		show("jet", on)
+	}
+	full := ""
+	for i, w := range game.Arms {
+		if a.full[i] -= dt; a.full[i] > 0 && int(p.Gun) != i {
+			full += fmt.Sprintf(`<div><svg viewBox="0 0 100 50" stroke="#1b1a2e" stroke-width="4" stroke-linejoin="round" aria-hidden="true">%s</svg><kbd>%d</kbd> %s</div>`, weapons[i], i+1, w.Name)
+		}
+	}
+	html("full", full)
+
 	b.Reset()
 	for i, w := range game.Arms { // how much is left is on the weapon in the paw. This has the ones that are put away
 		if p.Rank[i] == 0 {
@@ -64,6 +79,9 @@ func (a *app) hud(dt float64) {
 			much = p.Ammo[i] / g.Arm(gun).Full
 			if p.Ammo[i] < 1 {
 				on = "none"
+				if w.Once {
+					much, on = p.Load[i], "none load"
+				}
 			}
 		}
 		bar := fmt.Sprintf(`<i style="--full:%.2f"></i>`, much)
@@ -280,7 +298,8 @@ func (a *app) offer(level int) {
 			}
 		} else {
 			u := game.Upgrades[c.N]
-			name, about, picture, has, most = u.Name, u.About, pictures[u.ID], g.Has[c.N], u.Most
+			name, about = g.Up(c.N)
+			picture, has, most = pictures[u.ID], g.Has[c.N], u.Most
 		}
 		pips := ""
 		if most < 10 {

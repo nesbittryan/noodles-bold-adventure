@@ -46,10 +46,10 @@ func (g *Game) Forget() {
 	p := &g.P
 	g.Perks, g.Has, g.spare = Perks{}, [len(Upgrades)]int{}, 0
 	g.Level, g.XP, g.due, g.gift, g.Offer = 1, 0, 0, false, nil
-	p.Rank, p.Ammo, p.Gun = [Guns]int{Hairball: 1}, [Guns]float64{}, Hairball
+	p.Rank, p.Ammo, p.Load, p.Gun = [Guns]int{Hairball: 1}, [Guns]float64{}, [Guns]float64{}, Hairball
 	p.Most = hearts
 	p.Hearts = min(p.Hearts, p.Most)
-	p.Power, p.PowerFor, p.Wild, p.Spin = Tame, 0, 0, 0
+	p.Power, p.PowerFor, p.Wild, p.Spin, p.Fuel = Tame, 0, 0, 0, 0
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
 	g.Clouds, g.Kittens = nil, nil
 	if g.Phase == Choose {
