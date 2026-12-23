@@ -9,7 +9,10 @@ import (
 	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
 )
 
-const forgetText = "Reset all upgrades"
+const (
+	forgetText = "Lock everything"
+	unlockText = "Unlock everything"
+)
 
 const giveTreats = 1000
 
@@ -20,6 +23,7 @@ func (a *app) cheats() {
 	a.levelCount()
 	a.sure = false
 	html("forget", forgetText)
+	html("unlockall", unlockText)
 	show("cheats", true)
 }
 
@@ -56,10 +60,18 @@ func (a *app) cheatMenu() {
 			html("forget", "Really? Click again")
 			return
 		}
-		a.forget()
-		html("forget", "All gone")
+		a.lockAll()
+		html("unlockall", unlockText)
+		html("forget", "All locked")
 		a.levelCount()
 		a.sound.play("calm", 1, 0)
+	})
+	click("unlockall", func() {
+		a.unlockAll()
+		a.sure = false
+		html("forget", forgetText)
+		html("unlockall", "All unlocked")
+		a.sound.play("buy", 1, 0)
 	})
 	tell := func(id, text string) { find("#"+id+" + output").Set("textContent", text) }
 	fresh := func() {

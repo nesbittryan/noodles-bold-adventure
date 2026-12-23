@@ -20,6 +20,10 @@ func (a *app) remember() {
 		save("treats", strconv.Itoa(a.treats))
 		save("perk11", "0")
 	}
+	a.seen = map[string]bool{}
+	for _, id := range strings.Fields(load("seen")) {
+		a.seen[id] = true
+	}
 	for i := range a.perks {
 		a.perks[i] = min(max(0, int(loadNumber("perk"+strconv.Itoa(game.Kept(i)), 0))), len(game.PerkList[i].Price))
 	}
@@ -78,15 +82,35 @@ func (a *app) spend(i int) {
 	a.press()
 }
 
-// forget takes back every perk. The golden treats that are left stay.
-func (a *app) forget() {
-	a.perks = game.Perks{}
-	for i := range a.perks {
-		save("perk"+strconv.Itoa(game.Kept(i)), "0")
-	}
+// lockAll takes back every perk, and makes the page with all unlocks a secret again. The golden treats that are left stay.
+func (a *app) lockAll() {
+	a.seen = map[string]bool{}
+	save("seen", "")
+	a.setPerks(game.Perks{})
 	if a.g != nil {
 		a.g.Forget()
 		a.cheated = true
 		show("offer", false)
+	}
+}
+
+// unlockAll buys every perk for nothing, and shows everything there is.
+func (a *app) unlockAll() {
+	for _, s := range game.Shelves() {
+		for _, u := range s.All {
+			a.learn(u.ID)
+		}
+	}
+	a.setPerks(game.AllPerks())
+	if a.g != nil {
+		a.g.Perks = a.perks
+		a.cheated = true
+	}
+}
+
+func (a *app) setPerks(to game.Perks) {
+	a.perks = to
+	for i, n := range to {
+		save("perk"+strconv.Itoa(game.Kept(i)), strconv.Itoa(n))
 	}
 }

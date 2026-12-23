@@ -5,6 +5,7 @@ import "math"
 const (
 	UpCatnip = iota
 	UpLives
+	UpHop
 	UpJet
 	UpPounce
 	UpSnack
@@ -19,7 +20,8 @@ var Upgrades = [...]struct {
 }{
 	{"catnip", "Catnip", "Run faster", 2},
 	{"lives", "Nine lives", "Two more hearts, and all of them full", 3},
-	{"jet", "Jetpack", "After the second jump, hold Space to fly for a moment", 2},
+	{"hop", "Triple jump", "One more jump in the air", 1},
+	{"jet", "Jetpack", "After the third jump, hold Space to fly for a moment", 2},
 	{"pounce", "Mighty pounce", "Pouncing hurts them, ends in a paw slam, and is ready sooner", 2},
 	{"snack", "Snack break", "More of them drop a fish", 2},
 	{"static", "Static fur", "Hits spark across to another one nearby", 2},
@@ -27,8 +29,10 @@ var Upgrades = [...]struct {
 }
 
 // Up is what an upgrade is called, and what it does when it is picked now.
-func (g *Game) Up(i int) (name, about string) {
-	if i == UpJet && g.Has[i] > 0 {
+func (g *Game) Up(i int) (name, about string) { return upgrade(i, g.Has[i]) }
+
+func upgrade(i, has int) (name, about string) {
+	if i == UpJet && has > 0 {
 		return "Bigger tank", "Twice as much fuel for the jetpack"
 	}
 	return Upgrades[i].Name, Upgrades[i].About
@@ -59,6 +63,9 @@ func (g *Game) left() (arms, cat []Choice) {
 		}
 	}
 	for _, i := range g.rnd.Perm(len(Upgrades)) {
+		if i == UpJet && g.Has[UpHop] == 0 { // it comes after the triple jump
+			continue
+		}
 		if g.Has[i] < Upgrades[i].Most && (i != UpDinner || g.P.Hearts*2 <= g.P.Most) {
 			cat = append(cat, Choice{false, i})
 		}
@@ -110,10 +117,11 @@ func (g *Game) armed() bool {
 }
 
 func (g *Game) pick(c Choice) {
+	id := g.ID(c)
 	g.gain(c)
 	g.P.Daze = math.Max(g.P.Daze, 0.5) // a moment to look around again
 	g.phase(Fight)
-	g.say(Event{Kind: Picked})
+	g.say(Event{Kind: Picked, Text: id})
 }
 
 func (g *Game) gain(c Choice) {
@@ -121,7 +129,7 @@ func (g *Game) gain(c Choice) {
 	if c.Weapon {
 		w := Gun(c.N)
 		p.Rank[w]++
-		p.Ammo[w], p.Load[w] = g.Arm(w).Full, 0
+		g.Refill(w)
 		if p.Rank[w] == 1 && w < Held {
 			p.Gun = w
 		}

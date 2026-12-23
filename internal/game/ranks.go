@@ -8,7 +8,7 @@ type Rank struct {
 	Hurt, Wait  float64
 	Full, Fill  float64 // how much it holds, and how long that takes to come back
 	Wide        float64 // how far a bang or a squirt reaches
-	Toy         bool    // its shots turn into toys
+	Toy         bool    // it can launch toys as well
 	More        bool    // the special thing that only this weapon can do, see fire
 }
 
@@ -18,17 +18,17 @@ var Ranks = [Guns][]Rank{
 		{Name: "Hairballs"},
 		{Name: "Thicker fluff", About: "Every hit does half as much again", Hurt: 1.5},
 		{Name: "Quick paws", About: "Throw them a third faster", Wait: 0.75},
-		{Name: "Two at a time", About: "Throw a pair with every throw", More: true},
+		{Name: "One in each paw", About: "Right click throws with the left paw. Use them one by one, or both together", More: true},
 	},
 	Spray: {
 		{Name: "Spray bottle", About: "Soaks everyone right in front of you. Does not reach far"},
 		{Name: "Bigger bottle", About: "Holds half as much again, and refills faster", Full: 1.5, Fill: 0.8},
 		{Name: "Ice water", About: "Every hit does half as much again", Hurt: 1.5},
-		{Name: "Soaking wet", About: "Whoever gets wet is slow for a while", More: true},
+		{Name: "Soaking wet", About: "Whoever gets wet is slow for a while, and it reaches a fifth further", Wide: 1.2, More: true},
 	},
 	Yarn: {
 		{Name: "Yarn launcher", About: "It goes after them, then goes off. Good for crowds"},
-		{Name: "Squeaky mouse", About: "Every fifth one is a toy that they all run to, and then it goes off", Toy: true},
+		{Name: "Squeaky mouse", About: "Right click launches a toy that they all run to, and then it goes off. Holds two", Toy: true},
 		{Name: "Bigger bang", About: "Reaches a third further", Wide: 1.33},
 		{Name: "Quick knitting", About: "Refills in half the time", Fill: 0.5},
 		{Name: "Double knit", About: "Launches two at once", More: true},
@@ -83,7 +83,7 @@ func (g *Game) recharge() {
 	p := &g.P
 	for w := Spray; w < Held; w++ {
 		k := g.Arm(w)
-		if p.Rank[w] == 0 || p.Gun == w || p.Ammo[w] >= k.Full {
+		if p.Rank[w] == 0 || p.Gun == w || p.Ammo[w] >= k.Full && (!k.Toy || p.Mice >= MostMice) {
 			continue
 		}
 		if k.Once {
@@ -96,7 +96,10 @@ func (g *Game) recharge() {
 		} else {
 			p.Ammo[w] = math.Min(k.Full, p.Ammo[w]+k.Full/k.Fill*Tick)
 		}
-		if p.Ammo[w] >= k.Full {
+		if k.Toy {
+			p.Mice = math.Min(MostMice, p.Mice+MostMice/k.Fill*Tick)
+		}
+		if p.Ammo[w] >= k.Full && (!k.Toy || p.Mice >= MostMice) {
 			g.say(Event{Kind: Filled, N: int(w)})
 		}
 	}

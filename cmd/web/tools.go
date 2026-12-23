@@ -27,7 +27,7 @@ func (a *app) tools() {
 		a.g.Enter(game.Make(x[0].String(), rand.New(rand.NewPCG(uint64(x[3].Int()), 1))))
 		for w := range game.Guns {
 			a.g.P.Rank[w] = max(1, a.g.P.Rank[w])
-			a.g.P.Ammo[w] = a.g.Arm(w).Full
+			a.g.Refill(w)
 		}
 		return nil
 	})
@@ -61,6 +61,7 @@ func (a *app) tools() {
 		a.g.P.Ammo[a.g.P.Gun] = math.Round(x[0].Float() * a.g.Arm(a.g.P.Gun).Full)
 		return nil
 	})
+	add("mice", func(x []js.Value) any { a.g.P.Mice = x[0].Float(); return nil })
 	add("open", func([]js.Value) any { a.g.Here, a.g.Boss = 1000, false; return nil }) // the flap
 	add("flap", func([]js.Value) any { f := a.g.Arena.Flap; return []any{f.X, f.Y, f.Z} })
 	add("nap", func([]js.Value) any { a.g.P.Hearts = 0; a.g.Nap(); return nil })

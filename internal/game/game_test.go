@@ -3,6 +3,7 @@ package game
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -288,6 +289,16 @@ func TestSpray(t *testing.T) {
 	}
 }
 
+// The last step of the spray bottle reaches a fifth further.
+func TestSprayReach(t *testing.T) {
+	g := empty()
+	g.P.Rank[Spray] = len(Ranks[Spray]) - 1
+	before := g.Arm(Spray).Wide
+	if g.P.Rank[Spray]++; math.Abs(g.Arm(Spray).Wide/before-1.2) > 1e-9 {
+		t.Errorf("from %.1f to %.1f", before, g.Arm(Spray).Wide)
+	}
+}
+
 // Yarn goes after somebody who is well off to the side.
 func TestYarnSeeks(t *testing.T) {
 	for _, at := range []V{{X: 5, Z: -14}, {X: -6, Y: 5, Z: -14}, {X: 2, Z: -5}, {X: 8, Z: -20}} {
@@ -339,29 +350,145 @@ func TestShoulder(t *testing.T) {
 	}
 }
 
-// One load of yarn is ten, and two of those are toys.
-func TestToyEveryFifth(t *testing.T) {
+// The yarn launcher holds eight balls of yarn and two mice, and neither uses up the other.
+func TestMice(t *testing.T) {
 	g := empty()
-	g.P.Gun, g.P.Rank[Yarn] = Yarn, len(Ranks[Yarn])
-	g.P.Ammo[Yarn] = g.Arm(Yarn).Full
-	toys := []int{}
-	for i := 1; g.P.Ammo[Yarn] >= 1; i++ {
-		g.P.Wait, g.Shots = 0, nil
-		due := g.ToyIn() == 1
-		g.fire(Input{Fire: true})
-		n := 0
-		for _, s := range g.Shots {
-			if s.Toy {
-				n++
-				toys = append(toys, i)
+	g.P.Gun, g.P.Rank[Yarn] = Yarn, 1
+	g.Refill(Yarn)
+	if g.wait(1, Input{Alt: true}); len(g.Shots) != 0 {
+		t.Error("it launched a mouse before that was unlocked")
+	}
+	g.P.Rank[Yarn] = 2
+	g.Refill(Yarn)
+	count := func(in Input) (yarn, mice int) {
+		g.Take()
+		for range int(9 / Tick) {
+			g.fire(in)
+			for _, s := range g.Shots {
+				if s.Toy {
+					mice++
+				} else if s.Gun == Yarn {
+					yarn++
+				}
+			}
+			g.Shots = nil
+		}
+		return
+	}
+	if yarn, mice := count(Input{Alt: true}); yarn != 0 || mice != 2 || g.P.Ammo[Yarn] != 8 || g.P.Gun != Yarn {
+		t.Errorf("right click: %d yarn and %d mice, %.0f yarn left, holding %d", yarn, mice, g.P.Ammo[Yarn], g.P.Gun)
+	}
+	g.Refill(Yarn)
+	g.P.Ammo[Yarn] = 3
+	if yarn, mice := count(Input{Fire: true}); yarn != 3 || mice != 0 || g.P.Mice != 2 || g.P.Gun != Yarn {
+		t.Errorf("click: %d yarn and %d mice, %.0f mice left, holding %d", yarn, mice, g.P.Mice, g.P.Gun)
+	}
+	if yarn, mice := count(Input{Fire: true, Alt: true}); yarn != 0 || mice != 2 || g.P.Gun != Hairball {
+		t.Errorf("both: %d yarn and %d mice, holding %d", yarn, mice, g.P.Gun)
+	}
+	g.Take()
+	for range int(Arms[Yarn].Fill * 1.01 / Tick) {
+		g.recharge()
+	}
+	if e := g.Take(); g.P.Mice != MostMice || g.P.Ammo[Yarn] != 8 || len(e) != 1 {
+		t.Errorf("filled up to %.1f mice and %.1f yarn, with %d events", g.P.Mice, g.P.Ammo[Yarn], len(e))
+	}
+}
+
+// With a tube in each paw, each button fires its own, and both together fire twice as much.
+func TestBothPaws(t *testing.T) {
+	count := func(rank int, in Input) (right, left int) {
+		g := empty()
+		g.P.Rank[Hairball] = rank
+		for range int(3 / Tick) {
+			g.fire(in)
+		}
+		for _, e := range g.Take() {
+			if e.Kind == Shoot && e.Left {
+				left++
+			} else if e.Kind == Shoot {
+				right++
 			}
 		}
-		if (n == 1) != due {
-			t.Errorf("shot %d had %d toys", i, n)
+		if len(g.Shots) != left+right {
+			t.Errorf("%d shots, and %d events", len(g.Shots), left+right)
+		}
+		return
+	}
+	all := len(Ranks[Hairball])
+	if r, l := count(all-1, Input{Fire: true, Alt: true}); r == 0 || l != 0 {
+		t.Errorf("before it is unlocked: %d and %d", r, l)
+	}
+	r, _ := count(all, Input{Fire: true})
+	if r2, l := count(all, Input{Fire: true}); r2 != r || l != 0 {
+		t.Errorf("right: %d and %d", r2, l)
+	}
+	if r2, l := count(all, Input{Alt: true}); r2 != 0 || l != r {
+		t.Errorf("left: %d and %d", r2, l)
+	}
+	if r2, l := count(all, Input{Fire: true, Alt: true}); r2 != r || l != r {
+		t.Errorf("both: %d and %d, and not %d", r2, l, r)
+	}
+}
+
+// Everything that can be picked or bought is on the page once, with a name of its own, and picking it makes it known.
+func TestUnlocks(t *testing.T) {
+	all := map[string]Unlock{}
+	for _, s := range Shelves() {
+		for _, u := range s.All {
+			if _, twice := all[u.ID]; twice || u.ID == "" || u.Name == "" || u.About == "" {
+				t.Errorf("%+v", u)
+			}
+			if all[u.ID] = u; u.Known(nil, Perks{}) != u.Free || !u.Known(map[string]bool{u.ID: true}, Perks{}) {
+				t.Errorf("%s is known at the wrong time", u.Name)
+			}
 		}
 	}
-	if len(toys) != 2 || toys[0] != 5 || toys[1] != 10 {
-		t.Errorf("toys at %v", toys)
+	for i := range PerkList {
+		p, n := Perks{}, 0
+		p[i] = 1
+		for _, u := range all {
+			if u.Known(nil, p) && !u.Free {
+				n++
+			}
+		}
+		if want := map[bool]int{true: 2, false: 1}[i == PerkToy]; n != want {
+			t.Errorf("%s makes %d things known", PerkList[i].Name, n)
+		}
+	}
+	g, seen := New(1, 5, AllPerks()), map[string]bool{}
+	for g.Give(90); g.due > 0; {
+		if g.offer(); g.Phase == Choose {
+			g.pick(g.Offer[0])
+		}
+		g.P.Hearts = 1
+		for _, e := range g.Take() {
+			if e.Kind == Picked {
+				seen[e.Text] = true
+			}
+		}
+	}
+	for id, u := range all {
+		if !u.Known(seen, AllPerks()) {
+			t.Errorf("%s (%s) never came", u.Name, id)
+		}
+	}
+	for id := range seen {
+		if _, ok := all[id]; !ok {
+			t.Errorf("%s is not on the page", id)
+		}
+	}
+}
+
+// The jetpack is only among the choices after the triple jump.
+func TestJetpackComesLater(t *testing.T) {
+	g := empty()
+	for hop := range 2 {
+		g.Has[UpHop] = hop
+		_, cat := g.left()
+		if there := slices.Contains(cat, Choice{N: UpJet}); there != (hop == 1) {
+			t.Errorf("with %d of the triple jump, the jetpack is there: %v", hop, there)
+		}
 	}
 }
 
@@ -374,7 +501,9 @@ func TestToy(t *testing.T) {
 	for kind := Squirrel; kind < Thief; kind++ {
 		all = append(all, g.addFoe(kind, V{X: float64(kind)*5 - 8, Z: -4}))
 	}
-	g.sit(g.shoot(V{Y: 1}, V{Z: -1}, g.Arm(Yarn)))
+	s := g.shoot(V{Y: 1}, V{Z: -1}, g.Arm(Yarn))
+	s.Toy = true
+	g.sit(s)
 	g.wait(2.4, Input{})
 	for _, f := range all {
 		if d := f.Pos.Sub(V{}).Len(); d > 3 || f.HP < f.Full {
@@ -572,12 +701,14 @@ func (g *Game) wait(seconds float64, in Input) {
 func TestJetpack(t *testing.T) {
 	top := func(has int) (high, burnt float64) {
 		g := empty()
-		g.Has[UpJet] = has
+		g.Has[UpHop], g.Has[UpJet] = 1, has
 		g.P.Fuel = g.Tank()
 		g.wait(0.1, Input{})
 		g.Step(Input{Jump: true, Hold: true, Ahead: 1})
-		g.wait(0.3, Input{Hold: true, Ahead: 1})
-		g.Step(Input{Jump: true, Hold: true, Ahead: 1})
+		for range 2 {
+			g.wait(0.3, Input{Hold: true, Ahead: 1})
+			g.Step(Input{Jump: true, Hold: true, Ahead: 1})
+		}
 		for range int(6 / Tick) {
 			g.Step(Input{Hold: true, Ahead: 1})
 			high = math.Max(high, g.P.Pos.Y)

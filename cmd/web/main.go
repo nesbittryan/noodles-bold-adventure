@@ -49,6 +49,7 @@ type app struct {
 	locked     bool
 	refused    int
 	button     bool
+	right      bool    // the other mouse button
 	edge       float64 // where the mouse is, when the browser will not let go of it
 
 	last, spare, t float64
@@ -77,6 +78,8 @@ type app struct {
 	jet            bool               // its fuel is on the screen
 	meter          bool               // the wild meter is on the screen
 	sure           bool               // the button to reset everything was clicked once
+	seen           map[string]bool    // what was picked in any run, see game.Unlock
+	altFor         [game.Guns]float64 // how long the tip for the right mouse button was there
 	cheated        bool               // this run does not count as a best
 	wheeled        float64
 }
@@ -175,6 +178,8 @@ func (a *app) menus() {
 	click("next", a.play)
 	click("open", a.basket)
 	click("spend", a.basket)
+	click("unlocks", a.unlocks)
+	click("shutunlocks", func() { show("known", false); a.press() })
 	click("shut", func() { show("basket", false); a.press() })
 	on(el("perks"), "click", func(e js.Value) {
 		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
@@ -205,6 +210,7 @@ func (a *app) press() {
 	n := strconv.Itoa(a.treats)
 	html("open", "Cat basket "+treat+n)
 	html("spend", "Cat basket "+treat+n)
+	html("unlocks", "Unlocks "+strconv.Itoa(a.percent())+"%")
 	html("best", best)
 }
 
@@ -229,7 +235,7 @@ func (a *app) home() {
 	a.g = nil
 	a.setStage(a.porch)
 	a.scene = art.Scene{}
-	for _, id := range []string{"hud", "pause", "cheats", "basket", "over", "offer", "boss"} {
+	for _, id := range []string{"hud", "pause", "cheats", "basket", "known", "over", "offer", "boss"} {
 		show(id, false)
 	}
 	a.boss = false
@@ -262,7 +268,7 @@ func (a *app) begin(skip *game.Skip) {
 		a.g.Skip(*skip)
 	}
 	a.points = 0
-	a.did = map[string]bool{}
+	a.did, a.altFor = map[string]bool{}, [game.Guns]float64{}
 	a.arrive()
 	a.resume()
 }
@@ -324,7 +330,7 @@ func (a *app) lock() {
 
 func (a *app) letGo() {
 	clear(a.keys)
-	a.button = false
+	a.button, a.right = false, false
 	if a.locked {
 		doc.Call("exitPointerLock")
 	}
@@ -348,6 +354,9 @@ func (a *app) controls() {
 			}
 			if (code == "Escape") && a.mode == title {
 				show("pause", false)
+				show("basket", false)
+				show("known", false)
+				a.press()
 			}
 			return
 		}
@@ -422,13 +431,18 @@ func (a *app) controls() {
 			return
 		}
 		if e.Get("button").Int() == 2 {
-			a.in.Dash = true
-			a.did["pounce"] = true
+			a.right = true
 			return
 		}
 		a.button = true
 	})
-	on(window, "mouseup", func(js.Value) { a.button = false })
+	on(window, "mouseup", func(e js.Value) {
+		if e.Get("button").Int() == 2 {
+			a.right = false
+		} else {
+			a.button = false
+		}
+	})
 	on(window, "contextmenu", func(e js.Value) { e.Call("preventDefault") })
 	on(window, "mousemove", func(e js.Value) {
 		if a.mode != playing {
@@ -476,7 +490,7 @@ func (a *app) swap(by int) {
 	p := &a.g.P
 	for i := 1; i <= int(game.Held); i++ {
 		k := (int(p.Gun) + by*i + 4*int(game.Held)) % int(game.Held)
-		if p.Rank[k] > 0 && (k == 0 || p.Ammo[k] >= 1) {
+		if p.Rank[k] > 0 && (p.Loaded(game.Gun(k))) {
 			a.in.Swap = k + 1
 			return
 		}
@@ -573,6 +587,7 @@ func (a *app) advance(dt float64) {
 	in.Side = a.down("KeyD") - a.down("KeyA")
 	in.Hold = a.keys["Space"]
 	in.Fire = a.button || a.keys["KeyF"] || a.keys["Enter"]
+	in.Alt = a.right || a.keys["KeyG"]
 	in.Yaw, in.Pitch = a.yaw, a.pitch
 	in.Kind = 0.012
 	if g.P.Jet && a.t-a.hissed > 0.1 {
@@ -590,6 +605,9 @@ func (a *app) advance(dt float64) {
 	}
 	if in.Fire {
 		a.did["shoot"] = true
+	}
+	if in.Alt && g.HasAlt() {
+		a.did["alt"+strconv.Itoa(int(g.P.Gun))] = true
 	}
 	for a.spare += dt; a.spare >= game.Tick; a.spare -= game.Tick {
 		a.was = g.P.Pos
@@ -688,10 +706,11 @@ func (a *app) tell(e game.Event) {
 		a.banner("Spare life!", "", 2)
 	case game.Offer:
 		here("offer")
-		a.button, a.bannerFor = false, 0
+		a.button, a.right, a.bannerFor = false, false, 0
 		a.offer(e.N)
 	case game.Picked:
 		here("picked")
+		a.learn(e.Text)
 		show("offer", false)
 		a.last = 0
 		a.welcome()
