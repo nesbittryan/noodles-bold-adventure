@@ -108,7 +108,11 @@ func (b *Bot) Play(g *Game) Input {
 			in.Jump = true
 		}
 		for w := Laser; w > Hairball; w-- {
-			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) && !(w == Scatter && near > 12) {
+			if near < 5 && p.Rank[Spray] > 0 && p.Ammo[Spray] >= 1 {
+				in.Swap = int(Spray) + 1
+				break
+			}
+			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) && !(w == Spray && near > 5) {
 				in.Swap = int(w) + 1
 				break
 			}

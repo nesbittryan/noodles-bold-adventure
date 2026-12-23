@@ -27,7 +27,7 @@ var PerkList = [perks]struct {
 	PerkLegs:   {"Long legs", "Run a little faster", []int{10, 24, 45}},
 	PerkLunch:  {"Packed lunch", "Start with three more of everything", []int{12, 28, 55}},
 	PerkNose:   {"Keen nose", "Things on the ground come to you from further away", []int{6, 14, 26}},
-	PerkToy:    {"Favourite toy", "Start with the fluff blaster", []int{35}},
+	PerkToy:    {"Favourite toy", "Start with the spray bottle", []int{35}},
 	PerkLuck:   {"Pick of the litter", "One more upgrade to choose from", []int{45}},
 	PerkLives:  {"Spare life", "Get up again once in every run", []int{60, 150}},
 }

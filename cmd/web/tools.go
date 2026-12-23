@@ -66,6 +66,7 @@ func (a *app) tools() {
 	add("nap", func([]js.Value) any { a.g.P.Hearts = 0; a.g.Nap(); return nil })
 	add("shop", func([]js.Value) any { a.in.Shop = true; return nil })
 	add("gun", func(x []js.Value) any { a.g.P.Gun = game.Gun(x[0].Int()); return nil })
+	add("rank", func(x []js.Value) any { a.g.P.Rank[x[0].Int()] = x[1].Int(); return nil }) // how much was bought for a weapon
 	add("hold", func([]js.Value) any { a.hold = true; return nil })
 	add("pass", func(x []js.Value) any { // move on by so many seconds, and draw once
 		for s := x[0].Float(); s > 0 && a.mode == playing; s -= 1.0 / 60 {

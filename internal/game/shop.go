@@ -21,7 +21,7 @@ var CoinNames = [Coins]string{"Acorns", "Feathers", "Quills", "Batteries"}
 var drops = [...]struct {
 	Coin Coin
 	N    int
-}{Squirrel: {Nut, 1}, Pigeon: {Feather, 1}, Hedgehog: {Quill, 2}, Vacuum: {Battery, 2}, Thief: {}} // the thief leaves some of everything
+}{Squirrel: {Nut, 2}, Pigeon: {Feather, 2}, Hedgehog: {Quill, 3}, Vacuum: {Battery, 3}, Thief: {}} // the thief leaves some of everything
 
 // Rank is one thing to buy for a weapon. The numbers multiply what it had before, and 0 leaves it as it was.
 type Rank struct {
@@ -29,7 +29,8 @@ type Rank struct {
 	Price       Purse
 	Hurt, Wait  float64
 	Full, Fill  float64 // how much it holds, and how long that takes to come back
-	Wide        float64 // how far a bang reaches
+	Wide        float64 // how far a bang or a squirt reaches
+	Toy         bool    // its shots turn into toys
 	More        bool    // the special thing that only this weapon can do, see fire
 }
 
@@ -41,14 +42,15 @@ var Ranks = [Guns][]Rank{
 		{Name: "Quick paws", About: "Throw them a third faster", Price: Purse{Nut: 10, Feather: 4}, Wait: 0.75},
 		{Name: "Two at a time", About: "Throw a pair with every throw", Price: Purse{Nut: 18, Quill: 6}, More: true},
 	},
-	Scatter: {
-		{Name: "Fluff blaster", About: "A big burst of fluff. Best up close", Price: Purse{Nut: 5, Feather: 2}},
-		{Name: "Bigger tins", About: "Holds half as much again, and refills faster", Price: Purse{Nut: 4, Feather: 7}, Full: 1.5, Fill: 0.8},
-		{Name: "Packed tight", About: "Every hit does half as much again", Price: Purse{Feather: 10}, Hurt: 1.5},
-		{Name: "Fluff storm", About: "Half as many bits again in every burst", Price: Purse{Feather: 12, Battery: 5}, More: true},
+	Spray: {
+		{Name: "Spray bottle", About: "Soaks everyone right in front of you. Does not reach far", Price: Purse{Nut: 5, Feather: 2}},
+		{Name: "Bigger bottle", About: "Holds half as much again, and refills faster", Price: Purse{Nut: 4, Feather: 7}, Full: 1.5, Fill: 0.8},
+		{Name: "Ice water", About: "Every hit does half as much again", Price: Purse{Feather: 10}, Hurt: 1.5},
+		{Name: "Soaking wet", About: "Whoever gets wet is slow for a while", Price: Purse{Feather: 12, Battery: 5}, More: true},
 	},
 	Yarn: {
-		{Name: "Yarn launcher", About: "It bounces, then goes off. Good for crowds", Price: Purse{Nut: 6, Quill: 8}},
+		{Name: "Yarn launcher", About: "It goes after them, then goes off. Good for crowds", Price: Purse{Nut: 6, Quill: 8}},
+		{Name: "Squeaky mouse", About: "It turns into a toy that they all run to, and then goes off", Price: Purse{Nut: 8, Quill: 6}, Toy: true},
 		{Name: "Bigger bang", About: "Reaches a third further", Price: Purse{Quill: 8}, Wide: 1.33},
 		{Name: "Spare wool", About: "Holds half as much again, and refills faster", Price: Purse{Feather: 5, Quill: 8}, Full: 1.5, Fill: 0.8},
 		{Name: "Double knit", About: "Launches two at once", Price: Purse{Quill: 10, Battery: 6}, More: true},
@@ -75,7 +77,7 @@ func (g *Game) Arm(w Gun) gunFacts {
 		by(&k.Full, r.Full)
 		by(&k.Fill, r.Fill)
 		by(&k.Wide, r.Wide)
-		k.More = k.More || r.More
+		k.More, k.Toy = k.More || r.More, k.Toy || r.Toy
 	}
 	for range g.P.Rank[w] - len(Ranks[w]) {
 		k.Hurt *= sharper
@@ -171,7 +173,7 @@ func (g *Game) visit() {
 func (g *Game) drop(f *Foe) {
 	if f.Kind == Thief {
 		for c := range Coins {
-			for range 5 {
+			for range 8 {
 				g.Pickups = append(g.Pickups, &Pickup{Kind: Money, Coin: c, Pos: f.Pos.Add(V{X: g.spread(3), Y: 1.5, Z: g.spread(3)}), Vel: 7 + g.spread(2)})
 			}
 		}
@@ -202,7 +204,7 @@ func (g *Game) sweep() {
 // recharge fills up the weapons that are put away. The one in the paw has to wait.
 func (g *Game) recharge() {
 	p := &g.P
-	for w := Scatter; w < Guns; w++ {
+	for w := Spray; w < Guns; w++ {
 		if p.Rank[w] > 0 && p.Gun != w {
 			k := g.Arm(w)
 			p.Ammo[w] = math.Min(k.Full, p.Ammo[w]+k.Full/k.Fill*Tick)

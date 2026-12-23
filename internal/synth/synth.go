@@ -78,7 +78,8 @@ func tune(w wave, loud, gap, long float64, notes ...float64) []tone {
 func Sounds() map[string][]float32 {
 	return map[string][]float32{
 		"shoot0": mix(tone{triangle, 720, 240, 0, 0.09, 0.3}, tone{noise, 3000, 700, 0, 0.06, 0.32}),
-		"shoot1": mix(tone{noise, 4200, 300, 0, 0.26, 0.85}, tone{triangle, 260, 70, 0, 0.2, 0.6}, tone{square, 900, 200, 0, 0.05, 0.12}),
+		"shoot1": mix(tone{noise, 2500, 9000, 0, 0.09, 0.7}, tone{noise, 9000, 3500, 0.06, 0.2, 0.6}, tone{triangle, 500, 900, 0, 0.05, 0.25}),
+		"squeak": mix(tone{triangle, 1300, 2300, 0, 0.09, 0.35}, tone{triangle, 2200, 1500, 0.1, 0.1, 0.3}, tone{triangle, 1400, 2500, 0.26, 0.09, 0.35}, tone{triangle, 2300, 1500, 0.36, 0.12, 0.3}),
 		"shoot2": mix(tone{triangle, 150, 420, 0, 0.16, 0.7}, tone{noise, 1200, 300, 0, 0.12, 0.5}),
 		"shoot3": mix(tone{saw, 1250, 1180, 0, 0.07, 0.07}, tone{sine, 2500, 2400, 0, 0.07, 0.07}),
 		"dry":    mix(tone{square, 180, 140, 0, 0.06, 0.2}, tone{square, 150, 120, 0.09, 0.07, 0.2}),

@@ -729,6 +729,8 @@ func (a *app) tell(e game.Event) {
 		here("call")
 	case game.Stun:
 		there("stun")
+	case game.Squeak:
+		there("squeak")
 	case game.Zap:
 		there("zap")
 	case game.Nap:
