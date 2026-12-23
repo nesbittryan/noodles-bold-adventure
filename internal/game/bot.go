@@ -107,7 +107,7 @@ func (b *Bot) Play(g *Game) Input {
 			in.Dash = !g.Arena.Void
 			in.Jump = true
 		}
-		for w := Laser; w > Hairball; w-- {
+		for w := Yarn; w > Hairball; w-- {
 			if near < 5 && p.Rank[Spray] > 0 && p.Ammo[Spray] >= 1 {
 				in.Swap = int(Spray) + 1
 				break

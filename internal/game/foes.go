@@ -169,7 +169,8 @@ func (g *Game) tidy() {
 		if f.Pos.Y < -5 {
 			continue
 		}
-		if g.chance() < 0.13+0.12*float64(g.Has[UpSnack])+0.1*(1-g.Mood.Rate) {
+		// where there are more of them, each has less to spare, or a crowd would only make things easier
+		if g.chance() < (0.15+0.12*float64(g.Has[UpSnack])+0.1*(1-g.Mood.Rate))/(1+0.05*g.Threat()*g.Threat()) {
 			g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: f.Pos.Up(0.8), Vel: 5})
 		}
 	}
@@ -379,6 +380,9 @@ func (g *Game) moveFoe(f *Foe) {
 				f.Vel = f.Vel.Add(d.Flat().Unit().Mul(gap * 20 * Tick))
 			}
 		}
+	}
+	if gap := f.R + p.R + 0.6 - far; p.Daze > 0 && gap > 0 && f.Kind != Thief { // room to get away after a hit
+		f.Vel = f.Vel.Sub(flat.Unit().Mul(gap * 60 * Tick))
 	}
 	g.Arena.Move(&f.Body, Tick)
 	f.Step += f.Vel.Flat().Len() * Tick

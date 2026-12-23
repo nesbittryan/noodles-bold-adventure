@@ -486,8 +486,8 @@ func (a *app) controls() {
 
 func (a *app) swap(by int) {
 	p := &a.g.P
-	for i := 1; i <= int(game.Guns); i++ {
-		k := (int(p.Gun) + by*i + 4*int(game.Guns)) % int(game.Guns)
+	for i := 1; i <= int(game.Held); i++ {
+		k := (int(p.Gun) + by*i + 4*int(game.Held)) % int(game.Held)
 		if p.Rank[k] > 0 && (k == 0 || p.Ammo[k] >= 1) {
 			a.in.Swap = k + 1
 			return

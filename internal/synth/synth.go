@@ -81,7 +81,7 @@ func Sounds() map[string][]float32 {
 		"shoot1": mix(tone{noise, 2500, 9000, 0, 0.09, 0.7}, tone{noise, 9000, 3500, 0.06, 0.2, 0.6}, tone{triangle, 500, 900, 0, 0.05, 0.25}),
 		"squeak": mix(tone{triangle, 1300, 2300, 0, 0.09, 0.35}, tone{triangle, 2200, 1500, 0.1, 0.1, 0.3}, tone{triangle, 1400, 2500, 0.26, 0.09, 0.35}, tone{triangle, 2300, 1500, 0.36, 0.12, 0.3}),
 		"shoot2": mix(tone{triangle, 150, 420, 0, 0.16, 0.7}, tone{noise, 1200, 300, 0, 0.12, 0.5}),
-		"shoot3": mix(tone{saw, 1250, 1180, 0, 0.07, 0.07}, tone{sine, 2500, 2400, 0, 0.07, 0.07}),
+		"shoot3": mix(tone{saw, 500, 2200, 0, 0.08, 0.14}, tone{saw, 1900, 1500, 0.07, 0.2, 0.16}, tone{sine, 2900, 2100, 0.07, 0.34, 0.14}, tone{noise, 5000, 2000, 0.05, 0.25, 0.14}),
 		"dry":    mix(tone{square, 180, 140, 0, 0.06, 0.2}, tone{square, 150, 120, 0.09, 0.07, 0.2}),
 		"bop":    mix(tone{triangle, 420, 190, 0, 0.07, 0.4}, tone{noise, 2200, 900, 0, 0.03, 0.4}),
 		"block":  mix(tone{triangle, 1500, 1300, 0, 0.12, 0.22}, tone{sine, 2300, 2100, 0, 0.14, 0.15}),

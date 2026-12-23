@@ -12,7 +12,11 @@ func run(t *testing.T, mood int, seed uint64, perks Perks) *Game {
 	g := New(mood, seed, perks)
 	b := &Bot{Shaky: 0.12, Slow: 3.5}
 	places := []float64{}
-	for g.Phase != Lost && g.Time < 25*60 {
+	long := 25.0 * 60
+	if mood == 0 { // nothing has to end there
+		long = 8 * 60
+	}
+	for g.Phase != Lost && g.Time < long {
 		g.Step(b.Play(g))
 		for _, e := range g.Take() {
 			if e.Kind == Enter {
@@ -29,7 +33,7 @@ func run(t *testing.T, mood int, seed uint64, perks Perks) *Game {
 
 // A run should last a while, and end at some point. What was kept from earlier runs should help.
 func TestRuns(t *testing.T) {
-	const seeds = 5
+	const seeds = 6
 	var times [2][seeds]float64
 	t.Run("all", func(t *testing.T) {
 		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2}} {
@@ -114,7 +118,7 @@ func TestShop(t *testing.T) {
 }
 
 func TestRecharge(t *testing.T) {
-	for w := Spray; w < Guns; w++ {
+	for w := Spray; w < Held; w++ {
 		g := empty()
 		g.P.Rank[w], g.P.Gun, g.P.Ammo[w] = 1, w, 0
 		g.wait(2, Input{})
@@ -166,6 +170,54 @@ func TestYarnSeeks(t *testing.T) {
 		if f.HP > f.Full-60 {
 			t.Errorf("the one at %v has %.0f of %.0f left", at, f.HP, f.Full)
 		}
+	}
+}
+
+// The shoulder laser takes the closest one, wherever that is, and then has to charge.
+func TestShoulder(t *testing.T) {
+	g := empty()
+	g.P.Rank[Shoulder] = 1
+	near, far := g.addFoe(Vacuum, V{Z: 6}), g.addFoe(Vacuum, V{Z: -12})
+	near.Wet, far.Wet = 99, 99
+	g.wait(1, Input{})
+	if lost := near.Full - near.HP; lost < 80 || lost > 130 || far.HP != far.Full {
+		t.Errorf("the near one lost %.0f, the far one %.0f", lost, far.Full-far.HP)
+	}
+	was := near.HP
+	g.wait(2, Input{})
+	if near.HP != was {
+		t.Error("it did not stop to charge")
+	}
+	g.P.Rank[Shoulder] = len(Ranks[Shoulder])
+	g.wait(2, Input{})
+	if far.HP == far.Full {
+		t.Error("the second dot did nothing")
+	}
+}
+
+// One load of yarn is ten, and two of those are toys.
+func TestToyEveryFifth(t *testing.T) {
+	g := empty()
+	g.P.Gun, g.P.Rank[Yarn] = Yarn, len(Ranks[Yarn])
+	g.P.Ammo[Yarn] = g.Arm(Yarn).Full
+	toys := []int{}
+	for i := 1; g.P.Ammo[Yarn] >= 1; i++ {
+		g.P.Wait, g.Shots = 0, nil
+		due := g.ToyIn() == 1
+		g.fire(Input{Fire: true})
+		n := 0
+		for _, s := range g.Shots {
+			if s.Toy {
+				n++
+				toys = append(toys, i)
+			}
+		}
+		if (n == 1) != due {
+			t.Errorf("shot %d had %d toys", i, n)
+		}
+	}
+	if len(toys) != 2 || toys[0] != 5 || toys[1] != 10 {
+		t.Errorf("toys at %v", toys)
 	}
 }
 
@@ -285,7 +337,7 @@ func TestFallingCostsOneHeart(t *testing.T) {
 	g.Enter(Make("roofs", g.rnd))
 	g.next = 1e9
 	g.wait(0.2, Input{})
-	g.P.Pos = V{X: 25.5, Y: -1, Z: 25.5}
+	g.P.Pos = V{X: 30.2, Y: -1, Z: 30.2}
 	was := g.P.Hearts
 	g.wait(2, Input{})
 	if g.P.Hearts != was-1 || g.P.Pos.Y < -0.1 {

@@ -31,8 +31,7 @@ func (g *Game) paw() V {
 func (g *Game) fire(in Input) {
 	p := &g.P
 	p.Wait -= Tick
-	p.Beam = 0
-	if in.Swap > 0 && Gun(in.Swap-1) < Guns && p.Rank[in.Swap-1] > 0 && p.Gun != Gun(in.Swap-1) {
+	if in.Swap > 0 && Gun(in.Swap-1) < Held && p.Rank[in.Swap-1] > 0 && p.Gun != Gun(in.Swap-1) {
 		p.Gun = Gun(in.Swap - 1)
 		p.Wait = math.Max(p.Wait, 0.18)
 	}
@@ -48,26 +47,6 @@ func (g *Game) fire(in Input) {
 		return
 	}
 	eye, way := p.Pos.Up(Eye), g.Sight(in.Kind)
-	if p.Gun == Laser {
-		p.Beam, _, _ = g.Arena.Ray(eye, way, 60)
-		var at *Foe
-		for _, f := range g.Foes {
-			if t := cross(eye, way, f.Mid(), f.R+0.12); t >= 0 && t < p.Beam {
-				p.Beam, at = t, f
-			}
-		}
-		if w.More { // it goes on until there is a wall
-			p.Beam, _, _ = g.Arena.Ray(eye, way, 60)
-			for _, f := range g.Foes {
-				if t := cross(eye, way, f.Mid(), f.R+0.12); f != at && p.Wait <= 0 && t >= 0 && t < p.Beam {
-					g.hit(f, w.Hurt, eye.Add(way.Mul(t)), way.Mul(0.6))
-				}
-			}
-		}
-		if p.Wait <= 0 && at != nil {
-			g.hit(at, w.Hurt, eye.Add(way.Mul(p.Beam)), way.Mul(0.6))
-		}
-	}
 	if p.Wait > 0 {
 		return
 	}
@@ -87,6 +66,9 @@ func (g *Game) fire(in Input) {
 	case Spray:
 		g.squirt(eye, way, w)
 	case Yarn:
+		toy := g.ToyIn() == 1
+		w.Toy = false
+		p.thrown++
 		goal := g.Prey(eye, way, 0.45, nil)
 		way = way.Up(0.05)
 		if w.More {
@@ -97,8 +79,62 @@ func (g *Game) fire(in Input) {
 			g.shoot(eye, way.Add(side.Mul(0.12)).Unit(), w).Goal = other
 			way = way.Sub(side.Mul(0.12))
 		}
+		w.Toy = toy
 		g.shoot(eye, way.Unit(), w).Goal = goal
 	}
+}
+
+// ToyIn is how many shots it takes until the next one is a toy, or 0 without that upgrade.
+func (g *Game) ToyIn() int {
+	if !g.Arm(Yarn).Toy {
+		return 0
+	}
+	return toyEvery - g.P.thrown%toyEvery
+}
+
+// shoulder is the laser that picks its own fights.
+func (g *Game) shoulder() {
+	p := &g.P
+	if p.Rank[Shoulder] == 0 {
+		return
+	}
+	w := g.Arm(Shoulder)
+	eye := p.Pos.Up(Eye)
+	if p.Zapping <= 0 {
+		p.Marks = [2]*Foe{}
+		if p.Charge = math.Min(1, p.Charge+Tick/w.Wait); p.Charge < 1 || g.closest(eye, nil) == nil {
+			return
+		}
+		p.Charge, p.Zapping, p.zap = 0, zapTime, 0
+		g.say(Event{Kind: Shoot, N: int(Shoulder), At: eye})
+	}
+	p.Zapping -= Tick
+	p.zap -= Tick
+	for i := range p.Marks {
+		if i == 1 && !w.More {
+			break
+		}
+		if f := p.Marks[i]; f == nil || f.HP <= 0 || !g.Arena.Sees(eye, f.Mid()) { // on to the next one
+			p.Marks[i] = g.closest(eye, p.Marks[1-i])
+		}
+		if f := p.Marks[i]; f != nil && p.zap <= 0 {
+			g.hit(f, w.Hurt, f.Mid(), f.Mid().Sub(eye).Flat().Unit().Mul(0.5))
+		}
+	}
+	if p.zap <= 0 {
+		p.zap += zapEach
+	}
+}
+
+func (g *Game) closest(eye V, not *Foe) *Foe {
+	var best *Foe
+	near := zapFar
+	for _, f := range g.Foes {
+		if d := f.Mid().Sub(eye).Len(); f != not && f.HP > 0 && d < near && g.Arena.Sees(eye, f.Mid()) {
+			best, near = f, d
+		}
+	}
+	return best
 }
 
 // squirt hits everyone in front, as long as they are close.
@@ -121,6 +157,10 @@ const (
 	sprayWide = 0.32 // in radians, to each side
 	toyStays  = 2.6  // how long a toy sits there before it goes off
 	toyCalls  = 15.0 // how far away they notice it
+	toyEvery  = 5
+	zapTime   = 0.42 // how long the shoulder laser fires
+	zapEach   = 0.06 // between hits
+	zapFar    = 26.0
 )
 
 // Prey is who a ball of yarn that flies this way would go after: the one that is the least out of the way.
@@ -167,7 +207,7 @@ func (g *Game) shoot(eye, way V, w gunFacts) *Shot {
 	if s.Gun == Yarn {
 		s.Life, s.Drop = 2.2, 0.6
 		if s.Toy = w.Toy; s.Toy {
-			s.Hurt *= 1.6
+			s.Hurt *= 2.4
 		}
 	}
 	g.Shots = append(g.Shots, s)

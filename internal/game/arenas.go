@@ -214,7 +214,7 @@ func (m *maker) times(a, b int, f func()) {
 }
 
 func (m *maker) garden() {
-	m.Half = float64(20 + m.IntN(5))
+	m.Half = float64(24 + m.IntN(6))
 	m.Solids = around("hedge", m.Half, 4)
 	switch m.IntN(3) { // the biggest things first, while there is room
 	case 0:
@@ -227,15 +227,15 @@ func (m *maker) garden() {
 	if m.IntN(3) > 0 {
 		m.put(box("shed", 0, 0, 0, 8, 3.4, 7), box("crate", -2, 0, 3, 0, 2.3, 5), box("crate", -2, 0, 5, 0, 1.15, 7))
 	}
-	m.times(1, 3, func() {
+	m.times(2, 4, func() {
 		m.put(box("bed", -3.5, 0, -2.5, 3.5, 0.9, 2.5))
 	})
-	m.times(3, 6, func() { m.put(m.wall("hedge", 1.9)...) })
-	m.times(1, 2, func() { m.put(m.stairs("stump", m.from(1.6, 2.2), 1, 2)...) })
-	m.times(1, 3, func() { m.put(m.crates("crate", 1.15)...) })
+	m.times(5, 9, func() { m.put(m.wall("hedge", 1.9)...) })
+	m.times(2, 3, func() { m.put(m.stairs("stump", m.from(1.6, 2.2), 1, 2)...) })
+	m.times(2, 4, func() { m.put(m.crates("crate", 1.15)...) })
 	m.times(0, 1, func() { m.put(can("can", 0, 0, 1.5, 0, 2.2)) })
 	m.times(0, 1, func() { m.put(box("basket", -2, 0, -1.5, 2, 1.8, 1.5)) })
-	m.times(3, 7, func() { m.put(can("pot", 0, 0, m.from(1.1, 1.4), 0, m.from(1.4, 1.8))) })
+	m.times(5, 9, func() { m.put(can("pot", 0, 0, m.from(1.1, 1.4), 0, m.from(1.4, 1.8))) })
 }
 
 // wallsRound leaves an open square in the middle, with a gap in every side.
@@ -254,16 +254,16 @@ func (m *maker) wallsRound(kind string, high, r float64) {
 }
 
 func (m *maker) moon() {
-	m.Half, m.Gravity = float64(22+m.IntN(5)), 9.5
+	m.Half, m.Gravity = float64(26+m.IntN(6)), 9.5
 	m.Solids = around("cliff", m.Half, 7)
-	for i := range 1 + m.IntN(2) {
+	for i := range 2 + m.IntN(2) {
 		r := m.from(4.2, 5.6) - float64(i)
 		m.put(can("mesa", 0, 0, r, 0, 1.2), can("mesa", 0, 0, r*m.from(0.5, 0.62), 1.2, 2.4))
 	}
 	if m.IntN(3) > 0 {
 		m.put(box("lander", -3, 0, -3, 3, 3, 3), box("crate", -5, 0, -1, -3, 1.4, 1))
 	}
-	m.times(0, 2, func() { r := m.from(2.8, 3.6); m.put(can("dome", 0, 0, r, 0, r)) })
+	m.times(1, 3, func() { r := m.from(2.8, 3.6); m.put(can("dome", 0, 0, r, 0, r)) })
 	m.times(1, 2, func() {
 		if m.IntN(2) == 0 {
 			m.put(box("solar", -1, 0, -3, 1, 1.6, 3))
@@ -271,7 +271,7 @@ func (m *maker) moon() {
 			m.put(box("solar", -3, 0, -1, 3, 1.6, 1))
 		}
 	})
-	m.times(5, 9, func() {
+	m.times(8, 13, func() {
 		r := m.from(1.4, 2.7)
 		if m.IntN(3) == 0 {
 			m.put(can("rock", 0, 0, r, 0, r*1.1), can("rock", r*1.3, r*0.5, r*0.65, 0, r*0.62))
@@ -279,22 +279,22 @@ func (m *maker) moon() {
 			m.put(can("rock", 0, 0, r, 0, r*m.from(1, 1.2)))
 		}
 	})
-	m.times(1, 3, func() { m.put(m.crates("crate", 1.4)...) })
+	m.times(2, 4, func() { m.put(m.crates("crate", 1.4)...) })
 }
 
 func (m *maker) oak() {
-	m.Half = float64(21 + m.IntN(5))
+	m.Half = float64(25 + m.IntN(6))
 	m.Solids = around("thicket", m.Half, 5)
 	m.putIn(-13, -13, 13, 13, 0, can("trunk", 0, 0, 3.4, 0, 16))
-	m.times(2, 4, func() { m.put(m.stairs("stump", m.from(1.7, 2.3), 1.05, 1+m.IntN(2))...) })
-	m.times(3, 6, func() { l := m.half(2.5, 4.5); m.put(box("log", -l, 0, -0.75, l, 1.5, 0.75)) })
-	m.times(1, 4, func() { m.put(m.wall("thicket", 2)...) })
-	m.times(3, 6, func() { r := m.from(1.4, 2.2); m.put(can("rock", 0, 0, r, 0, r*1.1)) })
+	m.times(3, 6, func() { m.put(m.stairs("stump", m.from(1.7, 2.3), 1.05, 1+m.IntN(2))...) })
+	m.times(5, 9, func() { l := m.half(2.5, 4.5); m.put(box("log", -l, 0, -0.75, l, 1.5, 0.75)) })
+	m.times(2, 6, func() { m.put(m.wall("thicket", 2)...) })
+	m.times(5, 9, func() { r := m.from(1.4, 2.2); m.put(can("rock", 0, 0, r, 0, r*1.1)) })
 }
 
 func (m *maker) roofs() {
-	const pitch = 17.0
-	m.Half, m.Void = 26, true
+	const pitch = 20.0
+	m.Half, m.Void = 31, true
 	type roof struct {
 		Solid
 		there, seen bool
@@ -303,7 +303,7 @@ func (m *maker) roofs() {
 	for i := range all {
 		for j := range all[i] {
 			x, z := float64(i-1)*pitch+m.half(-0.5, 0.5), float64(j-1)*pitch+m.half(-0.5, 0.5)
-			w, d := m.half(5, 7.2), m.half(5, 7.2)
+			w, d := m.half(6, 8.7), m.half(6, 8.7)
 			k := math.Round // on whole numbers, like the squares that the animals find their way with
 			all[i][j] = roof{Solid: box("roof", k(x-w), -20, k(z-d), k(x+w), float64(m.IntN(2)), k(z+d)), there: true}
 		}
@@ -383,7 +383,7 @@ func (m *maker) roofs() {
 				q := m.from(1.7, 2.6)
 				in(can("tank", 0, 0, q, 0, q*1.9))
 			}
-			m.times(1, 3, func() {
+			m.times(2, 4, func() {
 				w, d := m.half(1, 1.75), m.half(1, 1.75)
 				if m.IntN(3) == 0 {
 					in(box("chimney", -1, 0, -1, 1, 3, 1))
@@ -478,7 +478,7 @@ func (m *maker) places() bool {
 		m.Pads = append(m.Pads, Pad{Pos: p, R: 1.3, Push: push})
 	}
 	m.Pads = m.Pads[2:]
-	for range 9 {
+	for range 12 {
 		if p, ok := m.spot(1.1, func(p V) bool {
 			for _, s := range m.Spawns {
 				if s.Sub(p).Flat().Len() < 7 {
@@ -494,8 +494,8 @@ func (m *maker) places() bool {
 	return ok && len(m.Spawns) >= 5
 }
 
-// pitchOf is how fast to fly sideways to come down on the next roof, 17 further on.
-func pitchOf(up float64) float64 { return 15 / (2 * up / 24) }
+// pitchOf is how fast to fly sideways to come down on the next roof, 20 further on.
+func pitchOf(up float64) float64 { return 18 / (2 * up / 24) }
 
 // flaw says what is wrong with a place, or nothing.
 func (a *Arena) flaw() string {

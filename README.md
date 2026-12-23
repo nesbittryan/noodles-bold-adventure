@@ -44,7 +44,7 @@ That writes `dist/noodles-bold-adventure.html`.
 - Everybody you shoo out drops something. Spend it in the weapon shop, which opens when you arrive somewhere and there is something new you can afford, or whenever you press B. What is still lying around when you leave is picked up for you.
 - Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
 - **Cheats**, on the first screen and in the pause menu, gives you coins and golden treats, and starts a run at any map and any time. Such a run does not count as your best.
-- Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away.
+- Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away. The shoulder laser needs no paw: once bought, it fires whenever it is charged.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
 - Mushrooms, fans and hot springs throw you into the air.
 
@@ -52,8 +52,8 @@ That writes `dist/noodles-bold-adventure.html`.
 | --- | --- | --- | --- |
 | Hairballs | You start with it | Never runs out | Anything |
 | Spray bottle | 5 acorns, 2 feathers | 7 seconds | Right in front of you. Nothing hits harder, but it does not reach far |
-| Yarn launcher | 6 acorns, 8 quills | 11 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting |
-| Laser pointer | 5 feathers, 10 batteries | 9 seconds | Keeping the dot on one of them |
+| Yarn launcher | 6 acorns, 8 quills | 11 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. With the Squeaky mouse, every fifth one is a toy that they all run to |
+| Shoulder laser | 5 feathers, 6 batteries | Fires every 3.5 seconds | Everything. It fires by itself, at whoever is closest |
 
 Each weapon then has three or four upgrades, and after those it can be made a little stronger again and again. Squirrels drop acorns, pigeons feathers, hedgehogs quills, and robot vacuums batteries. The Thief leaves some of everything.
 

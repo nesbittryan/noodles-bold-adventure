@@ -62,10 +62,13 @@ func (s *Scene) Tell(e game.Event) {
 	at := e.At
 	switch e.Kind {
 	case game.Shoot:
-		s.Kick = [game.Guns]float64{0.45, 0.8, 1.2, 0.12}[e.N]
+		if game.Gun(e.N) == game.Shoulder {
+			break
+		}
+		s.Kick = [game.Held]float64{0.45, 0.8, 1.2}[e.N]
 		if g := game.Gun(e.N); g == game.Spray {
 			s.jet(at, e.To)
-		} else if g != game.Laser {
+		} else {
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[g], end: 0.07})
 		}
 	case game.Puff:
@@ -450,13 +453,6 @@ func weapon(p Pen, g game.Gun, heat, t float64, held bool) {
 			p.Of(Wool).Ball(0, 0, -0.33, 0.105, 0.105, 0.105, 0xff6f91)
 		}
 		p.Of(Wool).At(0, 0.17, 0.02).Roll(math.Pi/2).Yaw(t*0.4+heat*3).Ball(0, 0, 0, 0.09, 0.09, 0.09, 0xffd84a)
-	case game.Laser: // the red dot
-		p.Of(Metal).Rod(v(0, 0, 0.22), v(0, 0, -0.3), 0.055, 0xdfe4ee)
-		p.Of(Metal).Rod(v(0, 0, -0.27), v(0, 0, -0.37), 0.068, 0x3a3f52)
-		p.Of(Metal).Rod(v(0, 0, 0.16), v(0, 0, 0.24), 0.062, 0x3a3f52)
-		p.Of(Metal).Rod(v(-0.045, 0.05, 0.05), v(-0.045, 0.05, -0.16), 0.012, 0xb0b8c9)
-		bare.Of(Lit).Ball(0, 0, -0.37, 0.035, 0.035, 0.02, 0xff3a4a)
-		bare.Of(Lit).Soft(0, 0.055, 0, 0.022, 0.02, 0.04, 0xff3a4a)
 	}
 	_ = held
 }
@@ -476,7 +472,7 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	bob, sway := math.Sin(p.Walked*1.5)*fast, math.Cos(p.Walked*0.75)*fast
 	drop := vec.Clamp(p.Vel.Y*-0.006, -0.05, 0.05)
 	dash := vec.Clamp(p.Dash*6, 0, 1)
-	hand := pen.At(0.3+sway*0.014, -0.28+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Guns]float64{0.8, 0.62, 0.66, 0.9}[p.Gun]).Inked(0.005)
+	hand := pen.At(0.3+sway*0.014, -0.28+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Held]float64{0.8, 0.62, 0.66}[p.Gun]).Inked(0.005)
 	weapon(hand, p.Gun, s.Kick, t, true)
 	arm := func(from, to V) {
 		q := pen.Of(Fur).Inked(0.0055)
@@ -495,25 +491,50 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 		off = inv(hand.M.On(v(-0.09, -0.1, -0.14)))
 	}
 	arm(v(-0.5, -0.66, -0.05), off)
-	if p.Beam > 0 {
-		w := NewPen(b)
-		w.Light(hand.M.On(v(0, 0, -0.38)), 0.12, 0xff3a4a, 0.9)
+	if p.Rank[game.Shoulder] > 0 {
+		at, way := podAt, v(math.Sin(t*0.9)*0.25, math.Sin(t*1.3)*0.08, -1)
+		if f := p.Marks[0]; f != nil {
+			d := f.Mid().Sub(m.On(at))
+			way = v(d.Dot(m.X), d.Dot(m.Y), d.Dot(m.Z)).Unit()
+		}
+		q := pen.Inked(0.005).Of(Metal)
+		q.Of(Fur).Soft(at.X-0.06, at.Y-0.42, at.Z+0.05, 0.3, 0.26, 0.24, noodleFur)
+		q.Rod(at.Add(v(-0.02, -0.2, 0.02)), at.Add(v(-0.02, -0.14, 0.02)), 0.1, 0x7a5bd0)
+		q.Rod(at.Add(v(-0.02, -0.16, 0.02)), at, 0.035, 0x3a3f52)
+		q.Ball(at.X, at.Y, at.Z, 0.062, 0.062, 0.062, 0x8d96b0)
+		q.Rod(at.Sub(way.Mul(0.09)), at.Add(way.Mul(0.13)), 0.05, 0xdfe4ee)
+		q.Rod(at.Add(way.Mul(0.11)), at.Add(way.Mul(0.17)), 0.06, 0x3a3f52)
+		tip := q.Of(Lit)
+		tip.Ink = 0
+		tip.Ball(at.X+way.X*0.17, at.Y+way.Y*0.17, at.Z+way.Z*0.17, 0.036, 0.036, 0.036, Color(0x4a1520).Mix(0xff3a4a, math.Max(p.Charge*p.Charge, p.Zapping*3)))
+		if p.Zapping > 0 || p.Charge >= 1 {
+			NewPen(b).Light(m.On(at.Add(way.Mul(0.18))), 0.1+math.Max(0, p.Zapping)*0.3, 0xff3a4a, 0.9)
+		}
 	}
 }
 
-// Beam is the red light itself, drawn with the rest of the world so that things can be in front of it.
+// podAt is where the shoulder laser sits, as the cat sees it.
+var podAt = v(-0.9, -0.27, -1.35)
+
+// Beam is what the shoulder laser fires, drawn with the rest of the world so that things can be in front of it.
 func (s *Scene) Beam(b *Batch, g *game.Game, m vec.Mat) {
 	p := &g.P
-	if p.Beam <= 0 {
+	if p.Zapping <= 0 {
 		return
 	}
 	pen := NewPen(b)
-	from, to := m.On(v(0.27, -0.27, -1.05)), p.Pos.Up(game.Eye).Add(m.Z.Mul(-p.Beam))
-	pen.Of(Lit).Rod(from, to, 0.011, 0xff6a76)
-	n := int(math.Min(24, p.Beam*1.2)) + 1
-	for i := range n {
-		pen.Light(from.To(to, (float64(i)+0.5)/float64(n)), 0.35, 0xff2a3a, 0.35)
+	for _, f := range p.Marks {
+		if f == nil {
+			continue
+		}
+		from, to := m.On(podAt.Add(v(0.03, 0, -0.2))), f.Mid()
+		far := to.Sub(from).Len()
+		pen.Of(Lit).Rod(from, to, 0.018+0.012*math.Sin(p.Zapping*90), 0xff8a94)
+		n := int(math.Min(24, far*1.2)) + 1
+		for i := range n {
+			pen.Light(from.To(to, (float64(i)+0.5)/float64(n)), 0.4, 0xff2a3a, 0.4)
+		}
+		pen.Light(to, 1.1, 0xff3a4a, 0.9)
+		b.Lights = append(b.Lights, Light{At: to.Up(f.R + 0.3), Color: [3]float32{3, 0.3, 0.4}, Far: 5})
 	}
-	pen.Light(to, 0.8, 0xff3a4a, 0.9)
-	b.Lights = append(b.Lights, Light{At: to.Add(m.Z.Mul(0.4)), Color: [3]float32{3, 0.3, 0.4}, Far: 5})
 }
