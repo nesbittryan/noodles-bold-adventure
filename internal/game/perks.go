@@ -33,8 +33,8 @@ var PerkList = [perks]struct {
 	PerkClaws:  {"Sharp claws", "Every hit does a little more", []int{8, 16, 28, 44, 65, 90}},
 	PerkCharge: {"Busy paws", "Weapons fill up sooner", []int{8, 18, 32, 50}},
 	PerkLegs:   {"Long legs", "Run a little faster", []int{10, 24, 45}},
-	PerkLunch:  {"Packed lunch", "Start with three more of everything", []int{12, 28, 55}},
-	PerkNose:   {"Keen nose", "Things on the ground come to you from further away", []int{6, 14, 26}},
+	PerkLunch:  {"Packed lunch", "Start one level up. Each step adds another", []int{12, 28, 55}},
+	PerkNose:   {"Keen nose", "Experience comes to you faster, and fish from further away", []int{6, 14, 26}},
 	PerkToy:    {"Favourite toy", "Start with the spray bottle", []int{35}},
 	PerkLuck:   {"Pick of the litter", "One more upgrade to choose from", []int{45}},
 	PerkLives:  {"Spare life", "Get up again once in every run", []int{60, 150}},
@@ -54,7 +54,7 @@ var Groups = []struct {
 	Name string
 	All  []int
 }{
-	{"New weapons for the shop", []int{PerkRifle, PerkTennis, PerkCannon}},
+	{"New weapons to find in a run", []int{PerkRifle, PerkTennis, PerkCannon}},
 	{"Powers", []int{PerkZoom, PerkFeral, PerkCatnip, PerkKitten, PerkBlast}},
 	{"Noodle", []int{PerkFur, PerkClaws, PerkCharge, PerkLegs, PerkLunch, PerkNose, PerkToy, PerkLuck, PerkLives}},
 }

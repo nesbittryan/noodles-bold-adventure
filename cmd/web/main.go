@@ -6,7 +6,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 	"syscall/js"
 
@@ -73,8 +72,7 @@ type app struct {
 	stage          *game.Arena
 	lamps          []art.Light
 	quiet          bool
-	wares          []game.Gun // what the shop has, in order
-	sucked         float64
+	sucked, rang   float64
 	meter          bool // the wild meter is on the screen
 	cheated        bool // this run does not count as a best
 	wheeled        float64
@@ -165,13 +163,6 @@ func (a *app) menus() {
 			a.sound.play("pick", 1, 0)
 		}
 	})
-	on(el("goods"), "click", func(e js.Value) {
-		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
-			a.in.Buy, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
-			a.chosen = slices.Index(a.wares, game.Gun(a.in.Buy-1))
-		}
-	})
-	click("leave", a.leave)
 	click("play", a.play)
 	click("settings", func() { a.sheet("Settings", false) })
 	click("resume", a.resume)
@@ -235,7 +226,7 @@ func (a *app) home() {
 	a.g = nil
 	a.setStage(a.porch)
 	a.scene = art.Scene{}
-	for _, id := range []string{"hud", "pause", "cheats", "basket", "over", "offer", "shop", "boss"} {
+	for _, id := range []string{"hud", "pause", "cheats", "basket", "over", "offer", "boss"} {
 		show(id, false)
 	}
 	a.boss = false
@@ -276,7 +267,6 @@ func (a *app) begin(skip *game.Skip) {
 // arrive is called whenever an arena begins.
 func (a *app) arrive() {
 	show("offer", false)
-	show("shop", false)
 	a.setStage(a.g.Arena)
 	a.scene = art.Scene{Swap: 1}
 	a.yaw, a.pitch, a.spin = a.g.Arena.Yaw, 0, 0
@@ -297,9 +287,7 @@ func (a *app) resume() {
 	show("hud", true)
 	a.sound.hush = false
 	a.sound.levels()
-	if a.g.Phase != game.Shop { // the mouse is for clicking there
-		a.lock()
-	}
+	a.lock()
 }
 
 func (a *app) pause() {
@@ -372,10 +360,6 @@ func (a *app) controls() {
 			a.choosing(code)
 			return
 		}
-		if a.g.Phase == game.Shop {
-			a.shopping(code)
-			return
-		}
 		switch code {
 		case "Space":
 			a.in.Jump = true
@@ -391,9 +375,6 @@ func (a *app) controls() {
 			a.in.Feral = true
 		case "Escape", "KeyP":
 			a.pause()
-		case "KeyB":
-			a.in.Shop = true
-			a.did["shop"] = true
 		case "KeyM":
 			a.sound.Music, a.sound.Loud = 0, 0
 			for id, x := range map[string]*float64{"loud": &a.sound.Loud, "song": &a.sound.Music} {
@@ -417,13 +398,13 @@ func (a *app) controls() {
 		a.locked = doc.Get("pointerLockElement").Equal(a.canvas)
 		if a.locked {
 			a.refused = 0
-		} else if was && (a.g == nil || a.g.Phase != game.Shop) {
+		} else if was {
 			a.pause() // Esc lets go of the mouse
 		}
 	})
 	on(a.canvas, "mousedown", func(e js.Value) {
 		a.sound.wake()
-		if a.mode != playing || a.g.Phase == game.Shop {
+		if a.mode != playing {
 			return
 		}
 		e.Call("preventDefault")
@@ -431,7 +412,7 @@ func (a *app) controls() {
 			a.lock()
 		}
 		if a.g.Phase == game.Choose {
-			if a.g.Clock > 0.35 {
+			if a.g.Clock > game.PickAfter {
 				a.in.Pick = a.chosen + 1
 			}
 			return
@@ -462,9 +443,6 @@ func (a *app) controls() {
 			}
 			return
 		}
-		if a.g.Phase == game.Shop {
-			return
-		}
 		a.mouse = true
 		k := 0.0022 * a.turn
 		a.yaw += dx * k
@@ -477,7 +455,7 @@ func (a *app) controls() {
 	opt := map[string]any{"passive": false}
 	a.canvas.Call("addEventListener", "wheel", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		args[0].Call("preventDefault")
-		if a.mode == playing && a.g.Phase != game.Shop && a.t-a.wheeled > 0.09 {
+		if a.mode == playing && a.t-a.wheeled > 0.09 {
 			a.wheeled = a.t
 			a.swap(int(math.Copysign(1, args[0].Get("deltaY").Float())))
 		}
@@ -504,7 +482,7 @@ func (a *app) swap(by int) {
 func (a *app) choosing(code string) {
 	n := len(a.g.Offer)
 	switch code {
-	case "Digit1", "Digit2", "Digit3":
+	case "Digit1", "Digit2", "Digit3", "Digit4":
 		a.in.Pick = int(code[5] - '0')
 	case "ArrowLeft", "KeyA":
 		a.chosen = max(0, a.chosen-1)
@@ -516,41 +494,6 @@ func (a *app) choosing(code string) {
 		a.pause()
 	}
 	a.point("cards")
-}
-
-// leave goes out of the shop, and back to the game.
-func (a *app) leave() {
-	a.in.Shop = true
-	a.lock()
-}
-
-func (a *app) shopping(code string) {
-	switch code {
-	case "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7":
-		if n := int(code[5] - '1'); n < len(a.wares) {
-			a.chosen = n
-			a.in.Buy = int(a.wares[n]) + 1
-		}
-	case "ArrowLeft", "KeyA":
-		a.chosen = max(0, a.chosen-1)
-	case "ArrowRight", "KeyD":
-		a.chosen = min(len(a.wares)-1, a.chosen+1)
-	case "ArrowUp", "KeyW":
-		if len(a.wares) > 4 && a.chosen >= 4 {
-			a.chosen -= 4
-		}
-	case "ArrowDown", "KeyS":
-		if len(a.wares) > 4 {
-			a.chosen = min(len(a.wares)-1, a.chosen+4)
-		}
-	case "Space", "Enter":
-		a.in.Buy = int(a.wares[a.chosen]) + 1
-	case "KeyB", "Escape":
-		a.leave()
-	case "KeyP":
-		a.pause()
-	}
-	a.point("goods")
 }
 
 func (a *app) down(codes ...string) float64 {
@@ -616,7 +559,7 @@ func (a *app) advance(dt float64) {
 	if a.edge != 0 {
 		turn += a.edge
 	}
-	if g.Phase != game.Choose && g.Phase != game.Shop {
+	if g.Phase != game.Choose {
 		a.spin += (turn - a.spin) * math.Min(1, dt*10)
 		a.yaw += a.spin * 2.9 * dt
 		a.pitch = vec.Clamp(a.pitch+tilt*1.7*dt, -1.5, 1.5)
@@ -651,7 +594,7 @@ func (a *app) advance(dt float64) {
 			a.yaw, a.pitch = in.Yaw, in.Pitch
 		}
 		g.Step(*in)
-		in.Jump, in.Dash, in.Swap, in.Pick, in.Buy, in.Shop = false, false, 0, 0, 0, false
+		in.Jump, in.Dash, in.Swap, in.Pick = false, false, 0, 0
 		in.Zoom, in.Feral = false, false
 		for _, e := range g.Take() {
 			a.tell(e)
@@ -710,7 +653,10 @@ func (a *app) tell(e game.Event) {
 	case game.Eat:
 		here("eat")
 	case game.Got:
-		here("coin")
+		if a.t-a.rang > 0.05 { // they often come all at once
+			a.rang = a.t
+			a.sound.play("coin", 0.55, 0)
+		}
 	case game.Throw:
 		there("throw")
 	case game.Warn:
@@ -732,30 +678,17 @@ func (a *app) tell(e game.Event) {
 	case game.Beaten:
 		here("win")
 		a.bank()
-		a.banner("The Thief runs off!", "It dropped some of everything, and ten golden treats. It will be back", 3.4)
+		a.banner("The Thief runs off!", "It dropped a lot of experience, and ten golden treats. It will be back", 3.4)
 	case game.Again:
 		here("got")
 		a.banner("Spare life!", "", 2)
 	case game.Offer:
 		here("offer")
 		a.button, a.bannerFor = false, 0
-		a.offer()
+		a.offer(e.N)
 	case game.Picked:
 		here("picked")
 		show("offer", false)
-		a.last = 0
-		a.welcome()
-	case game.Opened:
-		here("offer")
-		a.letGo()
-		a.chosen, a.bannerFor = 0, 0
-		a.shop()
-		show("shop", true)
-	case game.Bought:
-		here("buy")
-		a.shop()
-	case game.Closed:
-		show("shop", false)
 		a.last = 0
 		a.welcome()
 	case game.Enter:

@@ -21,16 +21,11 @@ var pictures = map[string]string{
 	"hop":    `<path d="M50 14 72 38H60v14H40V38H28z" fill="#8fe0ff"/><path d="M30 64h40M36 78h28" fill="none"/>`,
 	"pounce": `<ellipse cx="50" cy="62" rx="21" ry="17" fill="#ff9a5a"/><ellipse cx="25" cy="42" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="42" cy="28" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="60" cy="28" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="76" cy="42" rx="8" ry="11" fill="#ff9a5a"/>`,
 	"snack":  `<path d="M16 50 4 32v36zM16 50c14-26 48-28 70 0-22 28-56 26-70 0Z" fill="#ff8f7a"/><circle cx="68" cy="44" r="3" fill="#1b1a2e"/>`,
+	"dinner": `<path d="M12 52h76l-10 30H22z" fill="#8fe0ff"/><path d="M20 52c6-22 54-22 60 0z" fill="#c98a4a"/><path d="M62 30l12-10M62 30l-2-14" fill="none"/>`,
 	"static": `<circle cx="50" cy="50" r="17" fill="#8fe0ff"/><path d="M50 8v16M50 76v16M8 50h16M76 50h16M21 21l11 11M68 68l11 11M79 21 68 32M32 68 21 79" fill="none"/>`,
 }
 
-// Small pictures for what is in the purse, and for the weapons.
-var coins = [game.Coins]string{
-	`<path d="M8 13h16l-3 11-5 5-5-5z" fill="#ffb84a"/><path d="M5 13 8 6h16l3 7z" fill="#8a5a34"/><path d="M16 6V2"/>`,
-	`<path d="M25 3 12 9 7 22l6 1 10-8z" fill="#8fc4ff"/><path d="M4 29 21 8" fill="none"/>`,
-	`<path d="M4 29 9 3l7 20zM15 29 27 6l-1 23z" fill="#ffa9d8"/>`,
-	`<path d="M8 7h16v22H8zM12 3h8v4h-8z" fill="#7df08a"/><path d="m17 11-4 8h6l-4 7" fill="none"/>`,
-}
+// Small pictures for the weapons.
 var weapons = [game.Guns]string{
 	`<path d="M6 24 88 8v32L6 40z" fill="#d9b07a"/><path d="m24 20 10-2v24H24zM50 15l10-2v28H50z" fill="#7a5bd0"/>`,
 	`<path d="M34 20h20v6l8 8v14H26V34l8-8z" fill="#8fdcff"/><path d="M26 38h36v10H26z" fill="#3fa9f0"/><path d="M28 6h40v14H28z" fill="#fff"/><path d="M68 9h9v8h-9zM58 20h7l3 10h-5z" fill="#ff6f91"/><path d="M83 13h11M82 7l9-4M82 19l9 4" stroke="#3fa9f0" stroke-width="3.500"/>`,
@@ -39,63 +34,6 @@ var weapons = [game.Guns]string{
 	`<path d="M6 20h30v24H6z" fill="#3f8a6f"/><path d="M36 22h48v5H36zM36 30h48v5H36zM36 38h48v5H36z" fill="#dfe4ee"/><path d="M12 6h18v14H12z" fill="#8fd9bb"/><circle cx="16" cy="7" r="5" fill="#d6f04a"/><circle cx="26" cy="6" r="5" fill="#d6f04a"/><circle cx="93" cy="32" r="5" fill="#d6f04a"/>`,
 	`<path d="M6 12h38v28H6z" fill="#e8483f"/><path d="M44 20h26v12H44z" fill="#3a3f52"/><path d="M70 10l12-3v38l-12-3z" fill="#dfe4ee"/><path d="M98 14l-10 4M99 26H88M98 38l-10-4" stroke="#8d96b0"/><circle cx="24" cy="26" r="7" fill="#c9c4d8"/>`,
 	`<path d="M8 46c2-14 14-18 28-16l6 16z" fill="#3a3a52"/><path d="M32 22h8v12h-8z" fill="#8d96b0"/><path d="M18 10h40v14H18z" fill="#dfe4ee"/><path d="M58 7h10v20H58z" fill="#3a3f52"/><path d="M68 17h28" stroke="#ff3a4a" stroke-width="6"/>`,
-}
-
-func coin(c int) string {
-	return `<svg viewBox="0 0 32 32" stroke="#1b1a2e" stroke-width="2.500" stroke-linejoin="round" aria-label="` + game.CoinNames[c] + `">` + coins[c] + `</svg>`
-}
-
-func purse(p game.Purse) string {
-	s := ""
-	for c, n := range p {
-		s += "<span>" + coin(c) + strconv.Itoa(n) + "</span>"
-	}
-	return s
-}
-
-// shop fills in the four weapons and what can be bought for each.
-func (a *app) shop() {
-	g := a.g
-	var b strings.Builder
-	a.wares = a.wares[:0]
-	for w := range game.Guns {
-		if !g.Locked(w) {
-			a.wares = append(a.wares, w)
-		}
-	}
-	class("goods", "many", len(a.wares) > 4)
-	for i, w := range a.wares {
-		rank := g.P.Rank[w]
-		pips := ""
-		for k := range game.Ranks[w] {
-			pips += map[bool]string{true: "<i class=on></i>", false: "<i></i>"}[k < rank]
-		}
-		if more := rank - len(game.Ranks[w]); more > 0 {
-			pips += "<b>+" + strconv.Itoa(more) + "</b>"
-		}
-		r, price, state := g.Next(w), "", "no"
-		if g.Can(w) {
-			state = "yes"
-		}
-		for c, n := range r.Price {
-			if n > 0 {
-				short := ""
-				if g.P.Purse[c] < n {
-					short = ` class="short"`
-				}
-				price += fmt.Sprintf("<span%s>%s%d</span>", short, coin(c), n)
-			}
-		}
-		top := game.Arms[w].Name
-		if rank == 0 {
-			top = "New weapon"
-		}
-		fmt.Fprintf(&b, `<button data-n="%d" class="%s"><kbd>%d</kbd><small>%s</small><svg class="gun" viewBox="0 0 100 50" stroke="#1b1a2e" stroke-width="3.500" stroke-linejoin="round" aria-hidden="true">%s</svg><div class="pips">%s</div><b>%s</b><span>%s</span><div class="purse">%s</div></button>`,
-			w+1, state, i+1, top, weapons[w], pips, r.Name, r.About, price)
-	}
-	html("goods", b.String())
-	html("have", purse(g.P.Purse))
-	a.point("goods")
 }
 
 func (a *app) hud(dt float64) {
@@ -115,49 +53,34 @@ func (a *app) hud(dt float64) {
 	set("#dash b", "transform", "scaleX("+strconv.FormatFloat(1-vec.Clamp(p.DashRest/rest, 0, 1), 'f', 2, 64)+")")
 
 	b.Reset()
-	for i, w := range game.Arms {
+	for i, w := range game.Arms { // how much is left is on the weapon in the paw. This has the ones that are put away
 		if p.Rank[i] == 0 {
 			continue
 		}
-		on, left, bar := "", "&infin;", ""
-		if game.Gun(i) == game.Shoulder { // it has no key
-			on = "none"
-			if p.Charge >= 1 || p.Zapping > 0 {
-				on = ""
-			}
-			fmt.Fprintf(&b, `<div class="%s"><span>%s</span><b>auto</b><i style="--full:%.2f"></i></div>`, on, w.Name, p.Charge)
-			continue
-		}
-		if i > 0 {
-			left = strconv.Itoa(int(p.Ammo[i]))
-			if game.Gun(i) == game.Cannon && len(p.Belly) > 0 {
-				left = fmt.Sprintf("%d in the bag", len(p.Belly))
-			}
+		gun, on, much, key := game.Gun(i), "", 1.0, "<span>"+strconv.Itoa(i+1)+"</span>"
+		switch {
+		case gun == game.Shoulder: // it has no key
+			much, key = p.Charge, ""
+		case i > 0:
+			much = p.Ammo[i] / g.Arm(gun).Full
 			if p.Ammo[i] < 1 {
 				on = "none"
 			}
 		}
-		if i > 0 {
-			bar = fmt.Sprintf(`<i style="--full:%.2f"></i>`, p.Ammo[i]/g.Arm(game.Gun(i)).Full)
-		}
-		if p.Gun == game.Gun(i) {
+		bar := fmt.Sprintf(`<i style="--full:%.2f"></i>`, much)
+		if p.Gun == gun {
 			on += " on"
 		}
-		name := w.Name
-		if n := g.ToyIn(); game.Gun(i) == game.Yarn && n == 1 {
-			name += " <em>toy next</em>"
-		} else if game.Gun(i) == game.Yarn && n > 1 {
-			name += fmt.Sprintf(" <em>toy in %d</em>", n-1)
+		if p.Gun == gun || i == 0 {
+			bar = ""
 		}
-		fmt.Fprintf(&b, `<div class="%s"><span>%d</span><span>%s</span><b>%s</b>%s</div>`, on, i+1, name, left, bar)
+		fmt.Fprintf(&b, `<div class="%s">%s<span>%s</span>%s</div>`, on, key, w.Name, bar)
 	}
 	html("guns", b.String())
 	a.wild()
-	shop := ""
-	if can(g) {
-		shop = "<kbd>B</kbd> Shop"
-	}
-	html("money", purse(p.Purse)+"<span class=gold>"+treat+strconv.Itoa(int(g.Treats))+"</span><em>"+shop+"</em>")
+	html("level", "Level "+strconv.Itoa(g.Level))
+	set("#xp b", "transform", "scaleX("+strconv.FormatFloat(float64(g.XP)/float64(g.Need()), 'f', 2, 64)+")")
+	html("money", treat+strconv.Itoa(int(g.Treats)))
 	left := "The flap opens in " + clock(math.Max(0, g.Opens()))
 	switch {
 	case g.Ready:
@@ -238,7 +161,7 @@ func (a *app) banner(big, small string, long float64) {
 // tips says what to press, the first time round.
 func (a *app) tips() {
 	g, text := a.g, ""
-	if g.N == 0 && g.Time < 45 && g.Phase != game.Choose && g.Phase != game.Shop {
+	if g.N == 0 && g.Time < 45 && g.Phase != game.Choose {
 		switch {
 		case !a.did["run"]:
 			text = "<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to run, mouse or arrows to look"
@@ -251,11 +174,9 @@ func (a *app) tips() {
 		}
 	} else if p := &g.P; p.Wild >= 1 && p.Power == game.Tame && !a.did["wild"] {
 		text = "The meter is full. " + wildKeys(g)
-	} else if g.N == 0 && !a.did["shop"] && can(g) {
-		text = "Press <kbd>B</kbd> to spend what they dropped. The game waits"
-	} else if g.N == 0 && g.P.Rank[game.Spray] > 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < 6 {
+	} else if g.N == 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < g.Arm(g.P.Gun).Full/3 {
 		text = "Swap weapon with the wheel or the number keys. What you put away fills up again"
-	} else if g.P.Gun == game.Hairball && g.P.Rank[game.Spray] > 0 {
+	} else if g.P.Gun == game.Hairball && a.did["shoot"] && g.P.Rank[game.Spray]+g.P.Rank[game.Yarn] > 0 {
 		a.did["refill"] = true
 	}
 	if shown["tip"] != text {
@@ -300,16 +221,6 @@ func (a *app) wild() {
 	}
 }
 
-// can says whether there is anything to buy.
-func can(g *game.Game) bool {
-	for w := range game.Guns {
-		if g.Can(w) {
-			return true
-		}
-	}
-	return false
-}
-
 // radar shows who is around, with ahead at the top.
 func (a *app) radar() {
 	if !a.dish.Truthy() {
@@ -336,11 +247,9 @@ func (a *app) radar() {
 		dot(r+math.Sin(t)*l, r-math.Cos(t)*l, size, color)
 	}
 	for _, u := range g.Pickups {
-		c := "#ff7a8f"
-		if u.Kind == game.Money {
-			c = [game.Coins]string{"#ffb84a", "#8fc4ff", "#ff9ad0", "#7df08a"}[u.Coin]
+		if u.Kind == game.Fish { // the orbs come by themselves
+			put(u.Pos, 7, "#ff9ab0")
 		}
-		put(u.Pos, 6, c)
 	}
 	if g.Ready {
 		put(g.Arena.Flap, 13, "#1b1a2e")
@@ -359,18 +268,43 @@ func (a *app) radar() {
 	dot(r, r, 6, "#ffffff")
 }
 
-func (a *app) offer() {
+// offer shows what there is to pick from, for a new level or, if that is 0, for a new place.
+func (a *app) offer(level int) {
+	g := a.g
 	var b strings.Builder
-	for i, u := range a.g.Offer {
-		k := game.Upgrades[u]
-		has := ""
-		if n := a.g.Has[u]; n > 0 {
-			has = fmt.Sprintf("You have %d", n)
+	for i, c := range g.Offer {
+		tag, kind, name, about, box, picture, has, most := "Noodle", "", "", "", "0 0 100 100", "", 0, 0
+		if c.Weapon {
+			r := g.Next(game.Gun(c.N))
+			tag, name, about, box, picture = game.Arms[c.N].Name, r.Name, r.About, "0 0 100 50", weapons[c.N]
+			has, most = g.P.Rank[c.N], len(game.Ranks[c.N])
+			if has == 0 {
+				tag, kind = "New weapon", "new"
+			}
+		} else {
+			u := game.Upgrades[c.N]
+			name, about, picture, has, most = u.Name, u.About, pictures[u.ID], g.Has[c.N], u.Most
 		}
-		fmt.Fprintf(&b, `<button data-n="%d"><svg viewBox="0 0 100 100" stroke="#1b1a2e" stroke-width="5" stroke-linejoin="round" aria-hidden="true">%s</svg><b>%s</b><span>%s</span><em>%s</em></button>`, i+1, pictures[k.ID], k.Name, k.About, has)
+		pips := ""
+		if most < 10 {
+			for k := range most {
+				pips += map[bool]string{true: "<i class=on></i>", false: "<i></i>"}[k < has]
+			}
+		}
+		fmt.Fprintf(&b, `<button data-n="%d" class="%s"><small>%s</small><svg viewBox="%s" stroke="#1b1a2e" stroke-width="4" stroke-linejoin="round" aria-hidden="true">%s</svg><b>%s</b><span>%s</span><div class="pips">%s</div></button>`, i+1, kind, tag, box, picture, name, about, pips)
 	}
 	html("cards", b.String())
-	a.chosen, a.slid = 1, 0
+	el("cards").Get("style").Call("setProperty", "--n", len(g.Offer))
+	title, keys := "A new place! Pick an upgrade", ""
+	if level > 0 {
+		title = "Level " + strconv.Itoa(level) + "! Pick an upgrade"
+	}
+	html("offername", title)
+	for i := range g.Offer {
+		keys += " <kbd>" + strconv.Itoa(i+1) + "</kbd>"
+	}
+	html("offerkeys", "Move the mouse and click, or press"+keys)
+	a.chosen, a.slid = len(g.Offer)/2, 0
 	a.point("cards")
 	show("offer", true)
 }

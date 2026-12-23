@@ -6,9 +6,9 @@ import (
 	"github.com/nesbittryan/noodles-bold-adventure/internal/vec"
 )
 
-// These have to be unlocked with golden treats before the shop has them.
+// These have to be unlocked with golden treats before they can be picked.
 
-// Locked says whether a weapon is not for sale yet.
+// Locked says whether a weapon is not among the choices yet.
 func (g *Game) Locked(w Gun) bool {
 	switch w {
 	case Rifle:

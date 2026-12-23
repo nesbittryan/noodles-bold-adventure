@@ -9,24 +9,21 @@ import (
 	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
 )
 
-const (
-	giveCoins  = 25
-	giveTreats = 50
-)
+const giveTreats = 50
 
 // cheats is the menu for getting things for nothing, and for starting in the middle of a run.
 func (a *app) cheats() {
-	show("givecoins", a.g != nil)
+	show("givelevel", a.g != nil)
 	html("treatcount", treat+strconv.Itoa(a.treats))
-	a.purseCount()
+	a.levelCount()
 	show("cheats", true)
 }
 
-func (a *app) purseCount() {
+func (a *app) levelCount() {
 	if a.g != nil {
-		html("purse", purse(a.g.P.Purse))
+		html("levelcount", "Level "+strconv.Itoa(a.g.Level))
 	}
-	show("purse", a.g != nil)
+	show("levelcount", a.g != nil)
 }
 
 func value(id string) int {
@@ -38,10 +35,10 @@ func (a *app) cheatMenu() {
 	click("cheat", a.cheats)
 	click("cheat2", a.cheats)
 	click("uncheat", func() { show("cheats", false); a.press() })
-	click("givecoins", func() {
-		a.g.Give(giveCoins)
+	click("givelevel", func() {
+		a.g.Give(1)
 		a.cheated = true
-		a.purseCount()
+		a.levelCount()
 		a.sound.play("buy", 1, 0)
 	})
 	click("givetreats", func() {
@@ -58,14 +55,14 @@ func (a *app) cheatMenu() {
 		}
 		tell("skipmap", strconv.Itoa(n)+boss)
 		tell("skiptime", clock(float64(value("skiptime"))))
-		tell("skipcoins", strconv.Itoa(value("skipcoins"))+" of each")
+		tell("skippicks", strconv.Itoa(value("skippicks")))
 	}
 	on(el("skipmap"), "input", func(js.Value) { // the time goes with it, and can still be changed
 		el("skiptime").Set("value", game.After(value("skipmap")-1))
 		fresh()
 	})
 	on(el("skiptime"), "input", func(js.Value) { fresh() })
-	on(el("skipcoins"), "input", func(js.Value) { fresh() })
+	on(el("skippicks"), "input", func(js.Value) { fresh() })
 	for _, id := range []string{"skiplook", "skipups"} {
 		list := el(id)
 		on(list, "click", func(e js.Value) {
@@ -84,7 +81,7 @@ func (a *app) cheatMenu() {
 		return find("#" + id + " [aria-pressed=true]").Get("dataset").Get("v").String()
 	}
 	click("skip", func() {
-		a.begin(&game.Skip{N: value("skipmap") - 1, Time: float64(value("skiptime")), Look: chosen("skiplook"), Coins: value("skipcoins"), Ups: chosen("skipups") == "yes"})
+		a.begin(&game.Skip{N: value("skipmap") - 1, Time: float64(value("skiptime")), Look: chosen("skiplook"), Picks: value("skippicks"), Ups: chosen("skipups") == "yes"})
 	})
 	fresh()
 }

@@ -49,24 +49,22 @@ func (a *app) tools() {
 		a.g.Pose(game.FoeKind(x[0].Int()), a.g.P.Pos.Add(d), game.Mode(x[2].Int()))
 		return nil
 	})
-	add("coin", func(x []js.Value) any { // something to pick up, so far ahead and to the side
-		at := a.g.P.Pos.Add(vec.Dir(a.yaw, 0).Mul(x[1].Float())).Add(vec.Dir(a.yaw+math.Pi/2, 0).Mul(x[2].Float()))
-		a.g.Pickups = append(a.g.Pickups, &game.Pickup{Kind: game.Money, Coin: game.Coin(x[0].Int()), Pos: at})
+	add("orb", func(x []js.Value) any { // some experience, so far ahead and to the side
+		at := a.g.P.Pos.Add(vec.Dir(a.yaw, 0).Mul(x[0].Float())).Add(vec.Dir(a.yaw+math.Pi/2, 0).Mul(x[1].Float()))
+		a.g.Pickups = append(a.g.Pickups, &game.Pickup{Kind: game.Orb, Pos: at.Up(0.6)})
 		return nil
 	})
-	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil }) // everybody goes
-	add("rich", func(x []js.Value) any {                         // so many of everything
-		for c := range a.g.P.Purse {
-			a.g.P.Purse[c] = x[0].Int()
-		}
+	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil })              // everybody goes
+	add("level", func(x []js.Value) any { a.g.Give(x[0].Int()); return nil }) // so many levels up
+	add("ammo", func(x []js.Value) any {                                      // fill what is in the paw, from 0 to 1
+		a.g.P.Ammo[a.g.P.Gun] = math.Round(x[0].Float() * a.g.Arm(a.g.P.Gun).Full)
 		return nil
 	})
 	add("open", func([]js.Value) any { a.g.Here, a.g.Boss = 1000, false; return nil }) // the flap
 	add("flap", func([]js.Value) any { f := a.g.Arena.Flap; return []any{f.X, f.Y, f.Z} })
 	add("nap", func([]js.Value) any { a.g.P.Hearts = 0; a.g.Nap(); return nil })
-	add("shop", func([]js.Value) any { a.in.Shop = true; return nil })
 	add("gun", func(x []js.Value) any { a.g.P.Gun = game.Gun(x[0].Int()); return nil })
-	add("rank", func(x []js.Value) any { a.g.P.Rank[x[0].Int()] = x[1].Int(); return nil }) // how much was bought for a weapon
+	add("rank", func(x []js.Value) any { a.g.P.Rank[x[0].Int()] = x[1].Int(); return nil }) // how far a weapon has come
 	add("perks", func(x []js.Value) any {                                                   // so many steps of every perk
 		for i := range a.g.Perks {
 			a.g.Perks[i] = min(x[0].Int(), len(game.PerkList[i].Price))
@@ -89,7 +87,7 @@ func (a *app) tools() {
 			return "title"
 		}
 		p := &a.g.P
-		return map[string]any{"arena": a.g.N, "look": a.g.Arena.Look, "ready": a.g.Ready, "treats": a.treats, "earned": a.g.Treats, "phase": int(a.g.Phase), "hearts": p.Hearts, "score": a.g.Score, "x": p.Pos.X, "y": p.Pos.Y, "z": p.Pos.Z, "yaw": a.yaw, "pitch": a.pitch, "mode": int(a.mode), "gun": int(p.Gun), "foes": len(a.g.Foes), "time": a.g.Time, "locked": a.locked}
+		return map[string]any{"arena": a.g.N, "look": a.g.Arena.Look, "ready": a.g.Ready, "treats": a.treats, "earned": a.g.Treats, "phase": int(a.g.Phase), "hearts": p.Hearts, "level": a.g.Level, "xp": a.g.XP, "score": a.g.Score, "x": p.Pos.X, "y": p.Pos.Y, "z": p.Pos.Z, "yaw": a.yaw, "pitch": a.pitch, "mode": int(a.mode), "gun": int(p.Gun), "foes": len(a.g.Foes), "time": a.g.Time, "locked": a.locked}
 	})
 	window.Set("noodles", t)
 }

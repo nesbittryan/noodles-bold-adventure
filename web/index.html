@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Noodles Bold Adventure</title>
-<meta name="claude:search" content="An endless first-person survival shooter starring Noodle the cat. Run and pounce through generated gardens, city rooftops, moons and old woods, and shoo out squirrels, pigeons, hedgehogs and robot vacuums with hairballs, yarn and a shoulder laser. Buy weapons with what they drop, and keep golden treats between runs for permanent perks. 3D game, FPS, roguelike, boss fight, upgrades.">
+<meta name="claude:search" content="An endless first-person survival shooter starring Noodle the cat. Run and pounce through generated gardens, city rooftops, moons and old woods, and shoo out squirrels, pigeons, hedgehogs and robot vacuums with hairballs, yarn and a shoulder laser. Collect experience to pick weapons and upgrades, and keep golden treats between runs for permanent perks. 3D game, FPS, roguelike, boss fight, upgrades.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 @font-face { font-family: Chakra; src: url(data:font/woff2;base64,{{FONT}}) format("woff2"); font-weight: 400 500; }
 @font-face { font-family: Chakra; src: url(data:font/woff2;base64,{{BOLD}}) format("woff2"); font-weight: 600 700; }
 :root { color-scheme: dark; --ink: #1b1a2e; --gold: #ffd84a; --pink: #ff6f91; --cream: #fff6e6; --blue: #8fe0ff; }
-.big, .small, .pick button, .card, .facts div, #guns div, #tip span, #cards button, #goods button { --c: 10px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); }
+.big, .small, .pick button, .card, .facts div, #guns div, #tip span, #cards button { --c: 10px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); font: 500 17px/1.4 Chakra, "Trebuchet MS", sans-serif; user-select: none; -webkit-user-select: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; }
@@ -55,7 +55,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 0 #1b1a2ecc, 0 0 10px #1b1a2e90; }
 #hud > * { position: absolute; }
-#hearts { left: 22px; bottom: 20px; display: flex; gap: 3px; flex-wrap: wrap; max-width: 420px; }
+#hearts { left: 22px; bottom: 20px; display: flex; gap: 3px; flex-wrap: wrap; max-width: 620px; }
 #hearts svg { width: 32px; height: 30px; filter: drop-shadow(0 3px 0 #1b1a2eaa); }
 #hearts.low { animation: beat .6s infinite alternate; transform-origin: left bottom; }
 #dash { left: 24px; bottom: 58px; display: flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -71,11 +71,9 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #power.feral { opacity: 1; background: radial-gradient(ellipse at center, transparent 42%, #ff3a1a80); }
 #guns { right: 22px; bottom: 18px; display: grid; gap: 5px; justify-items: end; }
 #guns div { --c: 7px; position: relative; display: flex; gap: 10px; align-items: baseline; padding: 2px 12px 6px; opacity: .85; font-size: 15px; }
-#guns div.on { opacity: 1; font-size: 22px; font-weight: 700; background: #1b1a2e99; }
+#guns div.on { opacity: 1; font-size: 20px; font-weight: 700; background: #1b1a2e99; }
 #guns i { position: absolute; left: 12px; right: 12px; bottom: 2px; height: 3px; background: linear-gradient(90deg, var(--blue) calc(var(--full)*100%), #1b1a2ea0 0); }
-#guns b { min-width: 1.6em; text-align: right; color: var(--gold); }
-#guns em { font-style: normal; font-size: 14px; color: var(--gold); margin-left: 4px; }
-#guns .none b { color: #ff7a7a; }
+#guns .none { color: #ff9a9a; }
 #where { left: 24px; top: 18px; font-weight: 600; font-size: 20px; line-height: 1.2; }
 #where b { display: block; font-size: 34px; line-height: 1; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
 #where small { display: block; font-size: 15px; font-weight: 500; opacity: .92; }
@@ -101,37 +99,15 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 
 #offer { align-content: center; gap: 22px; background: #1412268c; }
 #offer h2 { font-size: 40px; font-weight: 700; color: var(--gold); text-shadow: 0 4px 0 var(--ink); }
-#cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; width: min(860px, 94vw); }
-#cards button { --c: 22px; position: relative; padding: 22px 16px 20px; background: var(--cream); color: var(--ink); display: grid; gap: 10px; justify-items: center; align-content: start; text-align: center; box-shadow: inset 0 -8px 0 #d8c6a8; transition: transform .12s; line-height: 1.25; }
+#cards { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 18px; width: min(calc(var(--n, 3) * 285px), 94vw); }
+#cards button { --c: 22px; position: relative; padding: 14px 16px 22px; grid-template-rows: auto auto auto 1fr auto; background: var(--cream); color: var(--ink); display: grid; gap: 10px; justify-items: center; align-content: start; text-align: center; box-shadow: inset 0 -8px 0 #d8c6a8; transition: transform .12s; line-height: 1.25; }
 #cards button.on { transform: translateY(-14px) scale(1.04); box-shadow: inset 0 0 0 6px var(--gold); }
-#cards svg { width: 84px; height: 84px; }
+#cards svg { width: 100%; max-width: 150px; height: 78px; }
 #cards b { font-size: 23px; line-height: 1.05; }
 #cards span { font-size: 16px; }
-#cards em { font-style: normal; font-size: 14px; opacity: .7; }
-#shop { align-content: center; gap: 20px; background: #141226c4; }
-#shop h2 { font-size: 40px; line-height: 1; color: var(--gold); text-align: center; }
-.purse { display: flex; gap: 16px; font-weight: 700; justify-content: center; }
-.purse span { display: flex; align-items: center; gap: 5px; }
-.purse svg { width: 26px; height: 26px; }
-#have { font-size: 24px; } #have svg { width: 34px; height: 34px; }
-#goods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: min(1080px, 95vw); }
-#goods button { --c: 20px; position: relative; display: grid; justify-items: center; align-content: start; gap: 9px; padding: 16px 12px 20px; background: var(--cream); color: var(--ink); line-height: 1.25; text-align: center; grid-template-rows: auto auto auto auto 3.9em auto; }
-#goods.many { gap: 10px; }
-#goods.many button { padding: 9px 10px 12px; gap: 5px; grid-template-rows: auto auto auto auto 3.8em auto; }
-#goods.many .gun { height: 46px; } #goods.many b { font-size: 18px; } #goods.many > button > span { font-size: 14px; } #goods.many .purse { font-size: 17px; }
-#goods > .no, #goods > .done { background: #a9a3b4; }
-#goods > .on { box-shadow: inset 0 0 0 5px var(--blue); }
-#goods > .on.yes { box-shadow: inset 0 0 0 5px var(--gold); }
-#goods kbd { position: absolute; right: 10px; top: 10px; background: #1b1a2e; color: var(--cream); box-shadow: none; }
-#goods small { font-size: 14px; }
-#goods .gun { width: 100%; max-width: 150px; height: 74px; }
-#goods b { font-size: 21px; line-height: 1.1; }
-#goods > button > span { font-size: 15px; }
-#goods .purse { font-size: 19px; }
-#goods .short { color: #b3122f; }
+#cards small { font-size: 14px; font-weight: 600; opacity: .75; } #cards .new small { background: var(--ink); color: var(--gold); padding: 1px 10px; opacity: 1; } #cards .pips { min-height: 16px; margin-top: 4px; }
 .pips { display: flex; gap: 7px; }
 .pips i { width: 13px; height: 13px; transform: rotate(45deg); border: 2.5px solid var(--ink); }
-.pips b { font-size: 14px !important; line-height: 13px; }
 .pips .on { background: var(--gold); }
 #basket { z-index: 8; align-content: safe center; gap: 8px; background: #141226f0; text-align: center; }
 #basket { padding: 10px; } #shut { font-size: 20px; } #basket h2 { font-size: 32px; line-height: 1; color: var(--gold); }
@@ -146,16 +122,14 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #perks b { font-size: 17px; white-space: nowrap; } #perks span { grid-column: 1 / -1; font-size: 13.5px; min-height: 2.7em; line-height: 1.28; } #perks em { font-style: normal; font-weight: 700; grid-column: 2; }
 #perks .pips { align-items: center; grid-column: 1; }
 #cheats { z-index: 8; background: #141226e0; } #cheats .card { width: min(600px, 100%); gap: 14px; } #cheats .slide { grid-template-columns: 6.5em 1fr 6em; } #cheats h3 { margin: 0; font-size: 20px; color: var(--gold); } #cheats .pick button { flex: 1 1 80px; } #cheats .pick [aria-pressed=true] { background: var(--gold); } #pause .card { width: min(570px, 100%); } #treatcount { font-size: 20px; }
-#money .gold { color: var(--gold); }
-#money { left: 24px; top: 124px; justify-items: start; display: grid; grid-template-columns: auto auto; gap: 5px 14px; font-size: 18px; font-weight: 700; }
-#money span { display: flex; align-items: center; gap: 6px; min-width: 3.2em; }
-#money svg { width: 24px; height: 24px; }
-#money em { grid-column: 1 / -1; font-style: normal; color: var(--gold); min-height: 1.5em; }
-#money kbd { background: var(--gold); color: var(--ink); text-shadow: none; }
+#xp { left: 24px; top: 116px; font-size: 20px; font-weight: 700; color: #a5ffc8; }
+#xp i { display: block; width: 190px; height: 11px; margin-top: 3px; background: #1b1a2ea0; overflow: hidden; }
+#xp b { display: block; height: 100%; background: #7dffb0; transform-origin: left; }
+#money { left: 24px; top: 164px; font-size: 18px; font-weight: 700; color: var(--gold); }
 #offer p { text-shadow: 0 2px 0 var(--ink); }
 #load { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; text-align: center; background: var(--ink); font-size: 22px; padding: 24px; }
 @keyframes beat { to { transform: scale(1.07); } }
-@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #goods { grid-template-columns: 1fr 1fr; } #perks { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #perks { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 760px) { #title .side { gap: 12px; } #title h1 { font-size: 52px; } .keys { font-size: 14px; gap: 3px 12px; } }
 @media (prefers-reduced-motion: reduce) { #hearts.low { animation: none; } #cards button, .big { transition: none; } }
 </style>
@@ -166,6 +140,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 <div id="hud" hidden>
   <div id="power"></div><div id="hurt"></div><div id="dizzy"></div>
   <div id="where"></div>
+  <div id="xp"><span id="level"></span><i><b></b></i></div>
   <div id="money"></div>
   <div id="score"><span id="points">0</span><span id="combo"></span></div>
   <canvas id="radar" width="236" height="236"></canvas>
@@ -194,15 +169,12 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
     <span><kbd>Space</kbd></span><span>Jump, and again in the air</span>
     <span><kbd>E</kbd>, or right click</span><span>Pounce, and nothing can hurt you</span>
     <span>Numbers, or wheel</span><span>Swap weapon</span>
-    <span><kbd>B</kbd></span><span>Shop, for weapons</span>
     <span><kbd>Q</kbd>, <kbd>R</kbd></span><span>Zoomies and Feral, from the cat basket</span>
     <span><kbd>Esc</kbd> or <kbd>P</kbd></span><span>Pause</span>
   </div>
 </div></div>
 
-<div id="offer" class="sheet" hidden><h2>Pick an upgrade</h2><div id="cards"></div><p>Move the mouse and click, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></p></div>
-
-<div id="shop" class="sheet" hidden><h2>The weapon shop</h2><div id="have" class="purse"></div><div id="goods"></div><button id="leave" class="big">Back to it (B)</button></div>
+<div id="offer" class="sheet" hidden><h2 id="offername"></h2><div id="cards"></div><p id="offerkeys"></p></div>
 
 <div id="basket" class="sheet" hidden><h2>The cat basket</h2><p>Golden treats are yours to keep, and what you buy here lasts for every run.</p><div id="saved"></div><div id="perks"></div><button id="shut" class="big">Done</button></div>
 
@@ -218,13 +190,13 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 <div id="cheats" class="sheet" hidden><div class="card">
   <h2>Cheats</h2>
   <div class="row"><button id="givetreats" class="small">+50 golden treats</button><b id="treatcount"></b></div>
-  <div class="row"><button id="givecoins" class="small">+25 of every coin</button><div id="purse" class="purse"></div></div>
+  <div class="row"><button id="givelevel" class="small">+1 level</button><b id="levelcount"></b></div>
   <h3>Start in the middle of a run</h3>
   <div class="slide"><label for="skipmap">Map</label><input id="skipmap" type="range" min="1" max="30" step="1" value="1"><output></output></div>
   <div class="slide"><label for="skiptime">Time so far</label><input id="skiptime" type="range" min="0" max="1800" step="10" value="0"><output></output></div>
-  <div class="slide"><label for="skipcoins">Coins</label><input id="skipcoins" type="range" min="0" max="300" step="10" value="0"><output></output></div>
+  <div class="slide"><label for="skippicks">Extra levels</label><input id="skippicks" type="range" min="0" max="30" step="1" value="0"><output></output></div>
   <div><p class="label">Where?</p><div id="skiplook" class="pick"><button data-v="" aria-pressed="true">Any</button><button data-v="garden">Garden</button><button data-v="roofs">Roofs</button><button data-v="moon">Moon</button><button data-v="oak">Woods</button></div></div>
-  <div><p class="label">Upgrades from the maps before?</p><div id="skipups" class="pick"><button data-v="yes" aria-pressed="true">Yes, random ones</button><button data-v="no">None</button></div></div>
+  <div><p class="label">Levels and upgrades from before?</p><div id="skipups" class="pick"><button data-v="yes" aria-pressed="true">Yes, random ones</button><button data-v="no">None</button></div></div>
   <p class="label">More time means more and tougher enemies. A run with cheats does not count as your best.</p>
   <div class="row"><button id="skip" class="big">Start here</button><button id="uncheat" class="small">Done</button></div>
 </div></div>
