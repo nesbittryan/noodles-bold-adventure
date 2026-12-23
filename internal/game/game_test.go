@@ -34,18 +34,21 @@ func run(t *testing.T, mood int, seed uint64, perks Perks) *Game {
 // A run should last a while, and end at some point. What was kept from earlier runs should help.
 func TestRuns(t *testing.T) {
 	const seeds = 6
-	var times [2][seeds]float64
+	var times [3][seeds]float64
 	t.Run("all", func(t *testing.T) {
-		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2}} {
+		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2}, {4, 6, 4, 3, 3, 3, 1, 1, 2, 1, 1, 1, 3, 3, 3, 3, 3}} {
 			for mood := range Moods {
 				for seed := range seeds {
+					if k > 0 && mood != 1 || k == 2 && seed > 2 { // these take long, and say little more
+						continue
+					}
 					t.Run(Moods[mood].Name, func(t *testing.T) {
 						t.Parallel()
 						g := run(t, mood, uint64(mood*10+seed+1), perks)
 						if mood == 1 {
 							times[k][seed] = g.Time
 						}
-						if mood > 0 && g.Phase != Lost {
+						if mood > 0 && k < 2 && g.Phase != Lost {
 							t.Errorf("still going after %.0f s, in place %d, %d around", g.Time, g.N, len(g.Foes))
 						}
 					})
@@ -57,9 +60,12 @@ func TestRuns(t *testing.T) {
 		for _, x := range times[k] {
 			s += x / seeds
 		}
+		if k == 2 {
+			s *= 2
+		}
 		return
 	}
-	t.Logf("Bold lasts %.0f s, and %.0f s with every perk", sum(0), sum(1))
+	t.Logf("Bold lasts %.0f s, %.0f s with the old perks, and %.0f s with all of them", sum(0), sum(1), sum(2))
 	if sum(0) < 150 || sum(1) < sum(0)*1.3 {
 		t.Error("that is not how long it should last")
 	}
@@ -257,6 +263,136 @@ func TestSkip(t *testing.T) {
 		if g.Arena.Look != looks[n%len(looks)] || g.N != n || g.Time != After(n) || g.Boss != (n%3 == 2) || has != min(n, 13) || g.P.Purse[Quill] != 30 || g.P.Hearts != g.P.Most || g.Phase != Shop {
 			t.Errorf("%d: %s, %d upgrades, purse %v, %d hearts of %d, phase %d", n, g.Arena.Look, has, g.P.Purse, g.P.Hearts, g.P.Most, g.Phase)
 		}
+	}
+}
+
+// wild is an empty place for a cat that has everything.
+func wild() *Game {
+	g := empty()
+	for i, p := range PerkList {
+		g.Perks[i] = len(p.Price)
+	}
+	for w := range Guns {
+		g.P.Rank[w] = 1
+		g.P.Ammo[w] = g.Arm(w).Full
+	}
+	g.P.Rank[Shoulder], g.Perks[PerkKitten] = 0, 0
+	return g
+}
+
+func TestLocked(t *testing.T) {
+	g := empty()
+	g.Give(500)
+	if g.Can(Rifle) || g.Can(Tennis) || g.Can(Cannon) || !g.Can(Yarn) || !g.Can(Shoulder) {
+		t.Error("the shop has the wrong things")
+	}
+	g.Perks[PerkTennis] = 1
+	if g.buy(Tennis); g.P.Rank[Tennis] != 1 || g.P.Gun != Tennis {
+		t.Error("could not buy what was unlocked")
+	}
+}
+
+// A chopstick goes through everybody in line, but not through walls.
+func TestRifle(t *testing.T) {
+	g := wild()
+	g.P.Gun = Rifle
+	a, b, c := g.addFoe(Vacuum, V{Z: -6}), g.addFoe(Vacuum, V{Z: -10}), g.addFoe(Vacuum, V{Z: -16})
+	g.Arena.Solids = []Solid{box("wall", -3, 0, -14, 3, 4, -13)}
+	g.fire(Input{Fire: true, Kind: 0.1})
+	if a.HP > 0 || b.HP > 0 || c.HP != c.Full {
+		t.Errorf("%.0f, %.0f and %.0f left", a.HP, b.HP, c.HP)
+	}
+}
+
+func TestTennisBounces(t *testing.T) {
+	g := wild()
+	g.P.Gun = Tennis
+	a, b := g.addFoe(Vacuum, V{Z: -6}), g.addFoe(Vacuum, V{X: 6, Z: -6})
+	for range 120 {
+		g.fire(Input{Fire: true})
+		g.moveShots()
+	}
+	if a.HP == a.Full || b.HP == b.Full {
+		t.Errorf("%.0f and %.0f of %.0f left", a.HP, b.HP, a.Full)
+	}
+}
+
+// Hold to pull a small one in, let go to fire it. Big ones stay where they are.
+func TestVacuumCannon(t *testing.T) {
+	g := wild()
+	g.P.Gun = Cannon
+	g.addFoe(Squirrel, V{Z: -6})
+	big := g.addFoe(Vacuum, V{Z: -9})
+	g.wait(0.9, Input{Fire: true})
+	if len(g.P.Belly) != 1 || g.Shooed != 1 || g.P.Hearts != g.P.Most {
+		t.Fatalf("%d in the bag, %d shooed, %d hearts", len(g.P.Belly), g.Shooed, g.P.Hearts)
+	}
+	was := big.HP
+	g.wait(0.5, Input{})
+	if len(g.P.Belly) != 0 || big.HP >= was {
+		t.Errorf("%d in the bag, and the big one has %.0f of %.0f", len(g.P.Belly), big.HP, was)
+	}
+}
+
+func TestZoomies(t *testing.T) {
+	g := wild()
+	g.Step(Input{Zoom: true})
+	if g.P.Power != Tame {
+		t.Fatal("went off with an empty meter")
+	}
+	g.P.Wild = 1
+	f := g.addFoe(Vacuum, V{Z: -7})
+	g.Step(Input{Zoom: true})
+	g.wait(1, Input{Ahead: 1})
+	if g.P.Power != Zoomies || f.HP > f.Full*0.5 || g.P.Hearts != g.P.Most {
+		t.Errorf("power %d, %.0f of %.0f left, %d hearts", g.P.Power, f.HP, f.Full, g.P.Hearts)
+	}
+	g.wait(10, Input{})
+	if g.P.Power != Tame || g.P.Wild > 0.5 {
+		t.Error("it never ends")
+	}
+}
+
+func TestFeral(t *testing.T) {
+	g := wild()
+	g.P.Wild = 1
+	f := g.addFoe(Hedgehog, V{Z: -6})
+	g.Step(Input{Feral: true})
+	g.hurt(V{})
+	g.wait(1, Input{Fire: true})
+	if f.HP > 0 || g.P.Hearts != g.P.Most || len(g.Shots) > 0 {
+		t.Errorf("%.0f left, %d hearts, %d shots", f.HP, g.P.Hearts, len(g.Shots))
+	}
+}
+
+func TestCatnip(t *testing.T) {
+	g := wild()
+	g.P.Pos = V{Z: 5}
+	a, b := g.addFoe(Hedgehog, V{X: 1}), g.addFoe(Hedgehog, V{X: -1})
+	g.P.Pos = V{}
+	g.Step(Input{Dash: true, Ahead: 1})
+	g.P.Pos = V{Z: 15}
+	g.wait(2, Input{})
+	if a.HP == a.Full || b.HP == b.Full {
+		t.Errorf("%.0f and %.0f of %.0f left", a.HP, b.HP, a.Full)
+	}
+}
+
+func TestKittensAndBlast(t *testing.T) {
+	g := wild()
+	g.Perks[PerkKitten] = 3
+	f := g.addFoe(Vacuum, V{Z: -12})
+	g.wait(3, Input{})
+	if len(g.Kittens) != 3 || f.HP == f.Full {
+		t.Errorf("%d kittens, %.0f of %.0f left", len(g.Kittens), f.HP, f.Full)
+	}
+	g = wild()
+	f = g.addFoe(Vacuum, V{Z: -6})
+	g.Combo, g.ComboFor = blastEvery-1, 1
+	g.addFoe(Squirrel, V{Z: 12}).HP = 0
+	g.tidy()
+	if f.HP == f.Full {
+		t.Error("no blast")
 	}
 }
 

@@ -55,6 +55,24 @@ var Ranks = [Guns][]Rank{
 		{Name: "Quick knitting", About: "Refills in half the time", Price: Purse{Feather: 5, Quill: 8}, Fill: 0.5},
 		{Name: "Double knit", About: "Launches two at once", Price: Purse{Quill: 10, Battery: 6}, More: true},
 	},
+	Rifle: {
+		{Name: "Chopstick rifle", About: "Slow, but very hard, and through everyone in line", Price: Purse{Nut: 6, Feather: 8}},
+		{Name: "Sharper tip", About: "Every hit does half as much again", Price: Purse{Feather: 9, Quill: 4}, Hurt: 1.5},
+		{Name: "Fresh rubber band", About: "Shoots half as often again", Price: Purse{Nut: 10, Feather: 9}, Wait: 0.66},
+		{Name: "Splinters", About: "Whoever it shoos out bursts into splinters that hit everyone near", Price: Purse{Feather: 12, Quill: 8}, More: true},
+	},
+	Tennis: {
+		{Name: "Tennis ball machine", About: "Takes a moment to get going. The balls bounce on to the next one", Price: Purse{Nut: 14, Feather: 6}},
+		{Name: "Fresh felt", About: "Every hit does half as much again", Price: Purse{Nut: 16}, Hurt: 1.5},
+		{Name: "Bigger basket", About: "Holds half as much again, and refills faster", Price: Purse{Nut: 14, Battery: 4}, Full: 1.5, Fill: 0.8},
+		{Name: "Match point", About: "Balls bounce five times, and hit harder every time", Price: Purse{Nut: 20, Battery: 8}, More: true},
+	},
+	Cannon: {
+		{Name: "Vacuum cannon", About: "Hold to suck in the small ones. Let go to fire them at the others", Price: Purse{Quill: 8, Battery: 6}},
+		{Name: "Dust bombs", About: "Every hit does half as much again", Price: Purse{Battery: 8}, Hurt: 1.5},
+		{Name: "Stronger motor", About: "Pulls from half as far again", Price: Purse{Quill: 6, Battery: 7}, Wide: 1.5},
+		{Name: "Bigger bag", About: "Six fit in instead of three", Price: Purse{Quill: 10, Battery: 8}, More: true},
+	},
 	Shoulder: {
 		{Name: "Shoulder laser", About: "Sits on your shoulder, and burns whoever is closest every few seconds", Price: Purse{Feather: 5, Battery: 6}},
 		{Name: "Brighter dot", About: "Every hit does half as much again", Price: Purse{Battery: 7}, Hurt: 1.5},
@@ -104,10 +122,13 @@ func (g *Game) Next(w Gun) *Rank {
 const sharper = 0.2 // adds up, so that a long run gets harder in the end
 
 // main is what each weapon mostly costs.
-var main = [Guns]Coin{Nut, Feather, Quill, Battery}
+var main = [Guns]Coin{Nut, Feather, Quill, Feather, Nut, Battery, Battery}
 
 // Can says whether there is enough for the next thing for a weapon.
 func (g *Game) Can(w Gun) bool {
+	if g.Locked(w) {
+		return false
+	}
 	r := g.Next(w)
 	for c, n := range r.Price {
 		if g.P.Purse[c] < n {

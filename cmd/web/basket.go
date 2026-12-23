@@ -35,19 +35,23 @@ func (a *app) bank() {
 // basket is where golden treats become perks.
 func (a *app) basket() {
 	var b strings.Builder
-	for i, p := range game.PerkList {
-		pips := ""
-		for k := range p.Price {
-			pips += map[bool]string{true: "<i class=on></i>", false: "<i></i>"}[k < a.perks[i]]
-		}
-		state, price := "done", "All yours"
-		if n := a.perks.Price(i); n > 0 {
-			state, price = "yes", treat+strconv.Itoa(n)
-			if n > a.treats {
-				state = "no"
+	for _, group := range game.Groups {
+		b.WriteString("<h3>" + group.Name + "</h3>")
+		for _, i := range group.All {
+			p := game.PerkList[i]
+			pips := ""
+			for k := range p.Price {
+				pips += map[bool]string{true: "<i class=on></i>", false: "<i></i>"}[k < a.perks[i]]
 			}
+			state, price := "done", "All yours"
+			if n := a.perks.Price(i); n > 0 {
+				state, price = "yes", treat+strconv.Itoa(n)
+				if n > a.treats {
+					state = "no"
+				}
+			}
+			fmt.Fprintf(&b, `<button data-n="%d" class="%s"><b>%s</b><span>%s</span><div class="pips">%s</div><em>%s</em></button>`, i, state, p.Name, p.About, pips, price)
 		}
-		fmt.Fprintf(&b, `<button data-n="%d" class="%s"><b>%s</b><span>%s</span><div class="pips">%s</div><em>%s</em></button>`, i, state, p.Name, p.About, pips, price)
 	}
 	html("perks", b.String())
 	html("saved", treat+strconv.Itoa(a.treats))

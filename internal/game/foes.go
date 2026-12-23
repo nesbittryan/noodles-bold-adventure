@@ -41,26 +41,31 @@ const (
 
 type Foe struct {
 	Body
-	Kind  FoeKind
-	HP    float64
-	Full  float64
-	Yaw   float64
-	Mode  Mode
-	For   float64 // how much longer in this mode
-	Wait  float64 // before the next attack
-	Age   float64
-	Hurt  float64 // it was hit just now
-	Threw float64
-	Wet   float64 // it is slow for this much longer
-	Step  float64 // for the legs
-	Way   V
-	side  float64
-	turn  float64
-	Part  int // how cross the thief is: 0, 1 or 2
-	Plan  int // what the thief will do next
-	stuck float64
-	tries int
-	last  V
+	Kind   FoeKind
+	HP     float64
+	Full   float64
+	Yaw    float64
+	Mode   Mode
+	For    float64 // how much longer in this mode
+	Wait   float64 // before the next attack
+	Age    float64
+	Hurt   float64 // it was hit just now
+	Threw  float64
+	Wet    float64 // it is slow for this much longer
+	Mad    float64 // it goes for the others for this much longer
+	Bite   float64
+	Eaten  bool // it went into the vacuum cannon
+	Bumps  float64
+	Caught float64 // in the pull of the vacuum cannon
+	Step   float64 // for the legs
+	Way    V
+	side   float64
+	turn   float64
+	Part   int // how cross the thief is: 0, 1 or 2
+	Plan   int // what the thief will do next
+	stuck  float64
+	tries  int
+	last   V
 }
 
 // Mid is the middle of its body, which is what gets hit.
@@ -73,7 +78,7 @@ func (f *Foe) Mid() V {
 
 func (g *Game) addFoe(kind FoeKind, at V) *Foe {
 	k := facts[kind]
-	f := &Foe{Kind: kind, HP: k.HP * g.Mood.Tough * (1 + 0.08*g.Threat() + 0.02*g.Threat()*g.Threat()), Body: Body{Pos: at, R: k.R, H: k.H, Step: 0.45}, Age: g.chance() * 9, Wait: 1 + g.chance()*1.5, side: 1, last: at}
+	f := &Foe{Kind: kind, HP: k.HP * g.Mood.Tough * g.tough(), Body: Body{Pos: at, R: k.R, H: k.H, Step: 0.45}, Age: g.chance() * 9, Wait: 1 + g.chance()*1.5, side: 1, last: at}
 	f.Full = f.HP
 	f.Yaw = vec.Yaw(g.P.Pos.Sub(at))
 	if g.chance() < 0.5 {
@@ -110,6 +115,9 @@ func (g *Game) hit(f *Foe, much float64, at, push V) {
 	if f.HP <= 0 {
 		return
 	}
+	if g.P.Power == Zoomies {
+		much *= zoomHurt
+	}
 	if f.Kind == Hedgehog && f.Mode == Rush { // curled up tight
 		much *= 0.35
 		g.say(Event{Kind: Block, At: at, Foe: f.Kind})
@@ -143,7 +151,7 @@ func (g *Game) damage(f *Foe, much float64, at, push V) {
 
 // tidy takes away everyone who has had enough.
 func (g *Game) tidy() {
-	boss := false
+	boss, boast := false, false
 	for _, f := range g.Foes {
 		if f.Pos.Y < -9 {
 			f.HP = 0
@@ -162,9 +170,11 @@ func (g *Game) tidy() {
 		g.Combo++
 		g.ComboFor = 3.2
 		g.Best = max(g.Best, g.Combo)
+		boast = boast || g.Combo%blastEvery == 0
+		g.fill(f)
 		points := int(float64(facts[f.Kind].Points*min(g.Combo, 8)) * g.Mood.Points)
 		g.Score += points
-		g.say(Event{Kind: Gone, At: f.Mid(), N: points, Foe: f.Kind})
+		g.say(Event{Kind: Gone, At: f.Mid(), N: points, Foe: f.Kind, Quiet: f.Eaten})
 		g.drop(f)
 		if f.Pos.Y < -5 {
 			continue
@@ -175,6 +185,9 @@ func (g *Game) tidy() {
 		}
 	}
 	g.Foes = keep(g.Foes, func(f *Foe) bool { return f.HP > 0 })
+	if boast {
+		g.boast()
+	}
 	if boss { // the rest run for it too
 		for _, f := range g.Foes {
 			g.say(Event{Kind: Gone, At: f.Mid(), Foe: f.Kind})
@@ -244,7 +257,13 @@ func (g *Game) moveFoe(f *Foe) {
 	}
 
 	kind := f.Kind
-	if toy := g.lure(f); toy != nil {
+	f.Mad, f.Caught = math.Max(0, f.Mad-Tick), math.Max(0, f.Caught-Tick)
+	if f.Caught > 0 {
+		kind, f.Mode, f.stuck = -1, Walk, 0
+		f.Wait = math.Max(f.Wait, 0.6)
+	} else if f.Mad > 0 {
+		kind, face = -1, vec.Yaw(g.riot(f, speed).Sub(f.Pos))
+	} else if toy := g.lure(f); toy != nil {
 		g.play(f, toy, speed)
 		kind, face = -1, vec.Yaw(toy.Pos.Sub(f.Pos))
 	}
@@ -371,7 +390,7 @@ func (g *Game) moveFoe(f *Foe) {
 	}
 
 	f.Yaw += vec.Clamp(vec.Turn(f.Yaw, face), -turnBy*Tick, turnBy*Tick)
-	if f.Kind != Pigeon {
+	if f.Kind != Pigeon && f.Caught <= 0 {
 		f.Vel.Y -= g.Arena.Gravity * Tick
 	}
 	for _, o := range g.Foes { // no standing inside each other
@@ -398,7 +417,7 @@ func (g *Game) moveFoe(f *Foe) {
 			g.say(Event{Kind: Arrive, At: f.Mid(), Foe: f.Kind})
 		}
 	}
-	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest {
+	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest && f.Mad <= 0 && f.Caught <= 0 && p.Power == Tame {
 		g.hurt(f.Mid())
 	}
 }
@@ -422,7 +441,12 @@ func (g *Game) lure(f *Foe) *Shot {
 func (g *Game) play(f *Foe, toy *Shot, speed float64) {
 	f.Mode, f.stuck, f.turn = Walk, 0, 0
 	f.Wait = math.Max(f.Wait, 0.6)
-	to := toy.Pos.Sub(f.Pos)
+	g.run(f, toy.Pos, speed)
+}
+
+// run goes straight for something, a good deal faster than usual.
+func (g *Game) run(f *Foe, there V, speed float64) {
+	to := there.Sub(f.Pos)
 	if f.Kind == Pigeon {
 		f.Vel = f.Vel.To(to.Up(0.6).Unit().Mul(speed*1.6*math.Min(1, to.Len())), math.Min(1, 6*Tick))
 		return

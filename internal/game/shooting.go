@@ -31,10 +31,21 @@ func (g *Game) paw() V {
 func (g *Game) fire(in Input) {
 	p := &g.P
 	p.Wait -= Tick
+	g.spin(in)
+	if p.Power == Feral {
+		p.Sucks = false
+		g.swipe(in)
+		return
+	}
 	if in.Swap > 0 && Gun(in.Swap-1) < Held && p.Rank[in.Swap-1] > 0 && p.Gun != Gun(in.Swap-1) {
 		p.Gun = Gun(in.Swap - 1)
 		p.Wait = math.Max(p.Wait, 0.18)
 	}
+	if p.Gun == Cannon {
+		g.vacuum(in)
+		return
+	}
+	p.Sucks = false
 	if !in.Fire {
 		return
 	}
@@ -51,6 +62,9 @@ func (g *Game) fire(in Input) {
 		return
 	}
 	p.Wait = w.Wait
+	if p.Gun == Tennis {
+		p.Wait += 0.16 * (1 - p.Spin)
+	}
 	if p.Gun != Hairball {
 		p.Ammo[p.Gun]--
 	}
@@ -65,6 +79,15 @@ func (g *Game) fire(in Input) {
 		g.shoot(eye, way, w)
 	case Spray:
 		g.squirt(eye, way, w)
+	case Rifle:
+		g.skewer(eye, way, w)
+	case Tennis:
+		k := 0.02 + 0.015*p.Spin
+		s := g.shoot(eye, way.Add(side.Mul(g.spread(k))).Up(g.spread(k)).Unit(), w)
+		s.Hops, s.Gain, s.Drop = 2, 0.8, 0.15
+		if w.More {
+			s.Hops, s.Gain = 5, 1.2
+		}
 	case Yarn:
 		toy := g.ToyIn() == 1
 		w.Toy = false
@@ -161,6 +184,8 @@ const (
 	zapTime   = 0.42 // how long the shoulder laser fires
 	zapEach   = 0.06 // between hits
 	zapFar    = 26.0
+
+	cannonWide = 3.4
 )
 
 // Prey is who a ball of yarn that flies this way would go after: the one that is the least out of the way.
@@ -237,7 +262,7 @@ func (g *Game) moveShots() {
 				continue
 			}
 			if s.dead = true; s.Gun == Yarn && !s.Foe {
-				g.boom(s.Pos, s.Hurt)
+				g.boom(s.Pos, s.Hurt, g.Arm(Yarn).Wide)
 			}
 			continue
 		}
@@ -274,7 +299,7 @@ func (g *Game) moveShots() {
 				g.say(Event{Kind: Puff, At: s.Pos, N: -1})
 				continue
 			}
-		} else if f, k := g.first(s.Pos, way, s.R, far); f != nil && (!wall || k <= t) {
+		} else if f, k := g.first(s.Pos, way, s.R, far, s.last); f != nil && (!wall || k <= t) {
 			spot := s.Pos.Add(way.Mul(k))
 			if s.Toy {
 				s.Pos = spot
@@ -282,10 +307,14 @@ func (g *Game) moveShots() {
 				continue
 			}
 			s.dead = true
-			if s.Gun == Yarn {
-				g.boom(spot, s.Hurt)
-			} else {
+			switch s.Gun {
+			case Yarn:
+				g.boom(spot, s.Hurt, g.Arm(Yarn).Wide)
+			case Cannon:
+				g.boom(spot, s.Hurt, cannonWide)
+			default:
 				g.hit(f, s.Hurt, spot, way.Mul(2.2))
+				s.dead = !g.bounce(s, f, spot)
 			}
 			continue
 		}
@@ -302,7 +331,17 @@ func (g *Game) moveShots() {
 				}
 				continue
 			}
+			if s.Gun == Tennis && !s.Foe && s.Hops > 0 {
+				s.Hops--
+				s.Pos = s.Pos.Add(way.Mul(math.Max(0, t-s.R*0.5)))
+				s.Vel = s.Vel.Sub(face.Mul(1.8 * s.Vel.Dot(face)))
+				continue
+			}
 			s.dead = true
+			if s.Gun == Cannon && !s.Foe {
+				g.boom(s.Pos.Add(way.Mul(math.Max(0, t-0.3))), s.Hurt, cannonWide)
+				continue
+			}
 			g.say(Event{Kind: Puff, At: s.Pos.Add(way.Mul(t)), N: puffOf(s)})
 			continue
 		}
@@ -320,19 +359,18 @@ func puffOf(s *Shot) int {
 	return int(s.Gun)
 }
 
-func (g *Game) first(o, d V, r, far float64) (*Foe, float64) {
+func (g *Game) first(o, d V, r, far float64, not *Foe) (*Foe, float64) {
 	var best *Foe
 	for _, f := range g.Foes {
-		if k := cross(o, d, f.Mid(), f.R+r); k >= 0 && k <= far {
+		if k := cross(o, d, f.Mid(), f.R+r); f != not && f.HP > 0 && k >= 0 && k <= far {
 			best, far = f, k
 		}
 	}
 	return best, far
 }
 
-// boom is a ball of yarn going off. It throws the cat as well, but does not hurt.
-func (g *Game) boom(at V, hurt float64) {
-	wide := g.Arm(Yarn).Wide
+// boom is a ball of yarn going off, or somebody landing. It throws the cat as well, but does not hurt.
+func (g *Game) boom(at V, hurt, wide float64) {
 	g.say(Event{Kind: Boom, At: at, N: int(wide * 10)})
 	for _, f := range g.Foes {
 		to := f.Mid().Sub(at)
