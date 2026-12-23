@@ -9,13 +9,17 @@ import (
 	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
 )
 
-const giveTreats = 50
+const forgetText = "Reset all upgrades"
+
+const giveTreats = 1000
 
 // cheats is the menu for getting things for nothing, and for starting in the middle of a run.
 func (a *app) cheats() {
 	show("givelevel", a.g != nil)
 	html("treatcount", treat+strconv.Itoa(a.treats))
 	a.levelCount()
+	a.sure = false
+	html("forget", forgetText)
 	show("cheats", true)
 }
 
@@ -46,6 +50,16 @@ func (a *app) cheatMenu() {
 		save("treats", strconv.Itoa(a.treats))
 		html("treatcount", treat+strconv.Itoa(a.treats))
 		a.sound.play("buy", 1, 0)
+	})
+	click("forget", func() { // it cannot be taken back, so it asks once
+		if a.sure = !a.sure; a.sure {
+			html("forget", "Really? Click again")
+			return
+		}
+		a.forget()
+		html("forget", "All gone")
+		a.levelCount()
+		a.sound.play("calm", 1, 0)
 	})
 	tell := func(id, text string) { find("#"+id+" + output").Set("textContent", text) }
 	fresh := func() {

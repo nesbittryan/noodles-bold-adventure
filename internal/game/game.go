@@ -43,7 +43,6 @@ const (
 	Yarn
 	Rifle
 	Tennis
-	Cannon
 	Shoulder // this one fires by itself
 	Guns
 
@@ -68,8 +67,7 @@ var Arms = [Guns]gunFacts{
 	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 5.5},
 	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 10, Fill: 11, Wide: 4},
 	{Name: "Chopstick rifle", Wait: 1.1, Hurt: 230, Full: 8, Fill: 9},
-	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 11, Speed: 58, R: 0.17, Full: 150, Fill: 12},
-	{Name: "Vacuum cannon", Wait: 0.4, Hurt: 170, Speed: 44, R: 0.45, Full: 12, Fill: 12, Wide: 10},
+	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 400, Fill: 12},
 	{Name: "Shoulder laser", Wait: 3.5, Hurt: 15},
 }
 
@@ -110,10 +108,8 @@ type Player struct {
 	claw       int
 	cloud      float64 // until catnip can be left again
 	blast      float64
-	Spin       float64   // of the tennis machine
-	Belly      []FoeKind // who is in the vacuum cannon
-	Sucks      bool
-	thrown     int // how many times yarn was launched
+	Spin       float64 // of the tennis machine
+	thrown     int     // how many times yarn was launched
 	Walked     float64
 }
 
@@ -131,8 +127,7 @@ type Shot struct {
 	Hops    int  // how often it can still bounce on to somebody else
 	Gain    float64
 	last    *Foe
-	Body    FoeKind // who was fired out of the vacuum cannon
-	Toy     bool    // it does not go off when it hits something, but sits down there first
+	Toy     bool // it does not go off when it hits something, but sits down there first
 	Sits    bool
 	Off     V // where it seemed to come from, which is the paw and not the eye
 	dead    bool
@@ -195,19 +190,17 @@ const (
 	Whiff // catnip
 	Blast
 	Mew
-	Gulp
 	Splinters
 )
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
 type Event struct {
-	Kind  Kind
-	At    V
-	To    V
-	N     int
-	Text  string
-	Foe   FoeKind
-	Quiet bool // nothing to see: it happened right in front of the nose
+	Kind Kind
+	At   V
+	To   V
+	N    int
+	Text string
+	Foe  FoeKind
 }
 
 type Input struct {
@@ -217,7 +210,7 @@ type Input struct {
 	Hold        bool // still held
 	Dash        bool // just pressed
 	Fire        bool
-	Swap        int     // 1 to 6 for a weapon, 0 for none
+	Swap        int     // 1 to 5 for a weapon, 0 for none
 	Zoom, Feral bool    // just pressed
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
 	Pick        int     // 1 to 4, when choosing
@@ -306,7 +299,7 @@ func (g *Game) Enter(a *Arena) {
 		p.Ammo[w] = g.Arm(w).Full
 	}
 	g.Foes, g.Shots, g.Pickups, g.Clouds, g.Kittens = nil, nil, nil, nil, nil
-	p.Belly, p.Spin, p.Sucks = nil, 0, false
+	p.Spin = 0
 	g.phase(Fight)
 	g.say(Event{Kind: Enter, Text: a.Name})
 }

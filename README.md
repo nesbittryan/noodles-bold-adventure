@@ -31,7 +31,7 @@ That writes `dist/noodles-bold-adventure.html`.
 | Click, or F | Shoot (hold it) |
 | Space | Jump, and once more in the air |
 | E, right click or Shift | Pounce. Nothing can hurt you while you do |
-| 1 to 6, or the wheel | Swap weapon |
+| 1 to 5, or the wheel | Swap weapon |
 | Esc or P | Pause, settings, and let go of the mouse |
 | Q, R | Zoomies and Feral, once they are unlocked |
 | M | Sound on/off |
@@ -43,7 +43,7 @@ That writes `dist/noodles-bold-adventure.html`.
 - The Thief hides in every third place. The flap only opens once it has been shooed out.
 - Everybody you shoo out leaves orbs of experience, which slowly drift to you from anywhere. Every level lets you pick one of three things: a new weapon, the next step for one you have, or something for Noodle. The game waits while you pick, and what is still on its way when you leave a place is not lost.
 - Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
-- **Cheats**, on the first screen and in the pause menu, gives you levels and golden treats, and starts a run at any map and any time. Such a run does not count as your best.
+- **Cheats**, on the first screen and in the pause menu, gives you levels and golden treats, takes back every upgrade, and starts a run at any map and any time. Such a run does not count as your best.
 - Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away. How much is left is on the weapon itself: a wheel, the chopsticks in the box, or the water in the bottle. The shoulder laser needs no paw: it fires by itself whenever it is charged and somebody is in front of you, up to 14 metres away.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
 - Mushrooms, fans and hot springs throw you into the air.
@@ -52,10 +52,9 @@ That writes `dist/noodles-bold-adventure.html`.
 | --- | --- | --- |
 | Hairballs | Never runs out | Anything. You start with it |
 | Spray bottle | 7 seconds | Right in front of you. Nothing hits harder, but it does not reach far |
-| Yarn launcher | 11 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. With the Squeaky mouse, every fifth one is a toy that they all run to |
+| Yarn launcher | 11 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. With the Squeaky mouse, every fifth one is a toy that they all run to: a mouse looks out of the wheel when it is next |
 | Chopstick rifle * | 9 seconds | Everyone in a line. One slow, very hard shot |
 | Tennis ball machine * | 12 seconds | Crowds. It takes a moment to get going, and the balls bounce from one to the next |
-| Vacuum cannon * | 12 seconds | Hold to suck in squirrels, pigeons and hedgehogs, let go to fire them at the others |
 | Shoulder laser | Fires every 3.5 seconds | Everything. It fires by itself, at whoever is closest in front of you |
 
 Those with a star have to be unlocked with golden treats in the cat basket first. Each weapon then has three or four more steps to pick. A hedgehog leaves two orbs, a robot vacuum three, and the Thief twenty.

@@ -13,9 +13,8 @@ const (
 	PerkToy
 	PerkLuck
 	PerkLives
-	PerkRifle // new ones go at the end, since they are saved by number
+	PerkRifle
 	PerkTennis
-	PerkCannon
 	PerkZoom
 	PerkFeral
 	PerkCatnip
@@ -23,6 +22,14 @@ const (
 	PerkBlast
 	perks
 )
+
+// Kept is the number that a perk is saved under. New perks go at the end of the list, so that these stay the same.
+func Kept(i int) int {
+	if i >= PerkZoom { // 11 was a weapon that is gone
+		return i + 1
+	}
+	return i
+}
 
 // PerkList says what there is, and what each step costs.
 var PerkList = [perks]struct {
@@ -41,7 +48,6 @@ var PerkList = [perks]struct {
 
 	PerkRifle:  {"Chopstick rifle", "One slow, very hard shot, through everyone in line", []int{30}},
 	PerkTennis: {"Tennis ball machine", "Very many balls, which bounce from one to the next", []int{40}},
-	PerkCannon: {"Vacuum cannon", "Sucks in the small ones, and fires them at the others", []int{50}},
 	PerkZoom:   {"Zoomies", "Fill the meter, then Q: triple damage, and run them over", []int{45, 80, 130}},
 	PerkFeral:  {"Feral", "Fill the meter, then R: nothing hurts you, and claws come out", []int{55, 95, 150}},
 	PerkCatnip: {"Catnip cloud", "Pouncing leaves a cloud that makes them fight each other", []int{35, 60, 100}},
@@ -54,7 +60,7 @@ var Groups = []struct {
 	Name string
 	All  []int
 }{
-	{"New weapons to find in a run", []int{PerkRifle, PerkTennis, PerkCannon}},
+	{"New weapons to find in a run", []int{PerkRifle, PerkTennis}},
 	{"Powers", []int{PerkZoom, PerkFeral, PerkCatnip, PerkKitten, PerkBlast}},
 	{"Noodle", []int{PerkFur, PerkClaws, PerkCharge, PerkLegs, PerkLunch, PerkNose, PerkToy, PerkLuck, PerkLives}},
 }

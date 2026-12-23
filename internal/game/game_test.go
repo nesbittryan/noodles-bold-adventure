@@ -36,7 +36,7 @@ func TestRuns(t *testing.T) {
 	const seeds = 6
 	var times [3][seeds]float64
 	t.Run("all", func(t *testing.T) {
-		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2}, {4, 6, 4, 3, 3, 3, 1, 1, 2, 1, 1, 1, 3, 3, 3, 3, 3}} {
+		for k, perks := range []Perks{{}, {4, 6, 4, 3, 3, 3, 1, 1, 2}, {4, 6, 4, 3, 3, 3, 1, 1, 2, 1, 1, 3, 3, 3, 3, 3}} {
 			for mood := range Moods {
 				for seed := range seeds {
 					if k > 0 && mood != 1 || k == 2 && seed > 2 { // these take long, and say little more
@@ -365,20 +365,41 @@ func TestTennisBounces(t *testing.T) {
 	}
 }
 
-// Hold to pull a small one in, let go to fire it. Big ones stay where they are.
-func TestVacuumCannon(t *testing.T) {
-	g := wild()
-	g.P.Gun = Cannon
-	g.addFoe(Squirrel, V{Z: -6})
-	big := g.addFoe(Vacuum, V{Z: -9})
-	g.wait(0.9, Input{Fire: true})
-	if len(g.P.Belly) != 1 || g.Shooed != 1 || g.P.Hearts != g.P.Most {
-		t.Fatalf("%d in the bag, %d shooed, %d hearts", len(g.P.Belly), g.Shooed, g.P.Hearts)
+// The tennis ball machine has to be worth 40 golden treats: well ahead of the hairballs, with as many steps for both.
+func TestTennisBeatsHairballs(t *testing.T) {
+	for rank := 1; rank <= 4; rank++ {
+		var did [Guns]float64
+		for _, w := range []Gun{Hairball, Tennis} {
+			g := empty()
+			g.P.Rank[w], g.P.Gun = rank, w
+			g.P.Ammo[w] = g.Arm(w).Full
+			f := g.addFoe(Vacuum, V{Z: -12})
+			f.HP = 1e6
+			for range int(8 / Tick) {
+				g.fire(Input{Fire: true})
+				g.moveShots()
+				f.Pos, f.Vel = V{Z: -12}, V{}
+			}
+			did[w] = (1e6 - f.HP) / 8
+		}
+		t.Logf("step %d: hairballs do %.0f a second, tennis balls %.0f", rank, did[Hairball], did[Tennis])
+		if did[Tennis] < did[Hairball]*1.3 {
+			t.Error("that is not worth it")
+		}
 	}
-	was := big.HP
-	g.wait(0.5, Input{})
-	if len(g.P.Belly) != 0 || big.HP >= was {
-		t.Errorf("%d in the bag, and the big one has %.0f of %.0f", len(g.P.Belly), big.HP, was)
+}
+
+// Taking everything back leaves a cat with hairballs, and a run that goes on.
+func TestForget(t *testing.T) {
+	g := New(1, 3, Perks{4, 6, 4, 3, 3, 3, 1, 1, 2, 1, 1, 3, 3, 3, 3, 3})
+	g.Skip(Skip{N: 5, Time: 250, Ups: true, Picks: 2})
+	g.Step(Input{})
+	g.Forget()
+	if g.Phase != Fight || g.Perks != (Perks{}) || g.P.Rank != [Guns]int{1} || g.Level != 1 || g.P.Most != hearts || g.P.Hearts > hearts {
+		t.Errorf("phase %d, level %d, weapons %v, %d hearts", g.Phase, g.Level, g.P.Rank, g.P.Most)
+	}
+	if g.wait(2, Input{Fire: true}); g.Phase != Fight {
+		t.Error("it did not go on")
 	}
 }
 

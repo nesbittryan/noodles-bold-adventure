@@ -114,7 +114,7 @@ func (g *Game) gain(c Choice) {
 		w := Gun(c.N)
 		p.Rank[w]++
 		p.Ammo[w] = g.Arm(w).Full
-		if p.Rank[w] == 1 && w < Held && len(p.Belly) == 0 {
+		if p.Rank[w] == 1 && w < Held {
 			p.Gun = w
 		}
 		return

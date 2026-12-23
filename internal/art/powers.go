@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
-	"github.com/nesbittryan/noodles-bold-adventure/internal/vec"
 )
 
 // streak is where a chopstick went.
@@ -44,9 +43,6 @@ func (s *Scene) wild(e game.Event) {
 		}
 		s.burst(at, 60, 16, 0.13, 0.7, 5, Lit, Ball, 0xff9ac0, 0xffd84a, 0xffffff)
 		s.Shake = math.Max(s.Shake, 0.7)
-	case game.Gulp:
-		s.burst(at, 10, 3, 0.09, 0.3, 0, Fur, Ball, 0xc9c4d8, 0xffffff)
-		s.Kick = 0.6
 	case game.Splinters:
 		s.burst(at, 34, 13, 0.1, 0.5, 8, Wood, Box, 0xe8c07a, 0xb98a4a, 0xfff0c8)
 		s.flashes = append(s.flashes, flash{at: at, r: 4, color: 0xffe0a0, end: 0.25, ring: true})
@@ -87,19 +83,6 @@ func (s *Scene) company(p Pen, g *game.Game, t float64) {
 		k := 1 - z.age/0.2
 		p.Of(Lit).Rod(z.a, z.b, 0.022*k, 0xfff0c8)
 		p.Light(z.a.To(z.b, 0.02), 0.5, 0xffe0a0, k)
-	}
-	if at := g.P; at.Sucks { // everything goes in
-		eye, way := at.Pos.Up(game.Eye-0.25), vec.Dir(at.Yaw, at.Pitch)
-		side := way.Cross(v(0, 1, 0)).Unit()
-		up := side.Cross(way)
-		far := g.Arm(game.Cannon).Wide
-		for i := range 34 {
-			f := float64(i)
-			k := 1 - math.Mod(t*1.9+hash(i), 1)
-			a, r := f*2.4+t*4, far*k*0.3*math.Sqrt(hash(i+50))+0.05
-			q := eye.Add(way.Mul(0.9 + far*k)).Add(side.Mul(math.Cos(a) * r)).Add(up.Mul(math.Sin(a) * r))
-			p.Of(Lit).Rod(q, q.Sub(way.Mul(0.35)), 0.012, 0xdfe8ff)
-		}
 	}
 }
 
