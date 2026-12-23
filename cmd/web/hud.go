@@ -33,7 +33,7 @@ var coins = [game.Coins]string{
 }
 var weapons = [game.Guns]string{
 	`<path d="M6 24 88 8v32L6 40z" fill="#d9b07a"/><path d="m24 20 10-2v24H24zM50 15l10-2v28H50z" fill="#7a5bd0"/>`,
-	`<path d="M30 6h62v14H30zM30 28h62v14H30z" fill="#cfd6e4"/><path d="M44 6h14v14H44zM62 28h14v14H62z" fill="#ff9ac0"/><path d="M6 20l24-8v26L12 44z" fill="#b07a45"/>`,
+	`<path d="M34 20h20v6l8 8v14H26V34l8-8z" fill="#8fdcff"/><path d="M26 38h36v10H26z" fill="#3fa9f0"/><path d="M28 6h40v14H28z" fill="#fff"/><path d="M68 9h9v8h-9zM58 20h7l3 10h-5z" fill="#ff6f91"/><path d="M83 13h11M82 7l9-4M82 19l9 4" stroke="#3fa9f0" stroke-width="3.500"/>`,
 	`<path d="M8 14h66v24H8z" fill="#5fae8f"/><path d="M66 8h14v36H66z" fill="#8fd9bb"/><path d="m80 16 10 2 5 8-5 8-10 2z" fill="#ff6f91"/>`,
 	`<path d="M12 18h60v16H12z" fill="#dfe4ee"/><path d="M4 16h12v20H4zM68 15h12v22H68z" fill="#3a3f52"/><path d="M80 25h18" stroke="#ff3a4a" stroke-width="6"/>`,
 }
@@ -165,7 +165,7 @@ func (a *app) hud(dt float64) {
 	k := 5 + a.scene.Kick*7
 	d := ""
 	switch p.Gun {
-	case game.Scatter:
+	case game.Spray:
 		k += 4
 		d = fmt.Sprintf("M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1fM%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f", -k*.7, -k*.7, k, k, k*.7, -k*.7, k*.7, k*.7, k, k, -k*.7, k*.7)
 	case game.Yarn:
@@ -225,9 +225,9 @@ func (a *app) tips() {
 		}
 	} else if g.N == 0 && !a.did["shop"] && can(g) {
 		text = "Press <kbd>B</kbd> to spend what they dropped. The game waits"
-	} else if g.N == 0 && g.P.Rank[game.Scatter] > 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < 6 {
+	} else if g.N == 0 && g.P.Rank[game.Spray] > 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < 6 {
 		text = "Swap weapon with the wheel or <kbd>1</kbd> to <kbd>4</kbd>. What you put away fills up again"
-	} else if g.P.Gun == game.Hairball && g.P.Rank[game.Scatter] > 0 {
+	} else if g.P.Gun == game.Hairball && g.P.Rank[game.Spray] > 0 {
 		a.did["refill"] = true
 	}
 	if shown["tip"] != text {

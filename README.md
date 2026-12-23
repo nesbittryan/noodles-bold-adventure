@@ -39,10 +39,10 @@ That writes `dist/noodles-bold-adventure.html`.
 ## How it works
 
 - They keep coming, and more of them, and tougher ones, the longer you last. A run ends when the hearts run out.
-- Every place is made up on the spot. After a bit more than a minute its cat flap opens (blue on the radar). Going through brings you somewhere new, and you pick one of three upgrades for Noodle on the way. Or stay, and collect more.
+- Every place is made up on the spot. After 45 seconds its cat flap opens (blue on the radar). Going through brings you somewhere new, and you pick one of three upgrades for Noodle on the way. Or stay, and collect more.
 - The Thief hides in every third place. The flap only opens once it has been shooed out.
 - Everybody you shoo out drops something. Spend it in the weapon shop, which opens when you arrive somewhere and there is something new you can afford, or whenever you press B. What is still lying around when you leave is picked up for you.
-- Golden treats are for keeps. You get one for every half minute, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
+- Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
 - Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
 - Mushrooms, fans and hot springs throw you into the air.
@@ -50,11 +50,11 @@ That writes `dist/noodles-bold-adventure.html`.
 | Weapon | Costs | Fills up in | Good for |
 | --- | --- | --- | --- |
 | Hairballs | You start with it | Never runs out | Anything |
-| Fluff blaster | 5 acorns, 2 feathers | 10 seconds | Up close |
-| Yarn launcher | 6 acorns, 8 quills | 16 seconds | Crowds. It also throws you, without hurting |
-| Laser pointer | 5 feathers, 10 batteries | 13 seconds | Keeping the dot on one of them |
+| Spray bottle | 5 acorns, 2 feathers | 7 seconds | Right in front of you. Nothing hits harder, but it does not reach far |
+| Yarn launcher | 6 acorns, 8 quills | 11 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting |
+| Laser pointer | 5 feathers, 10 batteries | 9 seconds | Keeping the dot on one of them |
 
-Each weapon then has three upgrades, and after those it can be made a little stronger again and again. Squirrels drop acorns, pigeons feathers, hedgehogs two quills, and robot vacuums two batteries. The Thief leaves some of everything.
+Each weapon then has three or four upgrades, and after those it can be made a little stronger again and again. Squirrels drop acorns, pigeons feathers, hedgehogs quills, and robot vacuums batteries. The Thief leaves some of everything.
 
 | Who | Does | So |
 | --- | --- | --- |

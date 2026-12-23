@@ -14,12 +14,12 @@ const Tick = 1.0 / 120 // the rules move on in steps of this long
 // How the cat moves.
 const (
 	Eye       = 1.0
-	runSpeed  = 9.0
+	runSpeed  = 11.0
 	jumpSpeed = 8.6 // reaches about one and a half cats high
 	hopSpeed  = 8.0 // the second jump, in the air
-	dashSpeed = 25.0
+	dashSpeed = 30.0
 	dashTime  = 0.17
-	DashRest  = 0.8 // between pounces
+	DashRest  = 0.65 // between pounces
 	hearts    = 7
 	dazeTime  = 1.0 // how long nothing can hurt you after a hit
 )
@@ -39,7 +39,7 @@ type Gun int
 
 const (
 	Hairball Gun = iota
-	Scatter
+	Spray
 	Yarn
 	Laser
 	Guns
@@ -53,15 +53,16 @@ type gunFacts struct {
 	R     float64
 	Full  float64 // how much it can hold. The first one never runs out
 	Fill  float64 // how many seconds it takes to fill up again, while it is put away
-	Wide  float64 // how far a bang reaches
+	Wide  float64 // how far a bang or a squirt reaches
 	More  bool    // it has its special upgrade
+	Toy   bool    // its shots turn into toys
 }
 
 var Arms = [Guns]gunFacts{
-	{Name: "Hairballs", Wait: 0.15, Hurt: 10, Speed: 42, R: 0.16},
-	{Name: "Fluff blaster", Wait: 0.72, Hurt: 7, Speed: 40, R: 0.13, Full: 16, Fill: 10},
-	{Name: "Yarn launcher", Wait: 0.85, Hurt: 62, Speed: 21, R: 0.3, Full: 8, Fill: 16, Wide: 3.8},
-	{Name: "Laser pointer", Wait: 0.05, Hurt: 5.6, Full: 160, Fill: 13},
+	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
+	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 5.5},
+	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 11, Wide: 4},
+	{Name: "Laser pointer", Wait: 0.05, Hurt: 5.6, Full: 160, Fill: 9},
 }
 
 type Phase int
@@ -106,6 +107,9 @@ type Shot struct {
 	Life    float64
 	R, Hurt float64
 	Drop    float64
+	Goal    *Foe // who it is after
+	Toy     bool // it does not go off when it hits something, but sits down there first
+	Sits    bool
 	Off     V // where it seemed to come from, which is the paw and not the eye
 	dead    bool
 }
@@ -163,6 +167,7 @@ const (
 	Beaten // the thief has gone home, for now
 	Again  // up again, thanks to a spare life
 	Zap
+	Squeak // a toy sits down
 )
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
@@ -232,7 +237,7 @@ func New(mood int, seed uint64, perks Perks) *Game {
 	most := hearts + perks[PerkFur]
 	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hearts: most, Most: most}
 	g.P.Rank[Hairball] = 1
-	g.P.Rank[Scatter] = perks[PerkToy]
+	g.P.Rank[Spray] = perks[PerkToy]
 	for c := range g.P.Purse {
 		g.P.Purse[c] = 3 * perks[PerkLunch]
 	}
@@ -255,13 +260,13 @@ func (g *Game) someplace() *Arena {
 
 // Enter puts the cat into a place.
 func (g *Game) Enter(a *Arena) {
-	g.Arena, g.Here, g.Ready, g.budget, g.next = a, 0, false, 2, 3
+	g.Arena, g.Here, g.Ready, g.budget, g.next = a, 0, false, 4, 1.5
 	g.Boss = g.N%3 == 2
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
 	p.Daze, p.Dash, p.DashRest, p.Beam, p.Wait = 0, 0, 0, 0, 0
-	for w := Scatter; w < Guns; w++ {
+	for w := Spray; w < Guns; w++ {
 		p.Ammo[w] = g.Arm(w).Full
 	}
 	g.Foes, g.Shots, g.Pickups = nil, nil, nil
@@ -305,7 +310,7 @@ func (g *Game) Step(in Input) {
 	}
 	g.Time += Tick
 	g.Here += Tick
-	g.Treats += Tick / 30 * g.Mood.Treats
+	g.Treats += Tick / 20 * g.Mood.Treats
 	g.recharge()
 	g.movePlayer(in)
 	g.fire(in)
@@ -342,19 +347,19 @@ func (g *Game) Take() []Event {
 }
 
 const (
-	flapAfter  = 70.0 // how long it takes for the flap to open
-	thiefAfter = 25.0 // how long the thief waits before it shows itself
+	flapAfter  = 45.0 // how long it takes for the flap to open
+	thiefAfter = 12.0 // how long the thief waits before it shows itself
 )
 
 // Opens is how long it still takes for the flap to open.
 func (g *Game) Opens() float64 { return flapAfter - g.Here }
 
-// Threat is how bad it is by now. It starts at 0, and goes up by one every minute.
-func (g *Game) Threat() float64 { return g.Time / 60 }
+// Threat is how bad it is by now. It starts at 0, and goes up by one every 40 seconds.
+func (g *Game) Threat() float64 { return g.Time / 40 }
 
-// comers says who may turn up, from how many minutes on, how much each of them counts, and how likely each is.
+// comers says who may turn up, from what threat on, how much each of them counts, and how likely each is.
 var comers = [...]struct{ from, cost, often float64 }{
-	Squirrel: {0, 1, 5}, Pigeon: {0.6, 1.2, 4}, Hedgehog: {1.4, 2.2, 2.5}, Vacuum: {2.4, 3.5, 1.8},
+	Squirrel: {0, 1, 5}, Pigeon: {0.6, 1.2, 5}, Hedgehog: {1.4, 2.2, 2.5}, Vacuum: {2.4, 3.5, 1.8},
 }
 
 // arrive lets them in, a few at a time, and more and more as time goes by.
@@ -363,13 +368,13 @@ func (g *Game) arrive() {
 	if g.Boss && g.Here > thiefAfter && !g.around(Thief) {
 		g.addFoe(Thief, g.away())
 	}
-	pace := (0.25 + 0.075*threat) * math.Sqrt(g.Mood.Rate)
-	pace *= 1 + 0.55*math.Sin(g.Here*2*math.Pi/32-1) // it comes and goes, so that there is time to breathe
+	pace := (0.33 + 0.11*threat) * math.Sqrt(g.Mood.Rate)
+	pace *= 1 + 0.55*math.Sin(g.Here*2*math.Pi/24-1) // it comes and goes, so that there is time to breathe
 	if g.around(Thief) {
 		pace *= 0.35
 	}
 	g.budget = math.Min(g.budget+pace*Tick, 6+threat)
-	if g.next -= Tick; g.next > 0 || len(g.Foes) >= min(6+int(threat), 16) {
+	if g.next -= Tick; g.next > 0 || len(g.Foes) >= min(6+int(threat), 18) {
 		return
 	}
 	total := 0.0
@@ -389,9 +394,9 @@ func (g *Game) arrive() {
 		if g.budget >= c.cost {
 			g.budget -= c.cost
 			g.addFoe(FoeKind(kind), g.away())
-			g.next = 0.5
+			g.next = 0.35
 		} else {
-			g.next = 0.8 // save up for it
+			g.next = 0.5 // save up for it
 		}
 		return
 	}
@@ -446,7 +451,7 @@ func (g *Game) movePlayer(in Input) {
 		}
 	} else {
 		flat, goal := p.Vel.Flat(), want.Mul(speed)
-		k := 13.0
+		k := 16.0
 		if !p.Ground {
 			k = 3.2
 			if want.Len() < 0.1 {
@@ -563,8 +568,8 @@ func (g *Game) movePickups() {
 		if u.Kind == Fish && p.Hearts >= p.Most {
 			continue
 		}
-		if u.Age > 0.4 && to.Len() < 4+1.5*float64(g.Perks[PerkNose]) {
-			u.Pos = u.Pos.Add(to.Unit().Mul(12 * Tick))
+		if u.Age > 0.3 && to.Len() < 4+1.5*float64(g.Perks[PerkNose]) {
+			u.Pos = u.Pos.Add(to.Unit().Mul(18 * Tick))
 		}
 		if to.Flat().Len() > 1.1 || math.Abs(to.Y) > 1.5 {
 			continue

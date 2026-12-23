@@ -22,11 +22,11 @@ var facts = [...]struct {
 	Speed    float64
 	Points   int
 }{
-	{"Squirrel", 32, 0.62, 1.4, 5.4, 100},
-	{"Pigeon", 22, 0.6, 1.0, 7.0, 120},
-	{"Hedgehog", 75, 0.7, 1.1, 3.0, 180},
-	{"Robot vacuum", 150, 0.95, 0.8, 4.2, 250},
-	{"The Thief", 900, 1.75, 3.2, 5.0, 3000},
+	{"Squirrel", 32, 0.62, 1.4, 6.6, 100},
+	{"Pigeon", 22, 0.6, 1.0, 8.6, 120},
+	{"Hedgehog", 75, 0.7, 1.1, 3.9, 180},
+	{"Robot vacuum", 150, 0.95, 0.8, 5.2, 250},
+	{"The Thief", 900, 1.75, 3.2, 6.0, 3000},
 }
 
 type Mode int
@@ -51,6 +51,7 @@ type Foe struct {
 	Age   float64
 	Hurt  float64 // it was hit just now
 	Threw float64
+	Wet   float64 // it is slow for this much longer
 	Step  float64 // for the legs
 	Way   V
 	side  float64
@@ -72,7 +73,7 @@ func (f *Foe) Mid() V {
 
 func (g *Game) addFoe(kind FoeKind, at V) *Foe {
 	k := facts[kind]
-	f := &Foe{Kind: kind, HP: k.HP * g.Mood.Tough * (1 + 0.11*g.Threat()), Body: Body{Pos: at, R: k.R, H: k.H, Step: 0.45}, Age: g.chance() * 9, Wait: 1 + g.chance()*1.5, side: 1, last: at}
+	f := &Foe{Kind: kind, HP: k.HP * g.Mood.Tough * (1 + 0.08*g.Threat() + 0.02*g.Threat()*g.Threat()), Body: Body{Pos: at, R: k.R, H: k.H, Step: 0.45}, Age: g.chance() * 9, Wait: 1 + g.chance()*1.5, side: 1, last: at}
 	f.Full = f.HP
 	f.Yaw = vec.Yaw(g.P.Pos.Sub(at))
 	if g.chance() < 0.5 {
@@ -224,17 +225,29 @@ func (g *Game) moveFoe(f *Foe) {
 	to := eye.Sub(f.Mid())
 	flat := to.Flat()
 	far := flat.Len()
+	hurry := 1 + 0.004*g.Threat()*g.Threat() // they lose their patience
 	f.Age += Tick
 	f.For -= Tick
-	f.Wait -= Tick * g.Mood.Rate
+	f.Wait -= Tick * g.Mood.Rate * hurry
 	f.Hurt = math.Max(0, f.Hurt-Tick)
 	f.Threw = math.Max(0, f.Threw-Tick)
-	g.throw -= Tick / float64(len(g.Foes))
+	g.throw -= Tick * hurry / float64(len(g.Foes))
 	speed := facts[f.Kind].Speed * g.Mood.Fast
 	face := vec.Yaw(flat)
 	turnBy := 7.0
+	if f.Wet = math.Max(0, f.Wet-Tick); f.Wet > 0 {
+		speed *= 0.5
+		if f.Kind == Thief {
+			speed *= 1.5
+		}
+	}
 
-	switch f.Kind {
+	kind := f.Kind
+	if toy := g.lure(f); toy != nil {
+		g.play(f, toy, speed)
+		kind, face = -1, vec.Yaw(toy.Pos.Sub(f.Pos))
+	}
+	switch kind {
 	case Squirrel: // keeps its distance, scampers about, and throws
 		if f.turn -= Tick; f.turn <= 0 || f.Bumped {
 			f.turn = 0.5 + g.chance()*0.7
@@ -260,7 +273,7 @@ func (g *Game) moveFoe(f *Foe) {
 			steer(f, V{}, 0, 12)
 			if f.For <= 0 {
 				f.Mode, f.Threw = Walk, 0.3
-				fast := 17 * g.Mood.Fast
+				fast := 22 * g.Mood.Fast
 				lead := eye.Add(p.Vel.Flat().Mul(0.55 * to.Len() / fast)).Up(0.012 * to.Len())
 				g.throwAcorn(f, lead.Sub(f.Pos.Up(f.H*0.8)).Unit(), fast)
 				g.say(Event{Kind: Throw, At: f.Mid()})
@@ -300,7 +313,7 @@ func (g *Game) moveFoe(f *Foe) {
 			}
 		case Rush:
 			f.Way = f.Way.To(to.Unit(), 0.9*Tick).Unit()
-			want = f.Way.Mul(15 * g.Mood.Fast)
+			want = f.Way.Mul(18 * g.Mood.Fast)
 			face = vec.Yaw(f.Way)
 			if f.For <= 0 || f.Bumped || f.Ground || f.Pos.Y < p.Pos.Y-0.6 {
 				f.Mode, f.Wait = Walk, 2.2+g.chance()*2
@@ -326,7 +339,7 @@ func (g *Game) moveFoe(f *Foe) {
 				g.say(Event{Kind: Roll, At: f.Mid()})
 			}
 		case Rush:
-			steer(f, f.Way, 15*g.Mood.Fast, 9)
+			steer(f, f.Way, 18*g.Mood.Fast, 9)
 			face = vec.Yaw(f.Way)
 			if f.For <= 0 || f.Bumped || g.brink(f, f.Way) {
 				f.Mode, f.For, f.Wait = Rest, 0.9, 2+g.chance()*1.5
@@ -383,6 +396,44 @@ func (g *Game) moveFoe(f *Foe) {
 	}
 	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest {
 		g.hurt(f.Mid())
+	}
+}
+
+// lure is the toy that somebody cannot take their eyes off. The thief knows better.
+func (g *Game) lure(f *Foe) *Shot {
+	if f.Kind == Thief || f.Mode > Aim {
+		return nil
+	}
+	var best *Shot
+	near := toyCalls
+	for _, s := range g.Shots {
+		if d := s.Pos.Sub(f.Pos).Len(); s.Sits && d < near && g.Arena.Sees(f.Mid(), s.Pos.Up(0.3)) {
+			best, near = s, d
+		}
+	}
+	return best
+}
+
+// play runs to a toy, and hops about when it is there.
+func (g *Game) play(f *Foe, toy *Shot, speed float64) {
+	f.Mode, f.stuck, f.turn = Walk, 0, 0
+	f.Wait = math.Max(f.Wait, 0.6)
+	to := toy.Pos.Sub(f.Pos)
+	if f.Kind == Pigeon {
+		f.Vel = f.Vel.To(to.Up(0.6).Unit().Mul(speed*1.6*math.Min(1, to.Len())), math.Min(1, 6*Tick))
+		return
+	}
+	way := to.Flat().Unit()
+	if to.Flat().Len() < 1 || g.brink(f, way) {
+		steer(f, V{}, 0, 9)
+		if f.Ground && f.Kind != Vacuum && g.chance() < 0.02 {
+			f.Vel.Y = 4
+		}
+		return
+	}
+	steer(f, way, speed*1.6, 9)
+	if f.Bumped && f.Ground && f.Kind != Vacuum {
+		f.Vel.Y = 7.4
 	}
 }
 
@@ -470,14 +521,14 @@ func (g *Game) thief(f *Foe, flat V, far, speed, face float64) (float64, float64
 			base := p.Pos.Up(0.6).Sub(f.Pos.Up(f.H * 0.8)).Unit()
 			for i := -n; i <= n; i++ {
 				s, c := math.Sincos(float64(i) * 0.16)
-				g.throwAcorn(f, V{X: base.X*c - base.Z*s, Y: base.Y + 0.02, Z: base.X*s + base.Z*c}, 18*g.Mood.Fast)
+				g.throwAcorn(f, V{X: base.X*c - base.Z*s, Y: base.Y + 0.02, Z: base.X*s + base.Z*c}, 23*g.Mood.Fast)
 			}
 			f.Threw = 0.3
 			g.say(Event{Kind: Throw, At: f.Mid(), N: 1})
 		case Circle:
 			for i := range 18 {
 				d := vec.Dir(float64(i)/18*2*math.Pi+f.Age, -0.06)
-				g.throwAcorn(f, d, 12*g.Mood.Fast)
+				g.throwAcorn(f, d, 15*g.Mood.Fast)
 			}
 			f.Threw = 0.3
 			g.say(Event{Kind: Throw, At: f.Mid(), N: 1})
@@ -491,7 +542,7 @@ func (g *Game) thief(f *Foe, flat V, far, speed, face float64) (float64, float64
 			g.say(Event{Kind: Jump, At: f.Mid()})
 		}
 	case Rush:
-		steer(f, f.Way, 19*g.Mood.Fast, 6)
+		steer(f, f.Way, 22*g.Mood.Fast, 6)
 		face = vec.Yaw(f.Way)
 		if f.Bumped && f.For < 1.5 { // into a wall: now is the time to hit it
 			f.Mode, f.For = Rest, 2.4

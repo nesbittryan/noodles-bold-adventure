@@ -75,9 +75,8 @@ func (g *Game) fire(in Input) {
 	if p.Gun != Hairball {
 		p.Ammo[p.Gun]--
 	}
-	g.say(Event{Kind: Shoot, N: int(p.Gun), At: eye.Add(g.paw())})
+	g.say(Event{Kind: Shoot, N: int(p.Gun), At: eye.Add(g.paw()), To: way})
 	side := way.Cross(V{Y: 1}).Unit()
-	up := side.Cross(way)
 	switch p.Gun {
 	case Hairball:
 		if w.More {
@@ -85,36 +84,94 @@ func (g *Game) fire(in Input) {
 			eye = eye.Sub(side.Mul(0.16))
 		}
 		g.shoot(eye, way, w)
-	case Scatter:
-		g.shoot(eye, way, w)
-		n := 8
-		if w.More {
-			n = 13
-		}
-		for i := range n {
-			a, r := float64(i)*2*math.Pi/float64(n)+g.spread(0.3), 0.035+0.035*float64(i%2)
-			g.shoot(eye, way.Add(side.Mul(math.Cos(a)*r)).Add(up.Mul(math.Sin(a)*r)).Unit(), w)
-		}
-		p.Vel = p.Vel.Sub(way.Mul(2.5))
+	case Spray:
+		g.squirt(eye, way, w)
 	case Yarn:
-		way = way.Up(0.07)
+		goal := g.Prey(eye, way, 0.45, nil)
+		way = way.Up(0.05)
 		if w.More {
-			g.shoot(eye, way.Add(side.Mul(0.09)).Unit(), w)
-			way = way.Sub(side.Mul(0.09))
+			other := g.Prey(eye, way, 0.8, goal)
+			if other == nil {
+				other = goal
+			}
+			g.shoot(eye, way.Add(side.Mul(0.12)).Unit(), w).Goal = other
+			way = way.Sub(side.Mul(0.12))
 		}
-		g.shoot(eye, way.Unit(), w)
+		g.shoot(eye, way.Unit(), w).Goal = goal
 	}
 }
 
-func (g *Game) shoot(eye, way V, w gunFacts) {
+// squirt hits everyone in front, as long as they are close.
+func (g *Game) squirt(eye, way V, w gunFacts) {
+	for _, f := range g.Foes {
+		to := f.Mid().Sub(eye)
+		d := math.Max(0, to.Len()-f.R)
+		off := math.Acos(vec.Clamp(to.Unit().Dot(way), -1, 1)) - math.Atan2(f.R, to.Len())
+		if d > w.Wide || off > sprayWide || !g.Arena.Sees(eye, f.Mid()) {
+			continue
+		}
+		if w.More {
+			f.Wet = 3
+		}
+		g.hit(f, w.Hurt*(1-0.4*d/w.Wide), f.Mid(), way.Flat().Unit().Up(0.3).Mul(9))
+	}
+}
+
+const (
+	sprayWide = 0.32 // in radians, to each side
+	toyStays  = 2.6  // how long a toy sits there before it goes off
+	toyCalls  = 15.0 // how far away they notice it
+)
+
+// Prey is who a ball of yarn that flies this way would go after: the one that is the least out of the way.
+func (g *Game) Prey(from, way V, wide float64, not *Foe) *Foe {
+	var best *Foe
+	for _, f := range g.Foes {
+		to := f.Mid().Sub(from)
+		d := to.Len()
+		off := math.Acos(vec.Clamp(to.Unit().Dot(way), -1, 1)) - math.Atan2(f.R, d)
+		if off = math.Max(0, off) + d*0.004; f != not && f.HP > 0 && d < 45 && off < wide && g.Arena.Sees(from, f.Mid()) {
+			best, wide = f, off
+		}
+	}
+	return best
+}
+
+// Holds says whether the weapon in the paw goes after somebody by itself.
+func (g *Game) Holds() bool { return g.P.Gun == Yarn && g.P.Ammo[Yarn] >= 1 }
+
+// seek turns a ball of yarn towards whoever it is after.
+func (g *Game) seek(s *Shot) {
+	fast := Arms[Yarn].Speed
+	if s.Goal == nil || s.Goal.HP <= 0 {
+		s.Goal = g.Prey(s.Pos, s.Vel.Unit(), 1.5, nil)
+	}
+	if s.Goal == nil || !g.Arena.Sees(s.Pos, s.Goal.Mid()) {
+		s.Vel.Y -= g.Arena.Gravity * s.Drop * Tick
+		return
+	}
+	to := s.Goal.Mid().Sub(s.Pos)
+	d := to.Len()
+	to = to.Add(s.Goal.Vel.Mul(0.8 * d / fast))
+	s.Vel = s.Vel.Unit().To(to.Unit(), math.Min(1, (7+50/math.Max(d, 0.5))*Tick)).Unit().Mul(fast)
+}
+
+// sit is where a toy comes down and starts to squeak.
+func (g *Game) sit(s *Shot) {
+	s.Sits, s.Age, s.Life, s.Vel = true, 0, toyStays, V{}
+	g.say(Event{Kind: Squeak, At: s.Pos})
+}
+
+func (g *Game) shoot(eye, way V, w gunFacts) *Shot {
 	s := &Shot{Gun: g.P.Gun, Pos: eye, Vel: way.Mul(w.Speed), Life: 1.6, R: w.R, Hurt: w.Hurt, Off: g.paw()}
 	if s.Gun == Yarn {
-		s.Life, s.Drop = 1.7, 0.6
-	}
-	if s.Gun == Scatter {
-		s.Life = 0.55
+		s.Life, s.Drop = 2.2, 0.6
+		if s.Toy = w.Toy; s.Toy {
+			s.Hurt *= 1.6
+		}
 	}
 	g.Shots = append(g.Shots, s)
+	return s
 }
 
 // cross is how far along a line a ball is, or -1.
@@ -135,19 +192,38 @@ func (g *Game) moveShots() {
 	for _, s := range g.Shots {
 		s.Age += Tick
 		if s.Age > s.Life {
+			if s.Toy && !s.Sits {
+				g.sit(s)
+				continue
+			}
 			if s.dead = true; s.Gun == Yarn && !s.Foe {
 				g.boom(s.Pos, s.Hurt)
 			}
 			continue
 		}
+		if s.Sits {
+			s.Vel.Y -= g.Arena.Gravity * Tick
+			fall := -s.Vel.Y * Tick
+			if t, _, floor := g.Arena.Ray(s.Pos, V{Y: -1}, fall+0.2); floor {
+				s.Pos.Y += 0.2 - t
+				s.Vel.Y = 0
+			} else if s.Pos.Y -= fall; s.Pos.Y < -20 {
+				s.dead = true
+			}
+			continue
+		}
 		if s.Ring { // jump over it
-			s.R += 11 * Tick
+			s.R += 13 * Tick
 			if d := p.Pos.Sub(s.Pos).Flat().Len(); math.Abs(d-s.R) < 0.5 && p.Pos.Y-s.Pos.Y < 0.55 {
 				g.hurt(s.Pos)
 			}
 			continue
 		}
-		s.Vel.Y -= g.Arena.Gravity * s.Drop * Tick
+		if s.Gun == Yarn && !s.Foe {
+			g.seek(s)
+		} else {
+			s.Vel.Y -= g.Arena.Gravity * s.Drop * Tick
+		}
 		way, far := s.Vel.Unit(), s.Vel.Len()*Tick
 		t, face, wall := g.Arena.Ray(s.Pos, way, far+s.R*0.5)
 		if s.Foe {
@@ -159,8 +235,13 @@ func (g *Game) moveShots() {
 				continue
 			}
 		} else if f, k := g.first(s.Pos, way, s.R, far); f != nil && (!wall || k <= t) {
-			s.dead = true
 			spot := s.Pos.Add(way.Mul(k))
+			if s.Toy {
+				s.Pos = spot
+				g.sit(s)
+				continue
+			}
+			s.dead = true
 			if s.Gun == Yarn {
 				g.boom(spot, s.Hurt)
 			} else {
@@ -171,6 +252,10 @@ func (g *Game) moveShots() {
 		if wall {
 			if s.Gun == Yarn && !s.Foe {
 				s.Pos = s.Pos.Add(way.Mul(math.Max(0, t-s.R*0.5)))
+				if s.Toy && face.Y > 0.5 {
+					g.sit(s)
+					continue
+				}
 				s.Vel = s.Vel.Sub(face.Mul(1.55 * s.Vel.Dot(face))).Mul(0.8)
 				if s.Vel.Len() > 3 {
 					g.say(Event{Kind: Land, At: s.Pos, N: 0})

@@ -89,23 +89,23 @@ func TestShop(t *testing.T) {
 	g.phase(Fight)
 	g.Shoo()
 	g.tidy()
-	if n := len(g.Pickups); n < 6 {
+	if n := len(g.Pickups); n < 10 {
 		t.Fatalf("only %d things were dropped", n)
 	}
 	g.sweep()
-	if g.P.Purse != (Purse{1, 1, 2, 2}) {
+	if g.P.Purse != (Purse{2, 2, 3, 3}) {
 		t.Fatalf("the purse has %v", g.P.Purse)
 	}
-	g.buy(Scatter)
-	if g.P.Rank[Scatter] != 0 {
+	g.buy(Spray)
+	if g.P.Rank[Spray] != 0 {
 		t.Error("bought something without enough to pay for it")
 	}
 	g.P.Purse = Purse{Nut: 6, Feather: 2}
 	g.Step(Input{Shop: true})
 	g.wait(0.4, Input{})
-	g.Step(Input{Buy: int(Scatter) + 1})
-	if g.P.Rank[Scatter] != 1 || g.P.Purse != (Purse{Nut: 1}) || g.P.Gun != Scatter {
-		t.Errorf("rank %d, purse %v, holding %d", g.P.Rank[Scatter], g.P.Purse, g.P.Gun)
+	g.Step(Input{Buy: int(Spray) + 1})
+	if g.P.Rank[Spray] != 1 || g.P.Purse != (Purse{Nut: 1}) || g.P.Gun != Spray {
+		t.Errorf("rank %d, purse %v, holding %d", g.P.Rank[Spray], g.P.Purse, g.P.Gun)
 	}
 	g.Step(Input{Shop: true})
 	if g.Phase != Fight {
@@ -114,7 +114,7 @@ func TestShop(t *testing.T) {
 }
 
 func TestRecharge(t *testing.T) {
-	for w := Scatter; w < Guns; w++ {
+	for w := Spray; w < Guns; w++ {
 		g := empty()
 		g.P.Rank[w], g.P.Gun, g.P.Ammo[w] = 1, w, 0
 		g.wait(2, Input{})
@@ -133,6 +133,62 @@ func TestRecharge(t *testing.T) {
 		}
 		if g.P.Ammo[w] != Arms[w].Full {
 			t.Errorf("%s has %.1f of %.0f", Arms[w].Name, g.P.Ammo[w], Arms[w].Full)
+		}
+	}
+}
+
+// The spray bottle is for up close, and only for that.
+func TestSpray(t *testing.T) {
+	for _, c := range []struct {
+		at   V
+		hits bool
+	}{{V{Z: -4}, true}, {V{Z: -9}, false}, {V{X: 4}, false}, {V{Z: 4}, false}} {
+		g := empty()
+		g.P.Rank[Spray], g.P.Gun, g.P.Ammo[Spray] = 1, Spray, 5
+		f := g.addFoe(Squirrel, c.at)
+		g.fire(Input{Fire: true})
+		if (f.HP <= 0) != c.hits {
+			t.Errorf("the one at %v has %.0f left", c.at, f.HP)
+		}
+	}
+}
+
+// Yarn goes after somebody who is well off to the side.
+func TestYarnSeeks(t *testing.T) {
+	for _, at := range []V{{X: 5, Z: -14}, {X: -6, Y: 5, Z: -14}, {X: 2, Z: -5}, {X: 8, Z: -20}} {
+		g := empty()
+		g.P.Rank[Yarn], g.P.Gun, g.P.Ammo[Yarn] = 1, Yarn, 5
+		f := g.addFoe(Vacuum, at)
+		g.fire(Input{Fire: true})
+		for range 120 {
+			g.moveShots()
+		}
+		if f.HP > f.Full-60 {
+			t.Errorf("the one at %v has %.0f of %.0f left", at, f.HP, f.Full)
+		}
+	}
+}
+
+// They run to a toy, forget about the cat, and are there when it goes off.
+func TestToy(t *testing.T) {
+	g := empty()
+	g.P.Rank[Yarn], g.P.Gun, g.P.Ammo[Yarn] = 2, Yarn, 5
+	g.P.Pos = V{Z: 18}
+	var all []*Foe
+	for kind := Squirrel; kind < Thief; kind++ {
+		all = append(all, g.addFoe(kind, V{X: float64(kind)*5 - 8, Z: -4}))
+	}
+	g.sit(g.shoot(V{Y: 1}, V{Z: -1}, g.Arm(Yarn)))
+	g.wait(2.4, Input{})
+	for _, f := range all {
+		if d := f.Pos.Sub(V{}).Len(); d > 3 || f.HP < f.Full {
+			t.Errorf("%s is %.1f away with %.0f of %.0f", facts[f.Kind].Name, d, f.HP, f.Full)
+		}
+	}
+	g.wait(0.4, Input{})
+	for _, f := range all {
+		if f.HP == f.Full {
+			t.Errorf("%s got away", facts[f.Kind].Name)
 		}
 	}
 }
