@@ -72,8 +72,9 @@ type app struct {
 	stage          *game.Arena
 	lamps          []art.Light
 	quiet          bool
-	sucked, rang   float64
+	rang           float64
 	meter          bool // the wild meter is on the screen
+	sure           bool // the button to reset everything was clicked once
 	cheated        bool // this run does not count as a best
 	wheeled        float64
 }
@@ -367,7 +368,7 @@ func (a *app) controls() {
 		case "KeyE", "ShiftLeft", "ShiftRight": // tapping Shift five times opens a Windows setting, so E is the one on the screen
 			a.in.Dash = true
 			a.did["pounce"] = true
-		case "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6":
+		case "Digit1", "Digit2", "Digit3", "Digit4", "Digit5":
 			a.in.Swap = int(code[5] - '0')
 		case "KeyQ":
 			a.in.Zoom = true
@@ -571,10 +572,6 @@ func (a *app) advance(dt float64) {
 	in.Fire = a.button || a.keys["KeyF"] || a.keys["Enter"]
 	in.Yaw, in.Pitch = a.yaw, a.pitch
 	in.Kind = 0.012
-	if g.P.Sucks && a.t-a.sucked > 0.22 {
-		a.sucked = a.t
-		a.sound.play("suck", 0.6, 0)
-	}
 	if g.P.Power != game.Tame { // everything looks faster
 		a.zoom = math.Max(a.zoom, 1.4)
 	}
@@ -613,7 +610,7 @@ func (a *app) tell(e game.Event) {
 	here := func(name string) { a.sound.play(name, 1, 0) }
 	switch e.Kind {
 	case game.Shoot:
-		a.sound.play("shoot"+strconv.Itoa(e.N), []float64{0.5, 0.9, 0.9, 1, 0.45, 1, 0.6}[e.N], 0)
+		a.sound.play("shoot"+strconv.Itoa(e.N), []float64{0.5, 0.9, 0.9, 1, 0.45, 0.6}[e.N], 0)
 	case game.Dry:
 		here("dry")
 	case game.Bop:
@@ -725,8 +722,6 @@ func (a *app) tell(e game.Event) {
 		here("blast")
 	case game.Mew:
 		a.sound.play("mew", 0.35, side)
-	case game.Gulp:
-		here("gulp")
 	case game.Splinters:
 		there("splint")
 	case game.Nap:

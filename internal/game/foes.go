@@ -41,31 +41,29 @@ const (
 
 type Foe struct {
 	Body
-	Kind   FoeKind
-	HP     float64
-	Full   float64
-	Yaw    float64
-	Mode   Mode
-	For    float64 // how much longer in this mode
-	Wait   float64 // before the next attack
-	Age    float64
-	Hurt   float64 // it was hit just now
-	Threw  float64
-	Wet    float64 // it is slow for this much longer
-	Mad    float64 // it goes for the others for this much longer
-	Bite   float64
-	Eaten  bool // it went into the vacuum cannon
-	Bumps  float64
-	Caught float64 // in the pull of the vacuum cannon
-	Step   float64 // for the legs
-	Way    V
-	side   float64
-	turn   float64
-	Part   int // how cross the thief is: 0, 1 or 2
-	Plan   int // what the thief will do next
-	stuck  float64
-	tries  int
-	last   V
+	Kind  FoeKind
+	HP    float64
+	Full  float64
+	Yaw   float64
+	Mode  Mode
+	For   float64 // how much longer in this mode
+	Wait  float64 // before the next attack
+	Age   float64
+	Hurt  float64 // it was hit just now
+	Threw float64
+	Wet   float64 // it is slow for this much longer
+	Mad   float64 // it goes for the others for this much longer
+	Bite  float64
+	Bumps float64
+	Step  float64 // for the legs
+	Way   V
+	side  float64
+	turn  float64
+	Part  int // how cross the thief is: 0, 1 or 2
+	Plan  int // what the thief will do next
+	stuck float64
+	tries int
+	last  V
 }
 
 // Mid is the middle of its body, which is what gets hit.
@@ -174,7 +172,7 @@ func (g *Game) tidy() {
 		g.fill(f)
 		points := int(float64(facts[f.Kind].Points*min(g.Combo, 8)) * g.Mood.Points)
 		g.Score += points
-		g.say(Event{Kind: Gone, At: f.Mid(), N: points, Foe: f.Kind, Quiet: f.Eaten})
+		g.say(Event{Kind: Gone, At: f.Mid(), N: points, Foe: f.Kind})
 		g.drop(f)
 		if f.Pos.Y < -5 {
 			continue
@@ -257,11 +255,8 @@ func (g *Game) moveFoe(f *Foe) {
 	}
 
 	kind := f.Kind
-	f.Mad, f.Caught = math.Max(0, f.Mad-Tick), math.Max(0, f.Caught-Tick)
-	if f.Caught > 0 {
-		kind, f.Mode, f.stuck = -1, Walk, 0
-		f.Wait = math.Max(f.Wait, 0.6)
-	} else if f.Mad > 0 {
+	f.Mad = math.Max(0, f.Mad-Tick)
+	if f.Mad > 0 {
 		kind, face = -1, vec.Yaw(g.riot(f, speed).Sub(f.Pos))
 	} else if toy := g.lure(f); toy != nil {
 		g.play(f, toy, speed)
@@ -390,7 +385,7 @@ func (g *Game) moveFoe(f *Foe) {
 	}
 
 	f.Yaw += vec.Clamp(vec.Turn(f.Yaw, face), -turnBy*Tick, turnBy*Tick)
-	if f.Kind != Pigeon && f.Caught <= 0 {
+	if f.Kind != Pigeon {
 		f.Vel.Y -= g.Arena.Gravity * Tick
 	}
 	for _, o := range g.Foes { // no standing inside each other
@@ -417,7 +412,7 @@ func (g *Game) moveFoe(f *Foe) {
 			g.say(Event{Kind: Arrive, At: f.Mid(), Foe: f.Kind})
 		}
 	}
-	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest && f.Mad <= 0 && f.Caught <= 0 && p.Power == Tame {
+	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest && f.Mad <= 0 && p.Power == Tame {
 		g.hurt(f.Mid())
 	}
 }

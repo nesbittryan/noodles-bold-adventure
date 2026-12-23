@@ -15,8 +15,13 @@ const treat = `<svg class="treat" viewBox="0 0 32 32" stroke="#1b1a2e" stroke-wi
 // remember reads what was kept from earlier runs. The browser keeps it, for this address only.
 func (a *app) remember() {
 	a.treats = int(loadNumber("treats", 0))
+	if loadNumber("perk11", 0) > 0 { // the vacuum cannon is gone, so what it cost comes back
+		a.treats += 50
+		save("treats", strconv.Itoa(a.treats))
+		save("perk11", "0")
+	}
 	for i := range a.perks {
-		a.perks[i] = min(max(0, int(loadNumber("perk"+strconv.Itoa(i), 0))), len(game.PerkList[i].Price))
+		a.perks[i] = min(max(0, int(loadNumber("perk"+strconv.Itoa(game.Kept(i)), 0))), len(game.PerkList[i].Price))
 	}
 }
 
@@ -67,8 +72,21 @@ func (a *app) spend(i int) {
 	a.treats -= n
 	a.perks[i]++
 	save("treats", strconv.Itoa(a.treats))
-	save("perk"+strconv.Itoa(i), strconv.Itoa(a.perks[i]))
+	save("perk"+strconv.Itoa(game.Kept(i)), strconv.Itoa(a.perks[i]))
 	a.sound.play("buy", 1, 0)
 	a.basket()
 	a.press()
+}
+
+// forget takes back every perk. The golden treats that are left stay.
+func (a *app) forget() {
+	a.perks = game.Perks{}
+	for i := range a.perks {
+		save("perk"+strconv.Itoa(game.Kept(i)), "0")
+	}
+	if a.g != nil {
+		a.g.Forget()
+		a.cheated = true
+		show("offer", false)
+	}
 }

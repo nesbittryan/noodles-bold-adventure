@@ -32,7 +32,6 @@ var weapons = [game.Guns]string{
 	`<path d="M8 14h66v24H8z" fill="#5fae8f"/><path d="M66 8h14v36H66z" fill="#8fd9bb"/><path d="m80 16 10 2 5 8-5 8-10 2z" fill="#ff6f91"/>`,
 	`<path d="M22 22h72v6H22z" fill="#c98a4a"/><path d="M4 14h30v24H4z" fill="#fff6e6"/><path d="M4 10h30v6H4z" fill="#e8483f"/><path d="M34 19h56l8 1-8 1H34" fill="#ffe0a0" stroke-width="2.500"/>`,
 	`<path d="M6 20h30v24H6z" fill="#3f8a6f"/><path d="M36 22h48v5H36zM36 30h48v5H36zM36 38h48v5H36z" fill="#dfe4ee"/><path d="M12 6h18v14H12z" fill="#8fd9bb"/><circle cx="16" cy="7" r="5" fill="#d6f04a"/><circle cx="26" cy="6" r="5" fill="#d6f04a"/><circle cx="93" cy="32" r="5" fill="#d6f04a"/>`,
-	`<path d="M6 12h38v28H6z" fill="#e8483f"/><path d="M44 20h26v12H44z" fill="#3a3f52"/><path d="M70 10l12-3v38l-12-3z" fill="#dfe4ee"/><path d="M98 14l-10 4M99 26H88M98 38l-10-4" stroke="#8d96b0"/><circle cx="24" cy="26" r="7" fill="#c9c4d8"/>`,
 	`<path d="M8 46c2-14 14-18 28-16l6 16z" fill="#3a3a52"/><path d="M32 22h8v12h-8z" fill="#8d96b0"/><path d="M18 10h40v14H18z" fill="#dfe4ee"/><path d="M58 7h10v20H58z" fill="#3a3f52"/><path d="M68 17h28" stroke="#ff3a4a" stroke-width="6"/>`,
 }
 
@@ -172,8 +171,6 @@ func (a *app) tips() {
 		case !a.did["pounce"]:
 			text = "<kbd>E</kbd> or right click to pounce. Nothing can hurt you while you do"
 		}
-	} else if p := &g.P; p.Wild >= 1 && p.Power == game.Tame && !a.did["wild"] {
-		text = "The meter is full. " + wildKeys(g)
 	} else if g.N == 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < g.Arm(g.P.Gun).Full/3 {
 		text = "Swap weapon with the wheel or the number keys. What you put away fills up again"
 	} else if g.P.Gun == game.Hairball && a.did["shoot"] && g.P.Rank[game.Spray]+g.P.Rank[game.Yarn] > 0 {
@@ -189,12 +186,12 @@ func (a *app) tips() {
 func wildKeys(g *game.Game) string {
 	var keys []string
 	if g.Perks[game.PerkZoom] > 0 {
-		keys = append(keys, "<kbd>Q</kbd> Zoomies")
+		keys = append(keys, "<span><kbd>Q</kbd> Zoomies</span>")
 	}
 	if g.Perks[game.PerkFeral] > 0 {
-		keys = append(keys, "<kbd>R</kbd> Feral")
+		keys = append(keys, `<span class="r"><kbd>R</kbd> Feral</span>`)
 	}
-	return strings.Join(keys, " &nbsp; ")
+	return strings.Join(keys, " ")
 }
 
 // wild shows the meter for the powers, once there are any.

@@ -43,13 +43,7 @@ var Ranks = [Guns][]Rank{
 		{Name: "Tennis ball machine", About: "Takes a moment to get going. The balls bounce on to the next one"},
 		{Name: "Fresh felt", About: "Every hit does half as much again", Hurt: 1.5},
 		{Name: "Bigger basket", About: "Holds half as much again, and refills faster", Full: 1.5, Fill: 0.8},
-		{Name: "Match point", About: "Balls bounce five times, and hit harder every time", More: true},
-	},
-	Cannon: {
-		{Name: "Vacuum cannon", About: "Hold to suck in the small ones. Let go to fire them at the others"},
-		{Name: "Dust bombs", About: "Every hit does half as much again", Hurt: 1.5},
-		{Name: "Stronger motor", About: "Pulls from half as far again", Wide: 1.5},
-		{Name: "Bigger bag", About: "Six fit in instead of three", More: true},
+		{Name: "Match point", About: "Balls hit harder, and bounce five times", Hurt: 1.4, More: true},
 	},
 	Shoulder: {
 		{Name: "Shoulder laser", About: "Sits on your shoulder, and burns whoever is closest in front of you"},
