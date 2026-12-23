@@ -13,6 +13,14 @@ const (
 	PerkToy
 	PerkLuck
 	PerkLives
+	PerkRifle // new ones go at the end, since they are saved by number
+	PerkTennis
+	PerkCannon
+	PerkZoom
+	PerkFeral
+	PerkCatnip
+	PerkKitten
+	PerkBlast
 	perks
 )
 
@@ -30,6 +38,25 @@ var PerkList = [perks]struct {
 	PerkToy:    {"Favourite toy", "Start with the spray bottle", []int{35}},
 	PerkLuck:   {"Pick of the litter", "One more upgrade to choose from", []int{45}},
 	PerkLives:  {"Spare life", "Get up again once in every run", []int{60, 150}},
+
+	PerkRifle:  {"Chopstick rifle", "One slow, very hard shot, through everyone in line", []int{30}},
+	PerkTennis: {"Tennis ball machine", "Very many balls, which bounce from one to the next", []int{40}},
+	PerkCannon: {"Vacuum cannon", "Sucks in the small ones, and fires them at the others", []int{50}},
+	PerkZoom:   {"Zoomies", "Fill the meter, then Q: triple damage, and run them over", []int{45, 80, 130}},
+	PerkFeral:  {"Feral", "Fill the meter, then R: nothing hurts you, and claws come out", []int{55, 95, 150}},
+	PerkCatnip: {"Catnip cloud", "Pouncing leaves a cloud that makes them fight each other", []int{35, 60, 100}},
+	PerkKitten: {"Kitten helper", "A kitten comes along and shoots. Each step adds another", []int{45, 90, 160}},
+	PerkBlast:  {"Combo blast", "Every eighth one in a row sets off a shockwave", []int{35, 65, 110}},
+}
+
+// Groups is how they are laid out in the basket.
+var Groups = []struct {
+	Name string
+	All  []int
+}{
+	{"New weapons for the shop", []int{PerkRifle, PerkTennis, PerkCannon}},
+	{"Powers", []int{PerkZoom, PerkFeral, PerkCatnip, PerkKitten, PerkBlast}},
+	{"Noodle", []int{PerkFur, PerkClaws, PerkCharge, PerkLegs, PerkLunch, PerkNose, PerkToy, PerkLuck, PerkLives}},
 }
 
 // Price is what the next step of a perk costs, or 0 when there is none.

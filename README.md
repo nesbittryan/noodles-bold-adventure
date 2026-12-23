@@ -31,8 +31,9 @@ That writes `dist/noodles-bold-adventure.html`.
 | Click, or F | Shoot (hold it) |
 | Space | Jump, and once more in the air |
 | E, right click or Shift | Pounce. Nothing can hurt you while you do |
-| 1 to 4, Q or the wheel | Swap weapon |
+| 1 to 6, or the wheel | Swap weapon |
 | Esc or P | Pause, settings, and let go of the mouse |
+| Q, R | Zoomies and Feral, once they are unlocked |
 | B | The weapon shop. The game waits while you are in it |
 | M | Sound on/off |
 
@@ -53,9 +54,22 @@ That writes `dist/noodles-bold-adventure.html`.
 | Hairballs | You start with it | Never runs out | Anything |
 | Spray bottle | 5 acorns, 2 feathers | 7 seconds | Right in front of you. Nothing hits harder, but it does not reach far |
 | Yarn launcher | 6 acorns, 8 quills | 11 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. With the Squeaky mouse, every fifth one is a toy that they all run to |
+| Chopstick rifle * | 6 acorns, 8 feathers | 9 seconds | Everyone in a line. One slow, very hard shot |
+| Tennis ball machine * | 14 acorns, 6 feathers | 12 seconds | Crowds. It takes a moment to get going, and the balls bounce from one to the next |
+| Vacuum cannon * | 8 quills, 6 batteries | 12 seconds | Hold to suck in squirrels, pigeons and hedgehogs, let go to fire them at the others |
 | Shoulder laser | 5 feathers, 6 batteries | Fires every 3.5 seconds | Everything. It fires by itself, at whoever is closest |
 
-Each weapon then has three or four upgrades, and after those it can be made a little stronger again and again. Squirrels drop acorns, pigeons feathers, hedgehogs quills, and robot vacuums batteries. The Thief leaves some of everything.
+Those with a star have to be unlocked with golden treats in the cat basket first. Each weapon then has three or four upgrades, and after those it can be made a little stronger again and again. Squirrels drop acorns, pigeons feathers, hedgehogs quills, and robot vacuums batteries. The Thief leaves some of everything.
+
+The cat basket has powers too, which get stronger with every step:
+
+| Power | What it does |
+| --- | --- |
+| Zoomies | Shooing them out fills the wild meter. When it is full, Q gives triple damage and a lot of speed, and whoever is in the way goes flying |
+| Feral | R spends the same meter on claws. Nothing can hurt you until it is over |
+| Catnip cloud | A pounce leaves a cloud behind, and whoever breathes it goes for the others. The Thief does not care for it |
+| Kitten helper | Up to three kittens come along and shoot |
+| Combo blast | Every eighth one in a row sets off a shockwave |
 
 | Who | Does | So |
 | --- | --- | --- |
@@ -69,6 +83,7 @@ Each weapon then has three or four upgrades, and after those it can be made a li
 
 - `internal/game/arenas.go`: how places are made up, and what has to be true of every one of them (`flaw`).
 - `internal/game/perks.go`: the cat basket.
+- `internal/game/guns.go` and `powers.go`: the weapons and powers that it unlocks.
 - `internal/game/game.go`: how the cat moves (the numbers at the top), who comes when and how fast it gets worse (`comers` and `arrive`), the difficulties, and the weapons with how much they hold and how fast that comes back.
 - `internal/game/foes.go`: how tough and fast the animals are, and what they do.
 - `internal/game/shop.go`: what everybody drops, and what everything in the shop costs and does.

@@ -107,12 +107,16 @@ func (b *Bot) Play(g *Game) Input {
 			in.Dash = !g.Arena.Void
 			in.Jump = true
 		}
-		for w := Yarn; w > Hairball; w-- {
+		if p.Wild >= 1 && near < 12 && len(g.Foes) > 4 {
+			in.Feral = p.Hearts < 4
+			in.Zoom = !in.Feral || g.Perks[PerkFeral] == 0
+		}
+		for _, w := range []Gun{Yarn, Tennis, Rifle, Spray} {
 			if near < 5 && p.Rank[Spray] > 0 && p.Ammo[Spray] >= 1 {
 				in.Swap = int(Spray) + 1
 				break
 			}
-			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) && !(w == Spray && near > 5) {
+			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) && w != Spray {
 				in.Swap = int(w) + 1
 				break
 			}

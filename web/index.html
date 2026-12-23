@@ -61,6 +61,14 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #dash { left: 24px; bottom: 58px; display: flex; align-items: center; gap: 8px; font-size: 14px; }
 #dash i { display: block; width: 130px; height: 9px; background: #1b1a2ea0; overflow: hidden; }
 #dash b { display: block; height: 100%; width: 100%; background: var(--blue); transform-origin: left; }
+#wild { left: 24px; bottom: 84px; font-size: 15px; font-weight: 700; }
+#wild i { display: block; width: 240px; height: 12px; margin-top: 4px; background: #1b1a2ea0; overflow: hidden; }
+#wild b { display: block; height: 100%; background: linear-gradient(90deg, #ff9ac0, var(--gold)); transform-origin: left; }
+#wild.full i { box-shadow: 0 0 0 3px var(--gold); } #wild.full kbd { background: var(--gold); color: var(--ink); text-shadow: none; }
+#wild.feral b { background: #ff5a3a; }
+#power { inset: 0; opacity: 0; transition: opacity .25s; }
+#power.zoom { opacity: 1; background: radial-gradient(ellipse at center, transparent 50%, #ffd84a66); }
+#power.feral { opacity: 1; background: radial-gradient(ellipse at center, transparent 42%, #ff3a1a80); }
 #guns { right: 22px; bottom: 18px; display: grid; gap: 5px; justify-items: end; }
 #guns div { --c: 7px; position: relative; display: flex; gap: 10px; align-items: baseline; padding: 2px 12px 6px; opacity: .85; font-size: 15px; }
 #guns div.on { opacity: 1; font-size: 22px; font-weight: 700; background: #1b1a2e99; }
@@ -108,6 +116,9 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #have { font-size: 24px; } #have svg { width: 34px; height: 34px; }
 #goods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: min(1080px, 95vw); }
 #goods button { --c: 20px; position: relative; display: grid; justify-items: center; align-content: start; gap: 9px; padding: 16px 12px 20px; background: var(--cream); color: var(--ink); line-height: 1.25; text-align: center; grid-template-rows: auto auto auto auto 3.9em auto; }
+#goods.many { gap: 10px; }
+#goods.many button { padding: 9px 10px 12px; gap: 5px; grid-template-rows: auto auto auto auto 3.8em auto; }
+#goods.many .gun { height: 46px; } #goods.many b { font-size: 18px; } #goods.many > button > span { font-size: 14px; } #goods.many .purse { font-size: 17px; }
 #goods > .no, #goods > .done { background: #a9a3b4; }
 #goods > .on { box-shadow: inset 0 0 0 5px var(--blue); }
 #goods > .on.yes { box-shadow: inset 0 0 0 5px var(--gold); }
@@ -122,16 +133,17 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 .pips i { width: 13px; height: 13px; transform: rotate(45deg); border: 2.5px solid var(--ink); }
 .pips b { font-size: 14px !important; line-height: 13px; }
 .pips .on { background: var(--gold); }
-#basket { z-index: 8; align-content: center; gap: 14px; background: #141226f0; text-align: center; }
-#basket h2 { font-size: 40px; line-height: 1; color: var(--gold); }
+#basket { z-index: 8; align-content: safe center; gap: 8px; background: #141226f0; text-align: center; }
+#basket { padding: 10px; } #shut { font-size: 20px; } #basket h2 { font-size: 32px; line-height: 1; color: var(--gold); }
 .treat { width: 1.35em; height: 1.35em; vertical-align: -.32em; margin-right: .3em; }
 #open, #spend { background: #ffd84a38; } #open:hover, #spend:hover { background: #ffd84a60; } #open .treat, #spend .treat { margin-left: .3em; }
-#saved { font-size: 28px; font-weight: 700; }
-#perks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(900px, 95vw); }
-#perks button { --c: 14px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 13px 18px; text-align: left; background: var(--cream); color: var(--ink); line-height: 1.25; align-content: space-between; }
+#saved { font-size: 24px; line-height: 1.2; font-weight: 700; }
+#perks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: min(1200px, 95vw); }
+#perks h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 18px; text-align: left; color: var(--gold); line-height: 1.2; }
+#perks button { --c: 14px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 12px; text-align: left; background: var(--cream); color: var(--ink); line-height: 1.25; align-content: space-between; }
 #perks button:hover { background: #fff; }
 #perks .no { background: #a9a3b4; } #perks .done { background: #d9b84a; }
-#perks b { font-size: 19px; } #perks span { grid-column: 1 / -1; font-size: 14px; min-height: 2.5em; } #perks em { font-style: normal; font-weight: 700; grid-column: 2; }
+#perks b { font-size: 17px; white-space: nowrap; } #perks span { grid-column: 1 / -1; font-size: 13.5px; min-height: 2.7em; line-height: 1.28; } #perks em { font-style: normal; font-weight: 700; grid-column: 2; }
 #perks .pips { align-items: center; grid-column: 1; }
 #cheats { z-index: 8; background: #141226e0; } #cheats .card { width: min(600px, 100%); gap: 14px; } #cheats .slide { grid-template-columns: 6.5em 1fr 6em; } #cheats h3 { margin: 0; font-size: 20px; color: var(--gold); } #cheats .pick button { flex: 1 1 80px; } #cheats .pick [aria-pressed=true] { background: var(--gold); } #pause .card { width: min(570px, 100%); } #treatcount { font-size: 20px; }
 #money .gold { color: var(--gold); }
@@ -143,7 +155,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #offer p { text-shadow: 0 2px 0 var(--ink); }
 #load { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; text-align: center; background: var(--ink); font-size: 22px; padding: 24px; }
 @keyframes beat { to { transform: scale(1.07); } }
-@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #goods { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #goods { grid-template-columns: 1fr 1fr; } #perks { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 760px) { #title .side { gap: 12px; } #title h1 { font-size: 52px; } .keys { font-size: 14px; gap: 3px 12px; } }
 @media (prefers-reduced-motion: reduce) { #hearts.low { animation: none; } #cards button, .big { transition: none; } }
 </style>
@@ -152,7 +164,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 <canvas id="game" tabindex="-1" aria-label="The game"></canvas>
 
 <div id="hud" hidden>
-  <div id="hurt"></div><div id="dizzy"></div>
+  <div id="power"></div><div id="hurt"></div><div id="dizzy"></div>
   <div id="where"></div>
   <div id="money"></div>
   <div id="score"><span id="points">0</span><span id="combo"></span></div>
@@ -163,6 +175,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <div id="from"><i></i></div>
   <div id="banner" role="status"></div>
   <div id="tip" hidden><span></span></div>
+  <div id="wild" hidden><span id="wildname"></span><i><b></b></i></div>
   <div id="dash"><kbd>E</kbd><i><b></b></i></div>
   <div id="hearts"></div>
   <div id="guns"></div>
@@ -180,8 +193,9 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
     <span>Click, or <kbd>F</kbd></span><span>Shoot (hold it)</span>
     <span><kbd>Space</kbd></span><span>Jump, and again in the air</span>
     <span><kbd>E</kbd>, or right click</span><span>Pounce, and nothing can hurt you</span>
-    <span><kbd>1</kbd> to <kbd>3</kbd>, or wheel</span><span>Swap weapon</span>
+    <span>Numbers, or wheel</span><span>Swap weapon</span>
     <span><kbd>B</kbd></span><span>Shop, for weapons</span>
+    <span><kbd>Q</kbd>, <kbd>R</kbd></span><span>Zoomies and Feral, from the cat basket</span>
     <span><kbd>Esc</kbd> or <kbd>P</kbd></span><span>Pause</span>
   </div>
 </div></div>

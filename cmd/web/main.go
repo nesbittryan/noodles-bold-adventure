@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"syscall/js"
 
@@ -72,6 +73,9 @@ type app struct {
 	stage          *game.Arena
 	lamps          []art.Light
 	quiet          bool
+	wares          []game.Gun // what the shop has, in order
+	sucked         float64
+	meter          bool // the wild meter is on the screen
 	cheated        bool // this run does not count as a best
 	wheeled        float64
 }
@@ -164,7 +168,7 @@ func (a *app) menus() {
 	on(el("goods"), "click", func(e js.Value) {
 		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
 			a.in.Buy, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
-			a.chosen = a.in.Buy - 1
+			a.chosen = slices.Index(a.wares, game.Gun(a.in.Buy-1))
 		}
 	})
 	click("leave", a.leave)
@@ -379,10 +383,12 @@ func (a *app) controls() {
 		case "KeyE", "ShiftLeft", "ShiftRight": // tapping Shift five times opens a Windows setting, so E is the one on the screen
 			a.in.Dash = true
 			a.did["pounce"] = true
-		case "Digit1", "Digit2", "Digit3", "Digit4":
+		case "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6":
 			a.in.Swap = int(code[5] - '0')
 		case "KeyQ":
-			a.swap(1)
+			a.in.Zoom = true
+		case "KeyR":
+			a.in.Feral = true
 		case "Escape", "KeyP":
 			a.pause()
 		case "KeyB":
@@ -520,15 +526,25 @@ func (a *app) leave() {
 
 func (a *app) shopping(code string) {
 	switch code {
-	case "Digit1", "Digit2", "Digit3", "Digit4":
-		a.chosen = int(code[5]-'0') - 1
-		a.in.Buy = a.chosen + 1
+	case "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7":
+		if n := int(code[5] - '1'); n < len(a.wares) {
+			a.chosen = n
+			a.in.Buy = int(a.wares[n]) + 1
+		}
 	case "ArrowLeft", "KeyA":
 		a.chosen = max(0, a.chosen-1)
 	case "ArrowRight", "KeyD":
-		a.chosen = min(int(game.Guns)-1, a.chosen+1)
+		a.chosen = min(len(a.wares)-1, a.chosen+1)
+	case "ArrowUp", "KeyW":
+		if len(a.wares) > 4 && a.chosen >= 4 {
+			a.chosen -= 4
+		}
+	case "ArrowDown", "KeyS":
+		if len(a.wares) > 4 {
+			a.chosen = min(len(a.wares)-1, a.chosen+4)
+		}
 	case "Space", "Enter":
-		a.in.Buy = a.chosen + 1
+		a.in.Buy = int(a.wares[a.chosen]) + 1
 	case "KeyB", "Escape":
 		a.leave()
 	case "KeyP":
@@ -612,6 +628,13 @@ func (a *app) advance(dt float64) {
 	in.Fire = a.button || a.keys["KeyF"] || a.keys["Enter"]
 	in.Yaw, in.Pitch = a.yaw, a.pitch
 	in.Kind = 0.012
+	if g.P.Sucks && a.t-a.sucked > 0.22 {
+		a.sucked = a.t
+		a.sound.play("suck", 0.6, 0)
+	}
+	if g.P.Power != game.Tame { // everything looks faster
+		a.zoom = math.Max(a.zoom, 1.4)
+	}
 	if !a.mouse {
 		in.Kind = 0.1
 	}
@@ -629,6 +652,7 @@ func (a *app) advance(dt float64) {
 		}
 		g.Step(*in)
 		in.Jump, in.Dash, in.Swap, in.Pick, in.Buy, in.Shop = false, false, 0, 0, 0, false
+		in.Zoom, in.Feral = false, false
 		for _, e := range g.Take() {
 			a.tell(e)
 		}
@@ -646,7 +670,7 @@ func (a *app) tell(e game.Event) {
 	here := func(name string) { a.sound.play(name, 1, 0) }
 	switch e.Kind {
 	case game.Shoot:
-		a.sound.play("shoot"+strconv.Itoa(e.N), []float64{0.5, 0.9, 0.9, 0.6}[e.N], 0)
+		a.sound.play("shoot"+strconv.Itoa(e.N), []float64{0.5, 0.9, 0.9, 1, 0.45, 1, 0.6}[e.N], 0)
 	case game.Dry:
 		here("dry")
 	case game.Bop:
@@ -748,6 +772,30 @@ func (a *app) tell(e game.Event) {
 		there("squeak")
 	case game.Zap:
 		there("zap")
+	case game.Ready:
+		here("ready")
+	case game.Wilder:
+		here("wild" + strconv.Itoa(e.N))
+		a.did["wild"] = true
+		if game.Power(e.N) == game.Feral {
+			a.banner("Feral!", "Nothing can hurt you. Swipe!", 1.6)
+		} else {
+			a.banner("Zoomies!", "Triple damage. Run them over!", 1.6)
+		}
+	case game.Calm:
+		here("calm")
+	case game.Swipe:
+		a.sound.play("swipe", 0.8, float64(e.N)-0.5)
+	case game.Whiff:
+		here("whiff")
+	case game.Blast:
+		here("blast")
+	case game.Mew:
+		a.sound.play("mew", 0.35, side)
+	case game.Gulp:
+		here("gulp")
+	case game.Splinters:
+		there("splint")
 	case game.Nap:
 		here("nap")
 		a.end()

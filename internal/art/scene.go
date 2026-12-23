@@ -35,6 +35,10 @@ type Scene struct {
 	bits    []bit
 	flashes []flash
 	sparks  []spark
+	streaks []streak
+	turned  float64
+	Slash   float64 // a swipe, from 1 to 0
+	hand    int
 	Kick    float64 // the weapon jumps back
 	Shake   float64
 	Swap    float64 // the weapon comes up again
@@ -55,19 +59,24 @@ func (s *Scene) burst(at V, n int, fast float64, size float64, end, fall float64
 	}
 }
 
-var hairs = [game.Guns]Color{0xb39cf0, 0x8fdcff, 0xff6f91, 0xff4d5a}
+var hairs = [game.Guns]Color{0xb39cf0, 0x8fdcff, 0xff6f91, 0xffe0a0, 0xd6f04a, 0xc9c4d8, 0xff4d5a}
 
 // Tell takes in something that just happened.
 func (s *Scene) Tell(e game.Event) {
+	s.wild(e)
 	at := e.At
 	switch e.Kind {
 	case game.Shoot:
 		if game.Gun(e.N) == game.Shoulder {
 			break
 		}
-		s.Kick = [game.Held]float64{0.45, 0.8, 1.2}[e.N]
+		s.Kick = [game.Held]float64{0.45, 0.8, 1.2, 1.7, 0.3, 1.6}[e.N]
 		if g := game.Gun(e.N); g == game.Spray {
 			s.jet(at, e.To)
+		} else if g == game.Rifle {
+			s.streaks = append(s.streaks, streak{a: at, b: at.Add(e.To.Mul(70))})
+			s.burst(at.Add(e.To.Mul(0.5)), 8, 3, 0.05, 0.25, 6, Wood, Box, 0xe8c07a, 0xfff0c8)
+			s.Shake = math.Max(s.Shake, 0.3)
 		} else {
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[g], end: 0.07})
 		}
@@ -82,6 +91,9 @@ func (s *Scene) Tell(e game.Event) {
 	case game.Block:
 		s.burst(at, 3, 6, 0.05, 0.2, 0, Lit, Ball, 0xffe9a0)
 	case game.Gone:
+		if e.Quiet {
+			break
+		}
 		big := 1.0
 		if e.Foe == game.Thief {
 			big = 3
@@ -179,6 +191,15 @@ func (s *Scene) Pass(dt float64) {
 		}
 	}
 	s.sparks = s.sparks[:n]
+	n = 0
+	for _, k := range s.streaks {
+		if k.age += dt; k.age < 0.2 {
+			s.streaks[n] = k
+			n++
+		}
+	}
+	s.streaks = s.streaks[:n]
+	s.Slash = math.Max(0, s.Slash-5.5*dt)
 	s.Kick = math.Max(0, s.Kick-s.Kick*13*dt-dt*0.2)
 	s.Shake = math.Max(0, s.Shake-1.9*dt)
 	s.Swap = math.Max(0, s.Swap-4.5*dt)
@@ -195,6 +216,7 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 		pickup(p, u, t)
 	}
 	flap(p, g, t)
+	s.company(p, g, t)
 	for _, d := range g.Arena.Pads { // light rising from what throws you up
 		c := map[string]Color{"garden": 0xffe28a, "oak": 0xc49aff, "roofs": 0x59f0e0, "moon": 0x6fd8ff}[look]
 		for i := range 3 {
@@ -348,6 +370,22 @@ func (s *Scene) shot(p Pen, o *game.Shot, t float64) {
 		q.Ring(0, 0, 0, o.R*0.95, 0.5, 0xffa9c0)
 		p.Of(Wool).Rod(at, at.Sub(way.Mul(0.9)), 0.03, 0xff6f91)
 		p.Light(at, 0.9, 0xff6f91, 0.4+0.3*math.Sin(o.Age*30))
+	case game.Tennis:
+		q.Yaw(o.Age*14).Pitch(o.Age*9).Inked(0.015).Of(Wool).Ball(0, 0, 0, o.R, o.R, o.R, 0xd6f04a)
+		q.Of(Lit).Yaw(o.Age*14).Pitch(o.Age*9).Ring(0, 0, 0, o.R*0.9, 0.12, 0xffffff)
+		p.Light(at, 0.5, 0xd6f04a, 0.3)
+	case game.Cannon: // somebody, rolled up and not amused
+		c := foeFur[o.Body]
+		q = q.Yaw(o.Age * 11).Pitch(o.Age * 13).Inked(ink).Of(Fur)
+		q.Ball(0, 0, 0, o.R, o.R, o.R, c)
+		for _, s := range []float64{-1, 1} {
+			q.Thorn(v(s*0.15, o.R*0.7, 0), v(s*0.25, o.R*1.5, 0), 0.12, c)
+			q.Of(Lit).Ball(s*0.16, 0.1, -o.R*0.9, 0.09, 0.11, 0.05, 0xffffff)
+		}
+		for i := 1; i < 4; i++ {
+			k := at.Sub(way.Mul(float64(i) * 0.5))
+			p.Light(k, 0.7-float64(i)*0.12, 0xdfe8ff, 0.4)
+		}
 	default:
 		c := hairs[o.Gun]
 		r := o.R * 0.95
@@ -453,6 +491,36 @@ func weapon(p Pen, g game.Gun, heat, t float64, held bool) {
 			p.Of(Wool).Ball(0, 0, -0.33, 0.105, 0.105, 0.105, 0xff6f91)
 		}
 		p.Of(Wool).At(0, 0.17, 0.02).Roll(math.Pi/2).Yaw(t*0.4+heat*3).Ball(0, 0, 0, 0.09, 0.09, 0.09, 0xffd84a)
+	case game.Rifle: // a takeaway box, a rubber band and a chopstick
+		p.Of(Wood).Rod(v(0, 0, 0.1), v(0, 0, -0.72), 0.04, 0xc98a4a)
+		p.Of(Plain).Box(0, 0, 0.16, 0.085, 0.09, 0.15, 0xfff6e6)
+		p.Of(Plain).Box(0, 0.1, 0.16, 0.095, 0.015, 0.16, 0xe8483f)
+		bare.Box(0.086, 0, 0.16, 0.003, 0.05, 0.05, 0xe8483f)
+		p.Of(Wood).Box(0, 0.0, -0.66, 0.11, 0.022, 0.022, 0x8a5a34)
+		back := 0.06 - 0.6*math.Min(1, heat*0.9)
+		for _, s := range []float64{-1, 1} { // the band snaps forward, and is pulled back again
+			p.Rod(v(s*0.105, 0.02, -0.66), v(0, 0.05, back), 0.01, 0xff6f91)
+		}
+		if heat < 0.5 {
+			p.Of(Wood).Rod(v(0, 0.055, back), v(0, 0.055, -0.8), 0.016, 0xffe0a0)
+			p.Of(Wood).Thorn(v(0, 0.055, -0.8), v(0, 0.055, -0.9), 0.016, 0xfff6e6)
+		}
+	case game.Tennis: // the machine itself. The barrels are drawn with the paws, since they turn
+		p.Of(Metal).Box(0, 0, 0.14, 0.12, 0.12, 0.14, 0x3f8a6f)
+		p.Of(Metal).Rod(v(0, 0.12, 0.14), v(0, 0.27, 0.14), 0.1, 0x8fd9bb)
+		for i := range 5 {
+			a := float64(i)*1.257 + heat
+			p.Of(Wool).Ball(math.Cos(a)*0.055, 0.29, 0.14+math.Sin(a)*0.055, 0.05, 0.05, 0.05, 0xd6f04a)
+		}
+	case game.Cannon: // a vacuum cleaner that was not asked
+		p.Of(Metal).Rod(v(0, 0, 0.24), v(0, 0, -0.08), 0.13, 0xe8483f)
+		p.Of(Metal).Rod(v(0, 0, -0.06), v(0, 0, -0.3), 0.075, 0x3a3f52)
+		p.Of(Metal).Rod(v(0, 0, -0.28), v(0, 0, -0.38), 0.13, 0xdfe4ee)
+		bare.Rod(v(0, 0, -0.375), v(0, 0, -0.386), 0.108, 0x14121f)
+		for i := range 3 {
+			z := -0.1 - float64(i)*0.065
+			p.Of(Metal).Rod(v(0, 0, z), v(0, 0, z-0.025), 0.088, 0x545b75)
+		}
 	}
 	_ = held
 }
@@ -472,8 +540,28 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	bob, sway := math.Sin(p.Walked*1.5)*fast, math.Cos(p.Walked*0.75)*fast
 	drop := vec.Clamp(p.Vel.Y*-0.006, -0.05, 0.05)
 	dash := vec.Clamp(p.Dash*6, 0, 1)
-	hand := pen.At(0.3+sway*0.014, -0.28+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Held]float64{0.8, 0.62, 0.66}[p.Gun]).Inked(0.005)
+	hand := pen.At(0.3+sway*0.014, -0.28+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Held]float64{0.8, 0.62, 0.66, 0.6, 0.56, 0.54}[p.Gun]).Inked(0.005)
+	if p.Power == game.Feral {
+		s.claws(pen, g, bob, drop, t)
+		s.shoulder(b, pen, g, m, t)
+		return
+	}
 	weapon(hand, p.Gun, s.Kick, t, true)
+	if p.Gun == game.Tennis { // the drum goes round
+		s.turned += p.Spin * 0.5
+		drum := hand.Of(Metal).At(0, 0.02, -0.12).Roll(s.turned)
+		for i := range 5 {
+			a := float64(i) * 1.257
+			x, y := math.Cos(a)*0.075, math.Sin(a)*0.075
+			drum.Rod(v(x, y, 0.05), v(x, y, -0.32), 0.036, 0xdfe4ee)
+		}
+		drum.Rod(v(0, 0, -0.2), v(0, 0, -0.24), 0.125, 0x3f8a6f)
+	}
+	for i := range p.Belly { // whoever is in the bag kicks
+		c := foeFur[p.Belly[i]]
+		a := float64(i) * 1.05
+		hand.Of(Fur).Ball(math.Cos(a)*0.09, 0.1+math.Sin(a)*0.05+math.Sin(t*17+a*3)*0.012, 0.12+float64(i%2)*0.08, 0.06, 0.06, 0.06, c)
+	}
 	arm := func(from, to V) {
 		q := pen.Of(Fur).Inked(0.0055)
 		q.Rod(from, to.To(from, 0.1), 0.058, noodleFur)
@@ -487,10 +575,16 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	inv := func(w V) V { d := w.Sub(m.T); return v(d.Dot(m.X), d.Dot(m.Y), d.Dot(m.Z)) }
 	arm(v(0.48, -0.62, -0.05), inv(grip))
 	off := v(-0.33-sway*0.014, -0.35-bob*0.013+drop+dash*0.16, -0.62-dash*0.2)
-	if p.Gun == game.Spray || p.Gun == game.Yarn {
+	if p.Gun != game.Hairball {
 		off = inv(hand.M.On(v(-0.09, -0.1, -0.14)))
 	}
 	arm(v(-0.5, -0.66, -0.05), off)
+	s.shoulder(b, pen, g, m, t)
+}
+
+// shoulder is the laser that sits there, if it was bought.
+func (s *Scene) shoulder(b *Batch, pen Pen, g *game.Game, m vec.Mat, t float64) {
+	p := &g.P
 	if p.Rank[game.Shoulder] > 0 {
 		at, way := podAt, v(math.Sin(t*0.9)*0.25, math.Sin(t*1.3)*0.08, -1)
 		if f := p.Marks[0]; f != nil {

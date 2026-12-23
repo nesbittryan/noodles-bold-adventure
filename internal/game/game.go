@@ -41,6 +41,9 @@ const (
 	Hairball Gun = iota
 	Spray
 	Yarn
+	Rifle
+	Tennis
+	Cannon
 	Shoulder // this one fires by itself
 	Guns
 
@@ -64,6 +67,9 @@ var Arms = [Guns]gunFacts{
 	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
 	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 5.5},
 	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 10, Fill: 11, Wide: 4},
+	{Name: "Chopstick rifle", Wait: 1.1, Hurt: 230, Full: 8, Fill: 9},
+	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 11, Speed: 58, R: 0.17, Full: 150, Fill: 12},
+	{Name: "Vacuum cannon", Wait: 0.4, Hurt: 170, Speed: 44, R: 0.45, Full: 12, Fill: 12, Wide: 10},
 	{Name: "Shoulder laser", Wait: 3.5, Hurt: 15},
 }
 
@@ -99,6 +105,16 @@ type Player struct {
 	Zapping    float64 // how much longer it fires
 	Marks      [2]*Foe // who it fires at. The second one is for the upgrade
 	zap        float64
+	Wild       float64 // the meter for the powers, up to 1
+	Power      Power
+	PowerFor   float64 // how much longer
+	PowerAll   float64 // out of this much
+	claw       int
+	cloud      float64 // until catnip can be left again
+	blast      float64
+	Spin       float64   // of the tennis machine
+	Belly      []FoeKind // who is in the vacuum cannon
+	Sucks      bool
 	thrown     int // how many times yarn was launched
 	Walked     float64
 }
@@ -114,7 +130,11 @@ type Shot struct {
 	R, Hurt float64
 	Drop    float64
 	Goal    *Foe // who it is after
-	Toy     bool // it does not go off when it hits something, but sits down there first
+	Hops    int  // how often it can still bounce on to somebody else
+	Gain    float64
+	last    *Foe
+	Body    FoeKind // who was fired out of the vacuum cannon
+	Toy     bool    // it does not go off when it hits something, but sits down there first
 	Sits    bool
 	Off     V // where it seemed to come from, which is the paw and not the eye
 	dead    bool
@@ -174,16 +194,26 @@ const (
 	Again  // up again, thanks to a spare life
 	Zap
 	Squeak // a toy sits down
+	Wilder // a power starts
+	Calm
+	Ready // the meter is full
+	Swipe
+	Whiff // catnip
+	Blast
+	Mew
+	Gulp
+	Splinters
 )
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
 type Event struct {
-	Kind Kind
-	At   V
-	To   V
-	N    int
-	Text string
-	Foe  FoeKind
+	Kind  Kind
+	At    V
+	To    V
+	N     int
+	Text  string
+	Foe   FoeKind
+	Quiet bool // nothing to see: it happened right in front of the nose
 }
 
 type Input struct {
@@ -193,10 +223,11 @@ type Input struct {
 	Hold        bool // still held
 	Dash        bool // just pressed
 	Fire        bool
-	Swap        int     // 1 to 3 for a weapon, 0 for none
+	Swap        int     // 1 to 6 for a weapon, 0 for none
+	Zoom, Feral bool    // just pressed
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
 	Pick        int     // 1 to 3, when choosing
-	Buy         int     // 1 to 4, in the shop
+	Buy         int     // 1 to 7, in the shop
 	Shop        bool    // just pressed: goes in, or out
 }
 
@@ -224,6 +255,8 @@ type Game struct {
 	Shooed   int
 	Beat     int // how often the thief was beaten
 	Perks    Perks
+	Clouds   []*Cloud
+	Kittens  []*Kitten
 	Treats   float64 // earned in this run, to keep
 	spare    int     // lives
 	budget   float64 // how much may still arrive, see arrive
@@ -279,7 +312,8 @@ func (g *Game) Enter(a *Arena) {
 	for w := Spray; w < Held; w++ {
 		p.Ammo[w] = g.Arm(w).Full
 	}
-	g.Foes, g.Shots, g.Pickups = nil, nil, nil
+	g.Foes, g.Shots, g.Pickups, g.Clouds, g.Kittens = nil, nil, nil, nil, nil
+	p.Belly, p.Spin, p.Sucks = nil, 0, false
 	g.phase(Fight)
 	g.say(Event{Kind: Enter, Text: a.Name})
 }
@@ -323,6 +357,7 @@ func (g *Game) Step(in Input) {
 	g.Treats += Tick / 20 * g.Mood.Treats
 	g.recharge()
 	g.movePlayer(in)
+	g.powers(in)
 	g.fire(in)
 	g.shoulder()
 	g.moveShots()
@@ -452,8 +487,15 @@ func (g *Game) movePlayer(in Input) {
 		p.Dash, p.DashRest = dashTime, DashRest*math.Pow(0.75, float64(g.Has[UpPounce]))
 		p.dashHit = map[*Foe]bool{}
 		g.say(Event{Kind: Pounce, At: p.Pos})
+		g.catnip()
 	}
 	speed := runSpeed * (1 + 0.04*float64(g.Perks[PerkLegs])) * (1 + 0.12*float64(g.Has[UpCatnip]))
+	switch p.Power {
+	case Zoomies:
+		speed *= zoomFast
+	case Feral:
+		speed *= feralFast
+	}
 	if p.Dash > 0 {
 		p.Dash -= Tick
 		p.Vel = p.dashWay.Mul(dashSpeed)
@@ -542,7 +584,7 @@ func (g *Game) wide(p V) bool {
 // hurt takes a heart, unless something just did.
 func (g *Game) hurt(from V) {
 	p := &g.P
-	if p.Daze > 0 || p.Dash > 0 || g.Phase == Lost || g.Phase == Choose || g.Phase == Shop {
+	if p.Daze > 0 || p.Dash > 0 || p.Power == Feral || g.Phase == Lost || g.Phase == Choose || g.Phase == Shop {
 		return
 	}
 	p.Hearts--
