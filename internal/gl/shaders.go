@@ -44,7 +44,7 @@ precision highp sampler2DShadow;
 in vec3 vWorld; in vec3 vLocal; in vec3 vNormal; in vec4 vShade;
 flat in vec4 vColor; flat in vec4 vKind;
 uniform vec3 uEye, uSun, uSunlight, uSky, uGround, uFog;
-uniform float uHaze, uTime;
+uniform float uHaze, uTime, uFlat;
 uniform sampler2DShadow uShadow;
 uniform int uLights;
 uniform vec4 uLightAt[6];
@@ -73,7 +73,13 @@ float shade() {
   return k/6.;
 }
 void main() {
-  vec3 n = normalize(vNormal), c = vColor.rgb, a = abs(n);
+  vec3 n = normalize(vNormal), c = vColor.rgb;
+  if (uFlat > 0. && vKind.z == 0.) { // one shade for every side, each a little different
+    n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    if (dot(n, uEye-vWorld) < 0.) n = -n;
+    vec3 q = floor(n*3.+.5); c *= .93+.14*fract(sin(dot(q, vec3(12.99, 78.23, 37.72)))*437.5);
+  }
+  vec3 a = abs(n);
   int kind = int(vKind.x+.5);
   vec2 uv = a.y > a.x && a.y > a.z ? vWorld.xz : a.x > a.z ? vWorld.zy : vWorld.xy;
   float shine = 0., gloss = 40., glow = vColor.a, bump = 0.;
@@ -81,7 +87,7 @@ void main() {
   float near = 1.-smoothstep(14., 40., far);
   if (kind == 12) { color = vec4(pow(mix(c*(1.+glow), uFog, 1.-exp(-far*uHaze*.6)), vec3(1./2.2)), 1.); return; }
   if (kind == 1) { float q = cloud(uv*.22), w = noise(uv*3.); c *= .8 + .42*smoothstep(.3,.7,q); c *= .93+.14*step(.5, w)*near; }
-  else if (kind == 2) { float q = noise(uv*4.2+n.xz*2.), w = noise(uv*9.+4.); c *= .72 + .3*step(.42, q) + .22*step(.62, w)*(.4+.6*near); }
+  else if (kind == 2) { float q = noise(uv*4.2+n.xz*2.), w = noise(uv*9.+4.); c *= mix(.72 + .3*step(.42, q) + .22*step(.62, w)*(.4+.6*near), 1., uFlat*.72); }
   else if (kind == 3) { float p = uv.y*1.9; if (a.y > .6) p = uv.x*1.9; float o = a.y > .6 ? uv.y : uv.x; c *= .87+.2*hash(vec2(floor(p), 3.)); c *= .93+.12*noise(vec2(o*1.4, p*9.)); c *= 1.-.42*line(p, .035)*(.3+.7*near); }
   else if (kind == 4) { vec2 b = uv*vec2(1.05, 2.6); b.x += .5*mod(floor(b.y), 2.); c *= .88+.24*hash(floor(b)); c = mix(c, c*.62, max(line(b.x,.035), line(b.y,.07))*near*(1.-step(.7,a.y))); }
   else if (kind == 5) { c *= .75+.5*noise(uv*7.); }
@@ -98,7 +104,7 @@ void main() {
   else if (kind == 15) { vec2 b = uv*7.; c *= .86+.18*mod(floor(b.x)+floor(b.y), 2.)*near + .09*(1.-near); }
   else if (kind == 16) { shine = 1.6; gloss = 120.; c = mix(c, uSky, .35*pow(1.-max(0., dot(n,toEye)), 2.)); }
   float d = dot(n, uSun), s = d > -.1 ? shade() : 0.;
-  float lit = smoothstep(-.06, .42, d)*s;
+  float lit = smoothstep(-.06, .42+.5*uFlat, d)*s;
   vec3 light = mix(uGround, uSky, n.y*.5+.5) + uSunlight*lit;
   for (int i = 0; i < uLights; i++) {
     vec3 t = uLightAt[i].xyz - vWorld; float l = length(t), k = max(0., 1.-l/uLightAt[i].w);

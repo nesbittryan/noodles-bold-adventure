@@ -42,6 +42,8 @@ kbd { font: inherit; font-size: .88em; display: inline-block; min-width: 1.7em; 
 .card { background: #1b1a2ef2; border-radius: 26px; padding: 28px 32px; width: min(520px, 100%); display: grid; gap: 18px; box-shadow: 0 20px 60px #0009; }
 .card h2 { font-size: 38px; line-height: 1; font-weight: 700; color: var(--gold); }
 .sheet.win { justify-items: start; padding-left: max(16px, 5vw); background: linear-gradient(90deg, #141226c0, transparent 60%); }
+.card .pick { flex-wrap: wrap; }
+.card .pick button { flex: 1 1 100px; background: #fff6e614; }
 .slide { display: grid; grid-template-columns: 9em 1fr 3em; align-items: center; gap: 12px; font-size: 15px; }
 input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
@@ -140,6 +142,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 
 <div id="pause" class="sheet" hidden><div class="card">
   <h2 id="pausename">Paused</h2>
+  <div><p class="label">Style</p><div id="styles" class="pick"></div></div>
   <div class="slide"><label for="turn">Mouse speed</label><input id="turn" type="range" min="10" max="300" step="5"><output></output></div>
   <div class="slide"><label for="wide">Field of view</label><input id="wide" type="range" min="65" max="110" step="1"><output></output></div>
   <div class="slide"><label for="loud">Sounds</label><input id="loud" type="range" min="0" max="100" step="5"><output></output></div>

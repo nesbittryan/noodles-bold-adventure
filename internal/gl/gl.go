@@ -48,6 +48,7 @@ type program struct {
 type shapes struct {
 	array [art.Meshes]js.Value
 	data  [art.Meshes]js.Value
+	bin   [art.Meshes][]js.Value // to be thrown away with it
 	size  [art.Meshes]int
 	n     [art.Meshes]int
 	inked [art.Meshes]int // these come first, and get an outline
@@ -66,6 +67,7 @@ type Screen struct {
 	room                        int
 	fresh                       bool
 	look                        art.Look
+	style                       art.Style
 	half                        float64
 	W, H                        int
 	order                       []float32
@@ -87,7 +89,7 @@ func Open(canvas js.Value) (*Screen, error) {
 			return nil, err
 		}
 	}
-	s.stage, s.world, s.paws = s.prepare(false), s.prepare(true), s.prepare(true)
+	s.Style(art.Styles[0])
 	s.bare = c.Call("createVertexArray")
 	target := func(shadow bool) (js.Value, js.Value) {
 		t := c.Call("createTexture")
@@ -155,21 +157,40 @@ func (s *Screen) hand(b []byte) js.Value {
 	return s.bytes.Call("subarray", 0, len(b))
 }
 
+// Style changes what every shape looks like. The arena has to be sent again afterwards.
+func (s *Screen) Style(to art.Style) {
+	for _, b := range []*shapes{s.stage, s.world, s.paws} {
+		if b == nil {
+			continue
+		}
+		for i := range b.array {
+			s.gl.Call("deleteVertexArray", b.array[i])
+			for _, k := range b.bin[i] {
+				s.gl.Call("deleteBuffer", k)
+			}
+		}
+	}
+	s.style = to
+	s.stage, s.world, s.paws = s.prepare(false), s.prepare(true), s.prepare(true)
+}
+
 func (s *Screen) prepare(fine bool) *shapes {
 	c, b := s.gl, &shapes{}
-	for i, m := range art.Shapes(fine) {
+	for i, m := range s.style.Shapes(fine) {
 		b.array[i] = c.Call("createVertexArray")
 		c.Call("bindVertexArray", b.array[i])
-		c.Call("bindBuffer", cArray, c.Call("createBuffer"))
+		corners, faces := c.Call("createBuffer"), c.Call("createBuffer")
+		c.Call("bindBuffer", cArray, corners)
 		c.Call("bufferData", cArray, s.hand(raw(m.Corners)), cStatic)
 		for k := range 3 {
 			c.Call("enableVertexAttribArray", k)
 			c.Call("vertexAttribPointer", k, 3, cFloat, false, 36, k*12)
 		}
-		c.Call("bindBuffer", cElements, c.Call("createBuffer"))
+		c.Call("bindBuffer", cElements, faces)
 		c.Call("bufferData", cElements, s.hand(raw(m.Faces)), cStatic)
 		b.faces[i] = len(m.Faces)
 		b.data[i] = c.Call("createBuffer")
+		b.bin[i] = []js.Value{corners, faces, b.data[i]}
 		c.Call("bindBuffer", cArray, b.data[i])
 		for k := range 5 {
 			c.Call("enableVertexAttribArray", 3+k)
@@ -361,12 +382,17 @@ func (s *Screen) Draw(v View) {
 	s.m4(s.main, "uShade", sun)
 	s.v3(s.main, "uEye", v.At.T)
 	s.v3(s.main, "uSun", l.Sun.Unit())
-	s.color(s.main, "uSunlight", l.Sunlight, l.Bright)
+	s.color(s.main, "uSunlight", l.Sunlight, l.Bright*float32(s.style.Sun))
 	s.color(s.main, "uSky", l.Sky, l.Ambient)
 	s.color(s.main, "uGround", l.Ground, l.Ambient)
 	s.color(s.main, "uFog", l.Fog, 1)
 	s.f1(s.main, "uHaze", float64(l.Haze))
 	s.f1(s.main, "uTime", v.Time)
+	flat := 0.0
+	if s.style.Flat {
+		flat = 1
+	}
+	s.f1(s.main, "uFlat", flat)
 	c.Call("bindTexture", cTexture, s.shadeMap)
 	c.Call("uniform1i", s.main.at["uShadow"], 0)
 	n := min(6, len(v.World.Lights))
@@ -387,11 +413,14 @@ func (s *Screen) Draw(v View) {
 	s.draw(s.stage, false, art.Blade)
 
 	outline := func(b *shapes, see [16]float64) {
+		if s.style.Ink == 0 {
+			return
+		}
 		c.Call("useProgram", s.ink.Value)
 		s.m4(s.ink, "uView", see)
 		s.v3(s.ink, "uEye", v.At.T)
 		s.f1(s.ink, "uTime", v.Time)
-		s.f1(s.ink, "uThick", 1)
+		s.f1(s.ink, "uThick", s.style.Ink)
 		s.f1(s.ink, "uHaze", float64(l.Haze))
 		s.color(s.ink, "uInk", l.Ink, 1)
 		s.color(s.ink, "uFog", l.Fog, 1)

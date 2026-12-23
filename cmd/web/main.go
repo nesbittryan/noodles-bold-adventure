@@ -36,17 +36,18 @@ type app struct {
 	paws   art.Batch
 	bot    *game.Bot
 
-	mode       mode
-	hero, mood int
-	keys       map[string]bool
-	in         game.Input
-	yaw, pitch float64
-	spin       float64
-	mouse      bool // the mouse is being used to look, and not the arrows
-	locked     bool
-	refused    int
-	button     bool
-	edge       float64 // where the mouse is, when the browser will not let go of it
+	mode          mode
+	hero, mood    int
+	style, styled int // chosen, and the one on the screen
+	keys          map[string]bool
+	in            game.Input
+	yaw, pitch    float64
+	spin          float64
+	mouse         bool // the mouse is being used to look, and not the arrows
+	locked        bool
+	refused       int
+	button        bool
+	edge          float64 // where the mouse is, when the browser will not let go of it
 
 	last, spare, t float64
 	frame          int
@@ -83,6 +84,8 @@ func main() {
 	a.sound = newSpeaker()
 	a.hero = int(vec.Clamp(loadNumber("hero", 0), 0, 2))
 	a.mood = int(vec.Clamp(loadNumber("mood", 1), 0, 2))
+	a.style = int(vec.Clamp(loadNumber("style", 0), 0, float64(len(art.Styles)-1)))
+	a.restyle()
 	a.settings()
 	a.menus()
 	a.controls()
@@ -154,6 +157,11 @@ func (a *app) menus() {
 		list += fmt.Sprintf(`<button data-n="%d">%s<small>%s</small></button>`, i, m.Name, []string{"Take it easy", "As it should be", "Double points"}[i])
 	}
 	el("moods").Set("innerHTML", list)
+	list = ""
+	for i, s := range art.Styles {
+		list += fmt.Sprintf(`<button data-n="%d">%s<small>%s</small></button>`, i, s.Name, s.About)
+	}
+	el("styles").Set("innerHTML", list)
 	choose := func(id string, to *int) {
 		on(el(id), "click", func(e js.Value) {
 			b := e.Get("target").Call("closest", "button")
@@ -161,13 +169,15 @@ func (a *app) menus() {
 				return
 			}
 			*to, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
-			save(map[string]string{"heroes": "hero", "moods": "mood"}[id], strconv.Itoa(*to))
+			save(map[string]string{"heroes": "hero", "moods": "mood", "styles": "style"}[id], strconv.Itoa(*to))
 			a.press()
+			a.restyle()
 			a.sound.play("pick", 1, 0)
 		})
 	}
 	choose("heroes", &a.hero)
 	choose("moods", &a.mood)
+	choose("styles", &a.style)
 	click("play", a.play)
 	click("settings", func() { a.sheet("Settings", false) })
 	click("resume", a.resume)
@@ -193,7 +203,7 @@ func (a *app) menus() {
 
 // press shows which buttons are chosen.
 func (a *app) press() {
-	for id, n := range map[string]int{"heroes": a.hero, "moods": a.mood} {
+	for id, n := range map[string]int{"heroes": a.hero, "moods": a.mood, "styles": a.style} {
 		list := el(id).Get("children")
 		for i := range list.Length() {
 			list.Index(i).Call("setAttribute", "aria-pressed", i == n)
@@ -230,6 +240,19 @@ func (a *app) home() {
 	a.sound.hush = false
 	a.sound.levels()
 	a.sound.sing("title")
+}
+
+// restyle draws everything in the style that is chosen, if it is not already.
+func (a *app) restyle() {
+	if a.styled == a.style {
+		return
+	}
+	a.styled = a.style
+	a.screen.Style(art.Styles[a.style])
+	if now := a.stage; now != nil {
+		a.stage = nil
+		a.setStage(now)
+	}
 }
 
 func (a *app) setStage(to *game.Arena) {
@@ -355,6 +378,12 @@ func (a *app) controls() {
 			a.swap(1)
 		case "Escape", "KeyP":
 			a.pause()
+		case "KeyV": // the next style, to compare them on the spot
+			a.style = (a.style + 1) % len(art.Styles)
+			save("style", strconv.Itoa(a.style))
+			a.restyle()
+			a.press()
+			a.banner(art.Styles[a.style].Name, "", 1.2)
 		case "KeyM":
 			a.sound.Music, a.sound.Loud = 0, 0
 			for id, x := range map[string]*float64{"loud": &a.sound.Loud, "song": &a.sound.Music} {

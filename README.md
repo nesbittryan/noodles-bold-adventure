@@ -33,6 +33,7 @@ That writes `dist/noodles-bold-adventure.html`.
 | E, right click or Shift | Pounce. Nothing can hurt you while you do |
 | 1 to 4, Q or the wheel | Swap weapon |
 | Esc or P | Pause, settings, and let go of the mouse |
+| V | Next visual style: Round, Cut, Crisp or Blocks. Also in the settings |
 | M | Sound on/off |
 
 ## How it works
@@ -64,6 +65,7 @@ That writes `dist/noodles-bold-adventure.html`.
 - `internal/game/foes.go`: how tough and fast the animals are, and what they do.
 - `internal/game/upgrades.go`: the upgrades.
 - `internal/art`: what everything looks like. `Looks` in `arenas.go` has the sky and the light.
+- `internal/art/meshes.go`: the visual styles. `Styles` lists them, and each has its own set of basic shapes.
 - `internal/gl/shaders.go`: grass, wood, brick and the rest, and the sky.
 - `internal/synth/synth.go`: the sounds, and the music written out in letters.
 - `web/index.html`: the menus.
