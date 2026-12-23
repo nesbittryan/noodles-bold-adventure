@@ -55,7 +55,7 @@ func (g *Game) fire(in Input) {
 	if p.Gun != Hairball && p.Ammo[p.Gun] < 1 {
 		g.say(Event{Kind: Dry})
 		if p.Wait = 0.25; !p.Loaded(p.Gun) {
-			p.Gun = Hairball
+			p.Gun = g.nextGun()
 		}
 		return
 	}
@@ -144,6 +144,20 @@ func (g *Game) alt(in Input) {
 	s := g.shoot(eye, way.Up(0.05).Unit(), w)
 	s.Goal, s.Toy = goal, true
 	s.Hurt *= 2.4
+}
+
+// nextGun is what to go on with when the weapon in the paw is empty: the next one along that has something in it, and
+// hairballs only when none of them do. One that has only just begun to fill up does not count, or it would go back and
+// forth for a single shot. The tennis ball machine does, since it does not fill up before it is empty.
+func (g *Game) nextGun() Gun {
+	p := &g.P
+	for i := Gun(1); i < Held; i++ {
+		w := (p.Gun + i) % Held
+		if k := g.Arm(w); w != Hairball && p.Rank[w] > 0 && p.Loaded(w) && (k.Once || p.Ammo[w] >= k.Full/4) {
+			return w
+		}
+	}
+	return Hairball
 }
 
 // Loaded says whether a weapon has anything left to fire.
