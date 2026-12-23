@@ -20,6 +20,9 @@ const (
 	PerkCatnip
 	PerkKitten
 	PerkBlast
+	PerkSpray
+	PerkYarn
+	PerkLaser
 	perks
 )
 
@@ -42,11 +45,14 @@ var PerkList = [perks]struct {
 	PerkLegs:   {"Long legs", "Run a little faster", []int{10, 24, 45}},
 	PerkLunch:  {"Packed lunch", "Start one level up. Each step adds another", []int{12, 28, 55}},
 	PerkNose:   {"Keen nose", "Experience comes to you faster, and fish from further away", []int{6, 14, 26}},
-	PerkToy:    {"Favourite toy", "Start with the spray bottle", []int{35}},
+	PerkToy:    {"Favourite toy", "Start every run with the spray bottle, even if it is still locked", []int{35}},
 	PerkLuck:   {"Pick of the litter", "One more upgrade to choose from", []int{45}},
 	PerkLives:  {"Spare life", "Get up again once in every run", []int{60, 150}},
 
-	PerkRifle:  {"Chopstick rifle", "One slow, very hard shot, through everyone in line", []int{30}},
+	PerkSpray:  {"Spray bottle", "Soaks everyone right in front of you, very hard", []int{10}},
+	PerkYarn:   {"Yarn launcher", "Goes after them, and then goes off in the middle of them", []int{20}},
+	PerkLaser:  {"Shoulder laser", "Fires by itself at whoever is closest in front of you", []int{25}},
+	PerkRifle:  {"Chopstick rail gun", "One slow, very hard shot, through everyone in line", []int{30}},
 	PerkTennis: {"Tennis ball machine", "Very many balls, which bounce from one to the next", []int{40}},
 	PerkZoom:   {"Zoomies", "Fill the meter, then Q: triple damage, and run them over", []int{45, 80, 130}},
 	PerkFeral:  {"Feral", "Fill the meter, then R: nothing hurts you, and claws come out", []int{55, 95, 150}},
@@ -60,7 +66,7 @@ var Groups = []struct {
 	Name string
 	All  []int
 }{
-	{"New weapons to find in a run", []int{PerkRifle, PerkTennis}},
+	{"New weapons to find in a run", []int{PerkSpray, PerkYarn, PerkLaser, PerkRifle, PerkTennis}},
 	{"Powers", []int{PerkZoom, PerkFeral, PerkCatnip, PerkKitten, PerkBlast}},
 	{"Noodle", []int{PerkFur, PerkClaws, PerkCharge, PerkLegs, PerkLunch, PerkNose, PerkToy, PerkLuck, PerkLives}},
 }

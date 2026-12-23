@@ -72,10 +72,12 @@ type app struct {
 	stage          *game.Arena
 	lamps          []art.Light
 	quiet          bool
-	rang           float64
-	meter          bool // the wild meter is on the screen
-	sure           bool // the button to reset everything was clicked once
-	cheated        bool // this run does not count as a best
+	rang, hissed   float64
+	full           [game.Guns]float64 // how much longer to show that a weapon has everything again
+	jet            bool               // its fuel is on the screen
+	meter          bool               // the wild meter is on the screen
+	sure           bool               // the button to reset everything was clicked once
+	cheated        bool               // this run does not count as a best
 	wheeled        float64
 }
 
@@ -273,6 +275,7 @@ func (a *app) arrive() {
 	a.yaw, a.pitch, a.spin = a.g.Arena.Yaw, 0, 0
 	a.was, a.eye = a.g.P.Pos, a.g.P.Pos.Y
 	a.hurt, a.from, a.dizzy = 0, 0, 0
+	a.full = [game.Guns]float64{}
 	a.sound.sing(a.g.Arena.Look)
 }
 
@@ -572,6 +575,10 @@ func (a *app) advance(dt float64) {
 	in.Fire = a.button || a.keys["KeyF"] || a.keys["Enter"]
 	in.Yaw, in.Pitch = a.yaw, a.pitch
 	in.Kind = 0.012
+	if g.P.Jet && a.t-a.hissed > 0.1 {
+		a.hissed = a.t
+		a.sound.play("jet", 0.6, 0)
+	}
 	if g.P.Power != game.Tame { // everything looks faster
 		a.zoom = math.Max(a.zoom, 1.4)
 	}
@@ -692,6 +699,9 @@ func (a *app) tell(e game.Event) {
 		a.arrive()
 		a.bank()
 		a.welcome()
+	case game.Stamp:
+		here("stamp")
+		a.lean = 0.14
 	case game.Slam:
 		there("slam")
 	case game.Call:
@@ -722,6 +732,9 @@ func (a *app) tell(e game.Event) {
 		here("blast")
 	case game.Mew:
 		a.sound.play("mew", 0.35, side)
+	case game.Filled:
+		a.full[e.N] = 1.6
+		a.sound.play("full", 0.6, 0)
 	case game.Splinters:
 		there("splint")
 	case game.Nap:
