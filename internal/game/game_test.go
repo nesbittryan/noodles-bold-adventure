@@ -289,7 +289,7 @@ func TestSpray(t *testing.T) {
 	}
 }
 
-// The last step of the spray bottle reaches a fifth further.
+// The last step of the spray bottle reaches 20% further.
 func TestSprayReach(t *testing.T) {
 	g := empty()
 	g.P.Rank[Spray] = len(Ranks[Spray]) - 1
@@ -404,7 +404,7 @@ func TestBothPaws(t *testing.T) {
 			g.fire(in)
 		}
 		for _, e := range g.Take() {
-			if e.Kind == Shoot && e.Left {
+			if e.Kind == Shoot && e.Alt {
 				left++
 			} else if e.Kind == Shoot {
 				right++
@@ -468,6 +468,12 @@ func TestUnlocks(t *testing.T) {
 			}
 		}
 	}
+	for _, f := range FoeFiles() { // these come by themselves
+		if u := all[FoeID(f.Kind)]; u.Name != f.Name || f.Does == "" || f.Tip == "" {
+			t.Errorf("%+v is not in the wiki", f)
+		}
+		seen[FoeID(f.Kind)] = true
+	}
 	for id, u := range all {
 		if !u.Known(seen, AllPerks()) {
 			t.Errorf("%s (%s) never came", u.Name, id)
@@ -514,6 +520,33 @@ func TestToy(t *testing.T) {
 	for _, f := range all {
 		if f.HP == f.Full {
 			t.Errorf("%s got away", facts[f.Kind].Name)
+		}
+	}
+}
+
+// A later start comes with the level that people have by then, and somebody can survive it for a while.
+func TestStartAt(t *testing.T) {
+	for _, place := range []int{5, 10, 15} {
+		g := New(1, uint64(place), Perks{PerkSpray: 1, PerkYarn: 1, PerkLaser: 1})
+		g.Skip(StartAt(place))
+		ups := 0
+		for _, n := range g.Has {
+			ups += n
+		}
+		for _, n := range g.P.Rank {
+			ups += n
+		}
+		if g.N != place-1 || g.Level != LevelAt(After(place-1)) || ups < g.Level {
+			t.Errorf("map %d: at %d, level %d, %d upgrades", place, g.N+1, g.Level, ups)
+		}
+		b, from := &Bot{Shaky: 0.12, Slow: 3.5}, g.Time
+		for g.Phase != Lost && g.Time < from+300 {
+			g.Step(b.Play(g))
+			g.Take()
+		}
+		t.Logf("map %d, level %d: %.0f s", place, LevelAt(from), g.Time-from)
+		if g.Time-from < 20 {
+			t.Errorf("map %d is over after %.0f s", place, g.Time-from)
 		}
 	}
 }
@@ -650,6 +683,83 @@ func TestFeral(t *testing.T) {
 	g.wait(1, Input{Fire: true})
 	if f.HP > 0 || g.P.Hearts != g.P.Most || len(g.Shots) > 0 {
 		t.Errorf("%.0f left, %d hearts, %d shots", f.HP, g.P.Hearts, len(g.Shots))
+	}
+}
+
+// Holding the button sets a chopstick on fire. Letting go shoots it, and it goes off where it lands.
+func TestBurningChopstick(t *testing.T) {
+	set := func(at ...V) (*Game, []*Foe) {
+		g := empty()
+		g.P.Rank[Rifle], g.P.Gun = 1, Rifle
+		g.Refill(Rifle)
+		g.Arena.Solids = []Solid{box("wall", -3, 0, -14, 3, 4, -13)}
+		var all []*Foe
+		for _, p := range at {
+			all = append(all, g.addFoe(Vacuum, p))
+		}
+		return g, all
+	}
+	hold := func(g *Game, long float64, in Input) {
+		for range int(long / Tick) {
+			g.fire(in)
+		}
+	}
+	booms := func(g *Game) (n int) {
+		for _, e := range g.Take() {
+			if e.Kind == Boom && e.Alt {
+				n++
+			}
+		}
+		return
+	}
+	g, all := set(V{Z: -6}, V{X: 2.2, Z: -6.5}, V{Z: -11})
+	g.Take()
+	hold(g, 0.5, Input{Alt: true, Fire: true})
+	hold(g, 0.2, Input{})
+	if g.P.Ammo[Rifle] != 16 || g.P.Heat != 0 || booms(g) != 0 {
+		t.Errorf("let go too early: %.0f left, heat %.1f", g.P.Ammo[Rifle], g.P.Heat)
+	}
+	hold(g, 2, Input{Alt: true})
+	if g.P.Heat != 1 || g.P.Ammo[Rifle] != 16 {
+		t.Errorf("held: %.0f left, heat %.1f", g.P.Ammo[Rifle], g.P.Heat)
+	}
+	hold(g, 0.1, Input{})
+	if booms(g) != 1 || g.P.Ammo[Rifle] != 15 {
+		t.Errorf("let go: %.0f left", g.P.Ammo[Rifle])
+	}
+	if all[0].HP == all[0].Full || all[1].HP == all[1].Full || all[2].HP != all[2].Full {
+		t.Errorf("%.0f, %.0f and %.0f of %.0f left", all[0].HP, all[1].HP, all[2].HP, all[0].Full)
+	}
+	g, all = set(V{X: 2, Z: -12}) // next to where it hits the wall
+	hold(g, 2, Input{Alt: true})
+	hold(g, 0.1, Input{})
+	if booms(g) != 1 || all[0].HP == all[0].Full {
+		t.Errorf("at the wall: %.0f left", all[0].HP)
+	}
+}
+
+// The last upgrade of the spray bottle empties it on everyone around, once.
+func TestSoak(t *testing.T) {
+	for _, rank := range []int{len(Ranks[Spray]) - 1, len(Ranks[Spray])} {
+		g := empty()
+		g.P.Rank[Spray], g.P.Gun = rank, Spray
+		g.Refill(Spray)
+		full := g.P.Ammo[Spray]
+		var near []*Foe
+		for _, p := range []V{{Z: -5}, {Z: 5}, {X: 5}, {X: -5}} {
+			near = append(near, g.addFoe(Vacuum, p))
+		}
+		far := g.addFoe(Vacuum, V{X: 12})
+		g.fire(Input{Alt: true})
+		on := rank == len(Ranks[Spray])
+		for _, f := range near {
+			if (f.HP < f.Full) != on {
+				t.Errorf("rank %d: the one at %v has %.0f of %.0f", rank, f.Pos, f.HP, f.Full)
+			}
+		}
+		if far.HP != far.Full || (g.P.Ammo[Spray] == 0) != on || !on && g.P.Ammo[Spray] != full {
+			t.Errorf("rank %d: %.0f of %.0f left", rank, g.P.Ammo[Spray], full)
+		}
 	}
 }
 

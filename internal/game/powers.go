@@ -48,7 +48,7 @@ const (
 )
 
 // tough is how much more they can take by now. What the powers do goes up with it, so that they stay strong.
-func (g *Game) tough() float64 { t := g.Threat(); return 1 + 0.08*t + 0.032*t*t }
+func (g *Game) tough() float64 { t := g.Threat(); return 1 + 0.08*t + 0.04*t*t + 0.0012*t*t*t }
 
 // powers runs the wild meter, the clouds and the kittens.
 func (g *Game) powers(in Input) {
@@ -151,7 +151,7 @@ func (g *Game) catnip() {
 	n := float64(g.Perks[PerkCatnip])
 	if p := &g.P; n > 0 && p.cloud <= 0 {
 		p.cloud = 7 - 1.3*n
-		c := &Cloud{Pos: p.Pos.Up(0.7), R: 2.7 + 0.5*n, Life: 3 + 0.7*n}
+		c := &Cloud{Pos: p.Pos.Up(0.7), R: 1.15 * (2.7 + 0.5*n), Life: 3 + 0.7*n}
 		g.Clouds = append(g.Clouds, c)
 		g.say(Event{Kind: Whiff, At: c.Pos})
 	}

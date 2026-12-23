@@ -50,6 +50,11 @@ type app struct {
 	refused    int
 	button     bool
 	right      bool    // the other mouse button
+	tap, tap2  bool    // either was pressed since the last step, however briefly
+	tab        string  // of the wiki
+	start      int     // the map to start at
+	reached    int     // the furthest one so far
+	began      float64 // where the clock was at the start of this run
 	edge       float64 // where the mouse is, when the browser will not let go of it
 
 	last, spare, t float64
@@ -95,6 +100,8 @@ func main() {
 	a.sound = newSpeaker()
 	a.mood = int(vec.Clamp(loadNumber("mood", 1), 0, 2))
 	a.remember()
+	a.reached = int(loadNumber("map", 1))
+	a.start = int(loadNumber("start", 1))
 	a.settings()
 	a.menus()
 	a.controls()
@@ -169,6 +176,14 @@ func (a *app) menus() {
 			a.sound.play("pick", 1, 0)
 		}
 	})
+	on(el("starts"), "click", func(e js.Value) {
+		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
+			a.start, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
+			save("start", strconv.Itoa(a.start))
+			a.press()
+			a.sound.play("pick", 1, 0)
+		}
+	})
 	click("play", a.play)
 	click("settings", func() { a.sheet("Settings", false) })
 	click("resume", a.resume)
@@ -178,7 +193,15 @@ func (a *app) menus() {
 	click("next", a.play)
 	click("open", a.basket)
 	click("spend", a.basket)
-	click("unlocks", a.unlocks)
+	a.tab = game.Weapons
+	click("unlocks", a.wiki)
+	on(el("tabs"), "click", func(e js.Value) {
+		if b := e.Get("target").Call("closest", "button"); b.Truthy() {
+			a.tab = b.Get("dataset").Get("v").String()
+			a.wiki()
+			a.sound.play("pick", 1, 0)
+		}
+	})
 	click("shutunlocks", func() { show("known", false); a.press() })
 	click("shut", func() { show("basket", false); a.press() })
 	on(el("perks"), "click", func(e js.Value) {
@@ -203,6 +226,7 @@ func (a *app) press() {
 	for i := range list.Length() {
 		list.Index(i).Call("setAttribute", "aria-pressed", i == a.mood)
 	}
+	a.showStarts()
 	best := ""
 	if x := loadNumber("long"+strconv.Itoa(a.mood), 0); x > 0 {
 		best = "Best: " + clock(x) + ", " + strconv.Itoa(int(loadNumber("run"+strconv.Itoa(a.mood), 0))) + " points"
@@ -210,7 +234,7 @@ func (a *app) press() {
 	n := strconv.Itoa(a.treats)
 	html("open", "Cat basket "+treat+n)
 	html("spend", "Cat basket "+treat+n)
-	html("unlocks", "Unlocks "+strconv.Itoa(a.percent())+"%")
+	html("unlocks", "Wiki "+strconv.Itoa(a.percent())+"%")
 	html("best", best)
 }
 
@@ -257,16 +281,48 @@ func (a *app) setStage(to *game.Arena) {
 	a.lamps = b.Lights
 }
 
-func (a *app) play() { a.begin(nil) }
+func (a *app) play() {
+	if a.start <= 1 {
+		a.begin(nil, false)
+		return
+	}
+	skip := game.StartAt(a.start)
+	a.begin(&skip, false)
+}
+
+// showStarts has a button for every map that a run can start at, and one for what comes next.
+func (a *app) showStarts() {
+	last := a.reached / game.StartEvery * game.StartEvery
+	if a.start > last || a.start%game.StartEvery != 0 {
+		a.start = 1
+	}
+	list := fmt.Sprintf(`<button data-n="1" aria-pressed="%t">Map 1</button>`, a.start == 1)
+	for n := game.StartEvery; n <= last; n += game.StartEvery {
+		list += fmt.Sprintf(`<button data-n="%d" aria-pressed="%t">Map %d<small>Level %d</small></button>`, n, a.start == n, n, game.LevelAt(game.After(n-1)))
+	}
+	if last < 3*game.StartEvery { // after that there is no room for it
+		list += fmt.Sprintf(`<button disabled>Reach map %d for more</button>`, last+game.StartEvery)
+	}
+	html("starts", list)
+}
+
+// reach remembers the furthest map.
+func (a *app) reach() {
+	if n := a.g.N + 1; n > a.reached && !a.cheated {
+		a.reached = n
+		save("map", strconv.Itoa(n))
+	}
+}
 
 // begin starts a run, from somewhere in the middle if skip says so.
-func (a *app) begin(skip *game.Skip) {
+func (a *app) begin(skip *game.Skip, cheated bool) {
 	a.sound.wake()
 	a.bank()
 	a.g, a.banked = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()), a.perks), 0
-	if a.cheated = skip != nil; a.cheated {
+	if a.cheated = cheated; skip != nil {
 		a.g.Skip(*skip)
 	}
+	a.began = a.g.Time
 	a.points = 0
 	a.did, a.altFor = map[string]bool{}, [game.Guns]float64{}
 	a.arrive()
@@ -305,6 +361,7 @@ func (a *app) pause() {
 		return
 	}
 	a.mode = paused
+	a.g.P.Heat = 0
 	a.letGo()
 	a.sound.hush = true
 	a.sound.levels()
@@ -330,7 +387,7 @@ func (a *app) lock() {
 
 func (a *app) letGo() {
 	clear(a.keys)
-	a.button, a.right = false, false
+	a.button, a.right, a.tap, a.tap2 = false, false, false, false
 	if a.locked {
 		doc.Call("exitPointerLock")
 	}
@@ -431,10 +488,10 @@ func (a *app) controls() {
 			return
 		}
 		if e.Get("button").Int() == 2 {
-			a.right = true
+			a.right, a.tap2 = true, true
 			return
 		}
-		a.button = true
+		a.button, a.tap = true, true
 	})
 	on(window, "mouseup", func(e js.Value) {
 		if e.Get("button").Int() == 2 {
@@ -586,8 +643,8 @@ func (a *app) advance(dt float64) {
 	in.Ahead = a.down("KeyW") - a.down("KeyS")
 	in.Side = a.down("KeyD") - a.down("KeyA")
 	in.Hold = a.keys["Space"]
-	in.Fire = a.button || a.keys["KeyF"] || a.keys["Enter"]
-	in.Alt = a.right || a.keys["KeyG"]
+	in.Fire = a.button || a.tap || a.keys["KeyF"] || a.keys["Enter"]
+	in.Alt = a.right || a.tap2 || a.keys["KeyG"]
 	in.Yaw, in.Pitch = a.yaw, a.pitch
 	in.Kind = 0.012
 	if g.P.Jet && a.t-a.hissed > 0.1 {
@@ -618,6 +675,7 @@ func (a *app) advance(dt float64) {
 		g.Step(*in)
 		in.Jump, in.Dash, in.Swap, in.Pick = false, false, 0, 0
 		in.Zoom, in.Feral = false, false
+		a.tap, a.tap2 = false, false
 		for _, e := range g.Take() {
 			a.tell(e)
 		}
@@ -635,7 +693,15 @@ func (a *app) tell(e game.Event) {
 	here := func(name string) { a.sound.play(name, 1, 0) }
 	switch e.Kind {
 	case game.Shoot:
+		if name := map[int]string{int(game.Spray): "soak", int(game.Rifle): "fire3"}[e.N]; e.Alt && name != "" {
+			here(name)
+			break
+		}
 		a.sound.play("shoot"+strconv.Itoa(e.N), []float64{0.5, 0.9, 0.9, 1, 0.45, 0.6}[e.N], 0)
+	case game.Warm:
+		a.sound.play("warm", 0.7, 0)
+	case game.Hot:
+		here("hot")
 	case game.Dry:
 		here("dry")
 	case game.Bop:
@@ -645,6 +711,9 @@ func (a *app) tell(e game.Event) {
 		there("block")
 	case game.Gone:
 		there("gone")
+		if e.N > 0 { // by the cat, and not because the place is empty now
+			a.learn(game.FoeID(e.Foe))
+		}
 		if n := g.Combo; n == 3 || n == 5 || n == 8 {
 			a.banner(map[int]string{3: "Triple!", 5: "Purrfect!", 8: "Cat-astrophe!"}[n], "", 1.1)
 		}
@@ -706,7 +775,7 @@ func (a *app) tell(e game.Event) {
 		a.banner("Spare life!", "", 2)
 	case game.Offer:
 		here("offer")
-		a.button, a.right, a.bannerFor = false, false, 0
+		a.button, a.right, a.tap, a.tap2, a.bannerFor = false, false, false, false, 0
 		a.offer(e.N)
 	case game.Picked:
 		here("picked")
@@ -715,6 +784,7 @@ func (a *app) tell(e game.Event) {
 		a.last = 0
 		a.welcome()
 	case game.Enter:
+		a.reach()
 		a.arrive()
 		a.bank()
 		a.welcome()
@@ -784,8 +854,8 @@ func (a *app) end() {
 	small := "Everything starts over, but the golden treats are yours to keep. Spend them in the cat basket."
 	if a.cheated {
 		small = "Cheats were on, so this does not count as your best. The golden treats are yours to keep."
-	} else if g.Time > loadNumber("long"+n, 0) {
-		save("long"+n, num(g.Time))
+	} else if g.Time-a.began > loadNumber("long"+n, 0) {
+		save("long"+n, num(g.Time-a.began))
 		small = "That is the longest you have ever lasted! " + small
 	}
 	if !a.cheated && float64(g.Score) > loadNumber("run"+n, 0) {
@@ -795,8 +865,8 @@ func (a *app) end() {
 	find("#over h2").Set("textContent", "Time for a nap!")
 	find("#over p").Set("textContent", small)
 	fact := func(k, v string) string { return "<div><b>" + v + "</b>" + k + "</div>" }
-	find("#over .facts").Set("innerHTML", fact("Survived", clock(g.Time))+fact("Golden treats", "+"+strconv.Itoa(int(g.Treats)))+fact("Points", strconv.Itoa(g.Score))+
-		fact("Shooed out", strconv.Itoa(g.Shooed))+fact("Places", strconv.Itoa(g.N+1))+fact("Best combo", strconv.Itoa(g.Best)))
+	find("#over .facts").Set("innerHTML", fact("Survived", clock(g.Time-a.began))+fact("Golden treats", "+"+strconv.Itoa(int(g.Treats)))+fact("Points", strconv.Itoa(g.Score))+
+		fact("Shooed out", strconv.Itoa(g.Shooed))+fact("Map", strconv.Itoa(g.N+1))+fact("Best combo", strconv.Itoa(g.Best)))
 	a.press()
 	show("over", true)
 }

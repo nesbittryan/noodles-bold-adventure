@@ -29,7 +29,7 @@ That writes `dist/noodles-bold-adventure.html`.
 | W, A, S, D | Run |
 | Mouse, or the arrows | Look around. With the arrows, aiming is more forgiving |
 | Click, or F | Shoot (hold it) |
-| Right click or G | Alternate fire, once a weapon has it: the left paw for the hairballs, and mice for the yarn launcher |
+| Right click or G | Alternate fire, once a weapon has it: the left paw for the hairballs, mice for the yarn launcher, a circle for the spray bottle, and fire for the rail gun |
 | Space | Jump, and once more in the air, or twice with the triple jump. With the jetpack, which comes after that, hold it to fly |
 | E or Shift | Pounce. Nothing can hurt you while you do. With Mighty pounce, a paw slams down where you land |
 | 1 to 5, or the wheel | Swap weapon |
@@ -44,7 +44,8 @@ That writes `dist/noodles-bold-adventure.html`.
 - The Thief hides in every third place. The flap only opens once it has been shooed out.
 - Everybody you shoo out leaves orbs of experience, which slowly drift to you from anywhere. Every level lets you pick one of three things: a new weapon, the next step for one you have, or something for Noodle. The game waits while you pick, and what is still on its way when you leave a place is not lost.
 - Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
-- **Unlocks**, on the first screen, shows every upgrade and perk, and how much of it you have found. Something stays secret until you pick it in a run or buy it.
+- **Start where?** Once you have reached map 5, 10, 15 and so on, a run can start there, with the level and upgrades that are usual by then. The upgrades are picked at random.
+- **Wiki**, on the first screen, has pages for the weapons, for Noodle and for the enemies, and shows how much of it you have found. Something stays secret until you pick it in a run, buy it or shoo it out.
 - **Cheats**, on the first screen and in the pause menu, gives you levels and golden treats, unlocks or locks everything, and starts a run at any map and any time. Such a run does not count as your best.
 - Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away. A picture flashes when one is full. How much is left is on the weapon itself: a wheel, the chopsticks in the rack, or the water in the bottle. The shoulder laser needs no paw: it fires by itself whenever it is charged and somebody is in front of you, up to 14 metres away.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
@@ -53,9 +54,9 @@ That writes `dist/noodles-bold-adventure.html`.
 | Weapon | Fills up in | Good for |
 | --- | --- | --- |
 | Hairballs | Never runs out | Anything. You start with it |
-| Spray bottle * | 7 seconds | Right in front of you. Nothing hits harder, but it does not reach far |
-| Yarn launcher * | 11 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. It holds eight. With the Squeaky mouse, right click launches a toy that they all run to. It holds two of those, apart from the yarn |
-| Chopstick rail gun * | 12 seconds | Everyone in a line. One slow, very hard shot |
+| Spray bottle * | 7 seconds | Right in front of you. Nothing hits harder, but it does not reach far. With its last upgrade, right click empties the whole bottle all around you |
+| Yarn launcher * | 13 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. It holds eight. With the Squeaky mouse, right click launches a toy that they all run to. It holds two of those, apart from the yarn |
+| Chopstick rail gun * | 12 seconds | Everyone in a line. One slow, very hard shot. Hold right click until a chopstick burns and let go: it stops at the first thing it hits, and explodes |
 | Tennis ball machine * | 48 seconds, all at once, and only when it is empty | Crowds. It takes a moment to get going, and the balls bounce from one to the next |
 | Shoulder laser * | Fires every 6 seconds | Everything. It fires by itself, at whoever is closest in front of you |
 

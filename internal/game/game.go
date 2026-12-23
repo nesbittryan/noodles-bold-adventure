@@ -69,9 +69,9 @@ type gunFacts struct {
 var Arms = [Guns]gunFacts{
 	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
 	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 6.5},
-	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 11, Wide: 4},
+	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 13.2, Wide: 4},
 	{Name: "Chopstick rail gun", Wait: 1.1, Hurt: 230, Full: 16, Fill: 12},
-	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 400, Fill: 48, Once: true},
+	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 320, Fill: 48, Once: true},
 	{Name: "Shoulder laser", Wait: 6, Hurt: 15},
 }
 
@@ -105,6 +105,7 @@ type Player struct {
 	Load       [Guns]float64 // how far a weapon that fills up all at once has come, up to 1
 	Mice       float64       // the toys of the yarn launcher, which are apart from its yarn
 	Wait       float64
+	Heat       float64 // how far the chopstick is that is being set on fire, up to 1
 	Wait2      float64 // the same for the other way to fire
 	safe       V
 	Charge     float64 // of the shoulder laser, up to 1
@@ -200,6 +201,8 @@ const (
 	Blast
 	Mew
 	Splinters
+	Warm   // a chopstick starts to burn
+	Hot    // it is ready to go
 	Stamp  // the paw comes down at the end of a mighty pounce
 	Filled // a weapon that is put away has everything again
 )
@@ -212,7 +215,7 @@ type Event struct {
 	N    int
 	Text string
 	Foe  FoeKind
-	Left bool // it came from the other paw
+	Alt  bool // it was fired the other way. A chopstick is on fire then, and To is how far it came
 }
 
 type Input struct {
@@ -307,7 +310,7 @@ func (g *Game) Enter(a *Arena) {
 	p := &g.P
 	p.Fuel, p.Jet = g.Tank(), false
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
-	p.Daze, p.Dash, p.DashRest, p.Wait, p.Wait2, p.Slam = 0, 0, 0, 0, 0, false
+	p.Daze, p.Dash, p.DashRest, p.Wait, p.Wait2, p.Heat, p.Slam = 0, 0, 0, 0, 0, 0, false
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
 	for w := Spray; w < Held; w++ {
 		if !Arms[w].Once { // that one goes on with what it has
@@ -331,7 +334,7 @@ func (g *Game) leave() {
 }
 
 // earn adds golden treats.
-func (g *Game) earn(n float64) { g.Treats += n * 1.05 * g.Mood.Treats }
+func (g *Game) earn(n float64) { g.Treats += n * 1.21 * g.Mood.Treats }
 
 func (g *Game) phase(p Phase)            { g.Phase, g.Clock = p, 0 }
 func (g *Game) say(e Event)              { g.Events = append(g.Events, e) }
@@ -403,7 +406,9 @@ const (
 func (g *Game) Opens() float64 { return flapAfter - g.Here }
 
 // Threat is how bad it is by now. It starts at 0, and goes up by one every 34 seconds.
-func (g *Game) Threat() float64 { return g.Time / 34 }
+func (g *Game) Threat() float64 { return g.Time / threatFor }
+
+const threatFor = 34.0
 
 // comers says who may turn up, from what threat on, how much each of them counts, and how likely each is.
 var comers = [...]struct{ from, cost, often float64 }{

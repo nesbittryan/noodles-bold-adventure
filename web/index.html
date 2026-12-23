@@ -34,7 +34,7 @@ kbd { font: inherit; font-size: .88em; display: inline-block; min-width: 1.7em; 
 #title { background: linear-gradient(90deg, #1b1a2ee0, #1b1a2e9c 34%, transparent 58%); }
 #title .side { min-height: 100%; width: min(650px, 100%); padding: clamp(20px, 5vh, 56px) clamp(20px, 4vw, 60px); display: flex; flex-direction: column; justify-content: center; gap: 18px; }
 #title h1 { font-size: clamp(46px, 6.2vw, 82px); line-height: .88; font-weight: 700; letter-spacing: -.01em; color: var(--cream); text-shadow: 0 5px 0 var(--ink), 0 10px 26px #0008; }
-#title p { max-width: 460px; } #moods { max-width: 460px; }
+#title p { max-width: 460px; } #moods, #starts { max-width: 460px; } #starts { flex-wrap: wrap; } #starts button { flex: 1 1 62px; padding: .35em .3em; font-size: 15px; white-space: nowrap; } #starts button:disabled { opacity: .6; cursor: default; flex-grow: 2; font-weight: 400; font-size: 13px; }
 #title h1 span { display: block; color: var(--gold); }
 .label { font-size: 14px; opacity: .85; margin-bottom: 6px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -94,6 +94,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #cross { left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; }
 #cross path { fill: none; stroke: #fff; stroke-width: 2.6; transition: d .1s; }
 #cross .shadow { stroke: #1b1a2e; stroke-width: 5.4; opacity: .75; }
+#cross.hot path:not(.shadow) { stroke: #ffb03a; }
 #mark { left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; opacity: 0; }
 #mark path { stroke: var(--gold); stroke-width: 4; }
 #from { left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
@@ -126,11 +127,18 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #open, #spend { background: #ffd84a38; } #open:hover, #spend:hover { background: #ffd84a60; } #open .treat, #spend .treat { margin-left: .3em; }
 #known { z-index: 8; align-content: safe center; gap: 9px; background: #141226f0; padding: 14px 10px; } #known h2 { font-size: 32px; line-height: 1; color: var(--gold); } #shutunlocks { font-size: 20px; }
 #knownbar { width: min(420px, 80vw); height: 12px; background: #fff6e624; } #knownbar b { display: block; height: 100%; background: var(--gold); transform-origin: left; }
-#shelves { display: grid; gap: 7px; width: min(1220px, 96vw); }
-.shelf { display: grid; grid-template-columns: 138px repeat(5, minmax(0, 1fr)); gap: 7px; }
-.shelf h3 { grid-row: 1 / span var(--rows); margin: 0; align-self: center; text-align: center; font-size: 15px; line-height: 1.1; color: var(--gold); } .shelf h3 svg { display: block; width: 74px; height: 37px; margin: 0 auto 2px; }
-.shelf div { background: var(--cream); color: var(--ink); padding: 6px 10px 7px; font-size: 13px; line-height: 1.25; min-height: 62px; } .shelf div b { display: block; font-size: 15.5px; line-height: 1.2; }
-.shelf .secret { background: #fff6e612; color: #fff6e68c; display: grid; place-content: center; } .shelf .secret b { font-size: 20px; }
+#tabs { width: min(560px, 90vw); } #tabs button { font-size: 18px; } #tabs small { display: inline; margin-left: .5em; }
+#known { grid-auto-rows: max-content; }
+#shelves { display: grid; gap: 8px; width: min(1240px, 96vw); min-height: 440px; align-content: start; }
+.shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.shelf h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 18px; line-height: 1.1; text-align: left; color: var(--gold); }
+.shelf.gun { grid-template-columns: 330px repeat(var(--n), minmax(0, 1fr)); background: #fff6e60d; }
+.file { display: grid; grid-template-columns: 84px 1fr; gap: 2px 10px; align-items: center; text-align: left; padding: 6px 8px; } .file h3 { grid-column: auto; margin: 0; font-size: 17px; } .file svg { width: 84px; height: 42px; grid-row: 1 / 3; }
+.shelf dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0 8px; font-size: 13px; line-height: 1.3; text-align: left; } .shelf dt { opacity: .7; } .shelf dd { margin: 0; font-weight: 600; }
+.shelf > div { background: var(--cream); color: var(--ink); padding: 6px 10px 7px; font-size: 13px; line-height: 1.25; min-height: 62px; } .shelf > div b { display: block; font-size: 15.5px; line-height: 1.2; }
+.shelf > .foe { padding: 12px 14px 16px; font-size: 14.5px; line-height: 1.3; text-align: left; display: grid; gap: 8px; align-content: start; } .shelf > .foe svg { width: 100%; height: 130px; } .shelf > .foe b { font-size: 21px; } .foe strong { display: block; font-size: 13px; opacity: .7; }
+.foe.secret svg { filter: brightness(0); opacity: .55; } .shelf > .foe.secret { place-content: stretch; text-align: center; }
+.shelf > .secret { background: #fff6e612; color: #fff6e68c; display: grid; place-content: center; } .shelf .secret b { font-size: 20px; }
 #saved { font-size: 24px; line-height: 1.2; font-weight: 700; }
 #perks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: min(1200px, 95vw); }
 #perks h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 18px; text-align: left; color: var(--gold); line-height: 1.2; }
@@ -149,8 +157,8 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 @keyframes full { 0% { opacity: 0; transform: scale(1.7); } 12% { opacity: 1; transform: scale(1); } 24% { opacity: .45; } 36%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ready { from { opacity: .45; } to { opacity: 1; } }
 @keyframes beat { to { transform: scale(1.07); } }
-@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #perks { grid-template-columns: 1fr 1fr; } .shelf { grid-template-columns: 1fr 1fr; } .shelf h3 { grid-row: auto; grid-column: 1 / -1; } }
-@media (max-height: 760px) { #title .side { gap: 12px; } #title h1 { font-size: 52px; } .keys { font-size: 14px; gap: 3px 12px; } }
+@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #perks { grid-template-columns: 1fr 1fr; } .shelf, .shelf.gun { grid-template-columns: 1fr 1fr; } .file { grid-column: 1 / -1; } }
+@media (max-height: 760px) { #title .side { gap: 12px; } #title h1 { font-size: 46px; } #title .side > p { display: none; } .keys { font-size: 14px; gap: 3px 12px; } }
 @media (prefers-reduced-motion: reduce) { #hearts.low, #power.full, #wild.full kbd { animation: none; } #cards button, .big { transition: none; } }
 </style>
 </head>
@@ -182,6 +190,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <h1>Noodles <span>Bold Adventure</span></h1>
   <p>The Thief is back, and it has taken every toy in the house. Last as long as you can: every place is new, and it only gets busier.</p>
   <div><p class="label">How hard?</p><div id="moods" class="pick"></div></div>
+  <div><p class="label">Start where?</p><div id="starts" class="pick"></div></div>
   <div class="row"><button id="play" class="big">Play</button><button id="open" class="small"></button><button id="unlocks" class="small"></button><button id="settings" class="small">Settings</button><button id="cheat" class="small">Cheats</button></div>
   <div id="best"></div>
   <div class="keys">
@@ -201,7 +210,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 
 <div id="basket" class="sheet" hidden><h2>The cat basket</h2><p>Golden treats are yours to keep, and what you buy here lasts for every run.</p><div id="saved"></div><div id="perks"></div><button id="shut" class="big">Done</button></div>
 
-<div id="known" class="sheet" hidden><h2>Unlocks</h2><p id="knowntext"></p><div id="knownbar"><b></b></div><div id="shelves"></div><button id="shutunlocks" class="big">Done</button></div>
+<div id="known" class="sheet" hidden><h2>Wiki</h2><p id="knowntext"></p><div id="knownbar"><b></b></div><div id="tabs" class="pick"></div><div id="shelves"></div><button id="shutunlocks" class="big">Done</button></div>
 
 <div id="pause" class="sheet" hidden><div class="card">
   <h2 id="pausename">Paused</h2>
@@ -217,7 +226,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <div class="row"><button id="givetreats" class="small">+1000 golden treats</button><b id="treatcount"></b></div>
   <div class="row"><button id="givelevel" class="small">+1 level</button><b id="levelcount"></b></div>
   <div class="row"><button id="unlockall" class="small"></button><button id="forget" class="small"></button></div>
-  <p class="label">Every perk, every weapon and the whole unlocks page. Locking also empties the run you are in.</p>
+  <p class="label">Every perk, every weapon, the whole wiki, and starts up to map 30. Locking also empties the run you are in.</p>
   <h3>Start in the middle of a run</h3>
   <div class="slide"><label for="skipmap">Map</label><input id="skipmap" type="range" min="1" max="30" step="1" value="1"><output></output></div>
   <div class="slide"><label for="skiptime">Time so far</label><input id="skiptime" type="range" min="0" max="1800" step="10" value="0"><output></output></div>

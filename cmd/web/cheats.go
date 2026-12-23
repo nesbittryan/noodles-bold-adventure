@@ -107,7 +107,7 @@ func (a *app) cheatMenu() {
 		return find("#" + id + " [aria-pressed=true]").Get("dataset").Get("v").String()
 	}
 	click("skip", func() {
-		a.begin(&game.Skip{N: value("skipmap") - 1, Time: float64(value("skiptime")), Look: chosen("skiplook"), Picks: value("skippicks"), Ups: chosen("skipups") == "yes"})
+		a.begin(&game.Skip{N: value("skipmap") - 1, Time: float64(value("skiptime")), Look: chosen("skiplook"), Picks: value("skippicks"), Ups: chosen("skipups") == "yes"}, true)
 	})
 	fresh()
 }
