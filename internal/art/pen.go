@@ -159,8 +159,12 @@ func (p Pen) Light(at V, r float64, c Color, much float64) {
 
 func v(x, y, z float64) V { return V{X: x, Y: y, Z: z} }
 
+// seed makes every place look a little different.
+var seed int
+
 // hash is a number from 0 to 1 that is always the same for the same i.
 func hash(i int) float64 {
+	i += seed
 	x := math.Sin(float64(i)*127.1+311.7) * 43758.5453
 	return x - math.Floor(x)
 }

@@ -7,9 +7,10 @@ const (
 	UpPounce
 	UpSnack
 	UpStatic
+	UpDinner
 )
 
-// Upgrades are for the cat, and free. What is for the weapons is in shop.go. They are offered three at a time. Most is how often each can be picked.
+// Upgrades are for the cat, and free. What is for the weapons is in shop.go. Three are offered on the way into every new place. Most is how often each can be picked.
 var Upgrades = [...]struct {
 	ID, Name, About string
 	Most            int
@@ -20,20 +21,21 @@ var Upgrades = [...]struct {
 	{"pounce", "Mighty pounce", "Pouncing hurts them, and is ready sooner", 2},
 	{"snack", "Snack break", "More of them drop a fish", 2},
 	{"static", "Static fur", "Hits spark across to another one nearby", 2},
+	{"dinner", "Big dinner", "All hearts full again", 1 << 30},
 }
 
 func (g *Game) offer() {
 	g.Offer = g.Offer[:0]
 	for _, i := range g.rnd.Perm(len(Upgrades)) {
-		if g.Has[i] >= Upgrades[i].Most {
+		if g.Has[i] >= Upgrades[i].Most || (i == UpDinner && g.P.Hearts == g.P.Most) {
 			continue
 		}
-		if g.Offer = append(g.Offer, i); len(g.Offer) == 3 {
+		if g.Offer = append(g.Offer, i); len(g.Offer) == 3+g.Perks[PerkLuck] {
 			break
 		}
 	}
 	if len(g.Offer) == 0 {
-		g.visit(g.afterPick)
+		g.visit()
 		return
 	}
 	g.phase(Choose)
@@ -43,10 +45,13 @@ func (g *Game) offer() {
 func (g *Game) pick(i int) {
 	g.Has[i]++
 	p := &g.P
-	if i == UpLives {
+	switch i {
+	case UpLives:
 		p.Most += 2
+		p.Hearts = p.Most
+	case UpDinner:
 		p.Hearts = p.Most
 	}
 	g.say(Event{Kind: Picked, N: i, Text: Upgrades[i].Name})
-	g.visit(g.afterPick)
+	g.visit()
 }

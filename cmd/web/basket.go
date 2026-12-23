@@ -1,0 +1,70 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
+)
+
+const treat = `<svg class="treat" viewBox="0 0 32 32" stroke="#1b1a2e" stroke-width="2.500" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l7 5 8-7h5l7 9-7 9h-5l-8-7-7 5 3-7z" fill="#ffd84a"/><path d="M23 13v3"/></svg>`
+
+// remember reads what was kept from earlier runs. The browser keeps it, for this address only.
+func (a *app) remember() {
+	a.treats = int(loadNumber("treats", 0))
+	for i := range a.perks {
+		a.perks[i] = min(max(0, int(loadNumber("perk"+strconv.Itoa(i), 0))), len(game.PerkList[i].Price))
+	}
+}
+
+// bank keeps the golden treats of this run. It is called often, so that closing the page loses nothing.
+func (a *app) bank() {
+	if a.g == nil {
+		return
+	}
+	if n := int(a.g.Treats) - a.banked; n > 0 {
+		a.banked += n
+		a.treats += n
+		save("treats", strconv.Itoa(a.treats))
+	}
+}
+
+// basket is where golden treats become perks.
+func (a *app) basket() {
+	var b strings.Builder
+	for i, p := range game.PerkList {
+		pips := ""
+		for k := range p.Price {
+			pips += map[bool]string{true: "<i class=on></i>", false: "<i></i>"}[k < a.perks[i]]
+		}
+		state, price := "done", "All yours"
+		if n := a.perks.Price(i); n > 0 {
+			state, price = "yes", treat+strconv.Itoa(n)
+			if n > a.treats {
+				state = "no"
+			}
+		}
+		fmt.Fprintf(&b, `<button data-n="%d" class="%s"><b>%s</b><span>%s</span><div class="pips">%s</div><em>%s</em></button>`, i, state, p.Name, p.About, pips, price)
+	}
+	html("perks", b.String())
+	html("saved", treat+strconv.Itoa(a.treats))
+	show("basket", true)
+}
+
+func (a *app) spend(i int) {
+	n := a.perks.Price(i)
+	if n == 0 || n > a.treats {
+		a.sound.play("dry", 1, 0)
+		return
+	}
+	a.treats -= n
+	a.perks[i]++
+	save("treats", strconv.Itoa(a.treats))
+	save("perk"+strconv.Itoa(i), strconv.Itoa(a.perks[i]))
+	a.sound.play("buy", 1, 0)
+	a.basket()
+	a.press()
+}

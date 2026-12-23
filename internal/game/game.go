@@ -30,9 +30,10 @@ type Mood struct {
 	Tough, Rate float64 // how much the animals can take, and how often they attack
 	Fast        float64 // how fast they and their acorns are
 	Points      float64
+	Treats      float64 // how many golden treats, compared with Bold
 }
 
-var Moods = []Mood{{"Cosy", 0.75, 0.6, 0.78, 0.5}, {"Bold", 1, 1, 1, 1}, {"Wild", 1.15, 1.35, 1.15, 2}}
+var Moods = []Mood{{"Cosy", 0.75, 0.6, 0.78, 0.5, 0.7}, {"Bold", 1, 1, 1, 1, 1}, {"Wild", 1.15, 1.35, 1.15, 2, 1.6}}
 
 type Gun int
 
@@ -66,13 +67,10 @@ var Arms = [Guns]gunFacts{
 type Phase int
 
 const (
-	Ready  Phase = iota // a moment to breathe before a wave
-	Fight               // the wave
-	Choose              // picking an upgrade. The clock stands still
-	Shop                // buying things. The clock stands still here too
-	Leave               // the arena is won
+	Fight  Phase = iota
+	Choose       // picking an upgrade. The clock stands still
+	Shop         // buying things. The clock stands still here too
 	Lost
-	Won
 )
 
 type Player struct {
@@ -151,8 +149,7 @@ const (
 	Warn
 	Roll
 	Arrive
-	Wave
-	Clear
+	Open // the way to the next place
 	Offer
 	Picked
 	Opened // the shop
@@ -163,7 +160,8 @@ const (
 	Call
 	Stun
 	Nap
-	Win
+	Beaten // the thief has gone home, for now
+	Again  // up again, thanks to a spare life
 	Zap
 )
 
@@ -192,80 +190,99 @@ type Input struct {
 }
 
 type Game struct {
-	Arenas    []*Arena
-	Arena     *Arena
-	N         int // which arena
-	Wave      int
-	Phase     Phase
-	Clock     float64 // time in this phase
-	Time      float64 // time played
-	Mood      Mood
-	P         Player
-	Foes      []*Foe
-	Shots     []*Shot
-	Pickups   []*Pickup
-	Events    []Event
-	Offer     []int
-	Has       [len(Upgrades)]int
-	Score     int
-	Combo     int
-	ComboFor  float64
-	Best      int // the best combo
-	Shooed    int
-	Naps      int
-	queue     []FoeKind
-	next      float64
-	throw     float64 // nobody else throws until this is over
-	afterPick Phase
-	afterShop Phase
-	shopClock float64
-	seen      [Guns]int // what the shop has already shown and could have been bought
-	rnd       *rand.Rand
-	walk      *grid
-	roll      *grid
-	think     float64
+	Arena    *Arena
+	N        int     // how many places there were before this one
+	Here     float64 // how long the cat has been in it
+	Ready    bool    // the flap is open
+	Boss     bool    // the thief has yet to be beaten here
+	Phase    Phase
+	Clock    float64 // time in this phase
+	Time     float64 // time played
+	Mood     Mood
+	P        Player
+	Foes     []*Foe
+	Shots    []*Shot
+	Pickups  []*Pickup
+	Events   []Event
+	Offer    []int
+	Has      [len(Upgrades)]int
+	Score    int
+	Combo    int
+	ComboFor float64
+	Best     int // the best combo
+	Shooed   int
+	Beat     int // how often the thief was beaten
+	Perks    Perks
+	Treats   float64 // earned in this run, to keep
+	spare    int     // lives
+	budget   float64 // how much may still arrive, see arrive
+	next     float64
+	order    []int     // which looks come next
+	throw    float64   // nobody else throws until this is over
+	seen     [Guns]int // what the shop has already shown and could have been bought
+	rnd      *rand.Rand
+	walk     *grid
+	roll     *grid
+	think    float64
 }
 
-func New(mood int, seed uint64) *Game {
-	g := &Game{Arenas: Arenas(), Mood: Moods[mood], rnd: rand.New(rand.NewPCG(seed, 7))}
-	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hearts: hearts, Most: hearts}
+// New starts a run. Every seed gives other places.
+func New(mood int, seed uint64, perks Perks) *Game {
+	g := &Game{Mood: Moods[mood], Perks: perks, rnd: rand.New(rand.NewPCG(seed, 7))}
+	most := hearts + perks[PerkFur]
+	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hearts: most, Most: most}
 	g.P.Rank[Hairball] = 1
-	g.Go(0)
+	g.P.Rank[Scatter] = perks[PerkToy]
+	for c := range g.P.Purse {
+		g.P.Purse[c] = 3 * perks[PerkLunch]
+	}
+	g.spare = perks[PerkLives]
+	g.Enter(g.someplace())
 	return g
 }
 
-// Go starts an arena from its first wave.
-func (g *Game) Go(n int) {
-	g.N, g.Arena, g.Wave = n, g.Arenas[n], 0
-	a := g.Arena
+// someplace makes a new place. All of the looks come by before one of them comes back.
+func (g *Game) someplace() *Arena {
+	if len(g.order) == 0 {
+		if g.order = g.rnd.Perm(len(looks)); g.Arena == nil || looks[g.order[0]] == g.Arena.Look {
+			g.order = append(g.order[1:], g.order[0])
+		}
+	}
+	look := looks[g.order[0]]
+	g.order = g.order[1:]
+	return Make(look, g.rnd)
+}
+
+// Enter puts the cat into a place.
+func (g *Game) Enter(a *Arena) {
+	g.Arena, g.Here, g.Ready, g.budget, g.next = a, 0, false, 2, 3
+	g.Boss = g.N%3 == 2
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
 	p.Daze, p.Dash, p.DashRest, p.Beam, p.Wait = 0, 0, 0, 0, 0
+	for w := Scatter; w < Guns; w++ {
+		p.Ammo[w] = g.Arm(w).Full
+	}
 	g.Foes, g.Shots, g.Pickups = nil, nil, nil
-	g.phase(Ready)
+	g.phase(Fight)
 	g.say(Event{Kind: Enter, Text: a.Name})
 }
 
-// Again starts this arena over after a nap, keeping every upgrade and everything in the purse.
-func (g *Game) Again() {
-	g.P.Hearts = g.P.Most
-	g.Score = g.Score * 3 / 4
-	g.Combo = 0
+// leave goes through the flap. There is something to pick on the way.
+func (g *Game) leave() {
 	g.sweep()
-	g.Go(g.N)
+	g.N++
+	g.Treats += 3 * g.Mood.Treats
+	g.Score += int(500 * g.Mood.Points)
+	g.Enter(g.someplace())
+	g.offer()
 }
 
 func (g *Game) phase(p Phase)            { g.Phase, g.Clock = p, 0 }
 func (g *Game) say(e Event)              { g.Events = append(g.Events, e) }
 func (g *Game) chance() float64          { return g.rnd.Float64() }
 func (g *Game) spread(k float64) float64 { return (g.rnd.Float64()*2 - 1) * k }
-
-// LastWave says whether this is the last one in this arena.
-func (g *Game) LastWave() bool { return g.Wave == len(g.Arena.Waves)-1 }
-
-// Left is how many are still to be shooed out in this wave.
-func (g *Game) Left() int { return len(g.Foes) + len(g.queue) }
 
 // Step moves everything on by one Tick. Events pile up until they are taken with Take.
 func (g *Game) Step(in Input) {
@@ -279,30 +296,21 @@ func (g *Game) Step(in Input) {
 	case Shop:
 		g.shop(in)
 		return
-	case Lost, Won:
+	case Lost:
 		return
-	case Ready:
-		if g.Clock > 2.4 {
-			g.begin()
-		}
-	case Leave:
-		if g.Clock > 2.2 {
-			g.Go(g.N + 1)
-			return
-		}
 	}
 	if in.Shop {
-		g.open(g.Phase, g.Clock)
+		g.open()
 		return
 	}
 	g.Time += Tick
+	g.Here += Tick
+	g.Treats += Tick / 30 * g.Mood.Treats
 	g.recharge()
 	g.movePlayer(in)
 	g.fire(in)
 	g.moveShots()
-	if g.Phase == Fight {
-		g.arrive()
-	}
+	g.arrive()
 	g.think -= Tick
 	if g.think <= 0 {
 		g.think = 0.2
@@ -317,8 +325,12 @@ func (g *Game) Step(in Input) {
 	if g.ComboFor -= Tick; g.ComboFor <= 0 {
 		g.Combo = 0
 	}
-	if g.Phase == Fight && len(g.queue) == 0 && len(g.Foes) == 0 {
-		g.won()
+	if !g.Ready && !g.Boss && g.Here > flapAfter {
+		g.Ready = true
+		g.say(Event{Kind: Open, At: g.Arena.Flap})
+	}
+	if to := g.P.Pos.Sub(g.Arena.Flap); g.Ready && g.Phase == Fight && to.Flat().Len() < 1.1 && math.Abs(to.Y) < 1.5 {
+		g.leave()
 	}
 }
 
@@ -329,63 +341,82 @@ func (g *Game) Take() []Event {
 	return e
 }
 
-func (g *Game) begin() {
-	g.queue = g.queue[:0]
-	for _, c := range g.Arena.Waves[g.Wave] {
-		g.queue = append(g.queue, letters[c])
-	}
-	if g.queue[0] != Thief {
-		g.rnd.Shuffle(len(g.queue), func(i, j int) { g.queue[i], g.queue[j] = g.queue[j], g.queue[i] })
-	}
-	g.next = 0
-	g.phase(Fight)
-	g.say(Event{Kind: Wave, N: g.Wave + 1})
+const (
+	flapAfter  = 70.0 // how long it takes for the flap to open
+	thiefAfter = 25.0 // how long the thief waits before it shows itself
+)
+
+// Opens is how long it still takes for the flap to open.
+func (g *Game) Opens() float64 { return flapAfter - g.Here }
+
+// Threat is how bad it is by now. It starts at 0, and goes up by one every minute.
+func (g *Game) Threat() float64 { return g.Time / 60 }
+
+// comers says who may turn up, from how many minutes on, how much each of them counts, and how likely each is.
+var comers = [...]struct{ from, cost, often float64 }{
+	Squirrel: {0, 1, 5}, Pigeon: {0.6, 1.2, 4}, Hedgehog: {1.4, 2.2, 2.5}, Vacuum: {2.4, 3.5, 1.8},
 }
 
+// arrive lets them in, a few at a time, and more and more as time goes by.
 func (g *Game) arrive() {
-	if g.next -= Tick; g.next > 0 || len(g.queue) == 0 || len(g.Foes) >= 9 {
+	threat := g.Threat()
+	if g.Boss && g.Here > thiefAfter && !g.around(Thief) {
+		g.addFoe(Thief, g.away())
+	}
+	pace := (0.25 + 0.075*threat) * math.Sqrt(g.Mood.Rate)
+	pace *= 1 + 0.55*math.Sin(g.Here*2*math.Pi/32-1) // it comes and goes, so that there is time to breathe
+	if g.around(Thief) {
+		pace *= 0.35
+	}
+	g.budget = math.Min(g.budget+pace*Tick, 6+threat)
+	if g.next -= Tick; g.next > 0 || len(g.Foes) >= min(6+int(threat), 16) {
 		return
 	}
-	g.next = 0.55
+	total := 0.0
+	for _, c := range comers {
+		if threat >= c.from {
+			total += c.often
+		}
+	}
+	pick := g.chance() * total
+	for kind, c := range comers {
+		if threat < c.from {
+			continue
+		}
+		if pick -= c.often; pick > 0 {
+			continue
+		}
+		if g.budget >= c.cost {
+			g.budget -= c.cost
+			g.addFoe(FoeKind(kind), g.away())
+			g.next = 0.5
+		} else {
+			g.next = 0.8 // save up for it
+		}
+		return
+	}
+}
+
+func (g *Game) around(kind FoeKind) bool {
+	for _, f := range g.Foes {
+		if f.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// away is somewhere to arrive, not too close to the cat.
+func (g *Game) away() V {
 	var spot V
 	best := -1.0
-	for range 3 { // somewhere not too close
+	for range 3 {
 		s := g.Arena.Spawns[g.rnd.IntN(len(g.Arena.Spawns))]
 		if d := math.Min(s.Sub(g.P.Pos).Len(), 14); d > best {
 			best, spot = d, s
 		}
 	}
-	if g.queue[0] == Thief {
-		spot = g.Arena.Spawns[0]
-	}
-	g.addFoe(g.queue[0], spot)
-	g.queue = g.queue[1:]
-}
-
-func (g *Game) won() {
-	g.say(Event{Kind: Clear, N: g.Wave + 1})
-	g.sweep()
-	g.Score += int(float64(250*(g.N+1)) * g.Mood.Points)
-	for _, s := range g.Shots {
-		s.dead = s.dead || s.Foe
-	}
-	last := g.LastWave()
-	if last && g.N == len(g.Arenas)-1 {
-		g.phase(Won)
-		g.say(Event{Kind: Win})
-		return
-	}
-	g.afterPick = Ready
-	if last {
-		g.afterPick = Leave
-	} else {
-		g.Wave++
-	}
-	if last || g.Wave%2 == 0 || g.N == len(g.Arenas)-1 {
-		g.offer()
-		return
-	}
-	g.visit(Ready)
+	return spot
 }
 
 func (g *Game) movePlayer(in Input) {
@@ -406,7 +437,7 @@ func (g *Game) movePlayer(in Input) {
 		p.dashHit = map[*Foe]bool{}
 		g.say(Event{Kind: Pounce, At: p.Pos})
 	}
-	speed := runSpeed * (1 + 0.12*float64(g.Has[UpCatnip]))
+	speed := runSpeed * (1 + 0.04*float64(g.Perks[PerkLegs])) * (1 + 0.12*float64(g.Has[UpCatnip]))
 	if p.Dash > 0 {
 		p.Dash -= Tick
 		p.Vel = p.dashWay.Mul(dashSpeed)
@@ -495,7 +526,7 @@ func (g *Game) wide(p V) bool {
 // hurt takes a heart, unless something just did.
 func (g *Game) hurt(from V) {
 	p := &g.P
-	if p.Daze > 0 || p.Dash > 0 || g.Phase == Won || g.Phase == Lost || g.Phase == Choose || g.Phase == Shop {
+	if p.Daze > 0 || p.Dash > 0 || g.Phase == Lost || g.Phase == Choose || g.Phase == Shop {
 		return
 	}
 	p.Hearts--
@@ -503,10 +534,21 @@ func (g *Game) hurt(from V) {
 	g.Combo, g.ComboFor = 0, 0
 	g.say(Event{Kind: Ouch, At: from})
 	if p.Hearts <= 0 {
-		g.Naps++
-		g.phase(Lost)
-		g.say(Event{Kind: Nap})
+		if g.spare > 0 {
+			g.spare--
+			p.Hearts, p.Daze = (p.Most+1)/2, 3
+			g.say(Event{Kind: Again, At: p.Pos})
+			return
+		}
+		g.Nap()
 	}
+}
+
+// Nap ends the run.
+func (g *Game) Nap() {
+	g.sweep()
+	g.phase(Lost)
+	g.say(Event{Kind: Nap})
 }
 
 func (g *Game) movePickups() {
@@ -521,7 +563,7 @@ func (g *Game) movePickups() {
 		if u.Kind == Fish && p.Hearts >= p.Most {
 			continue
 		}
-		if u.Age > 0.4 && to.Len() < 4 {
+		if u.Age > 0.4 && to.Len() < 4+1.5*float64(g.Perks[PerkNose]) {
 			u.Pos = u.Pos.Add(to.Unit().Mul(12 * Tick))
 		}
 		if to.Flat().Len() > 1.1 || math.Abs(to.Y) > 1.5 {

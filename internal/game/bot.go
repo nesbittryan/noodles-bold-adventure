@@ -41,6 +41,9 @@ func (b *Bot) Play(g *Game) Input {
 		in.Yaw, in.Pitch = b.yaw, b.pitch
 		return in
 	}
+	for w := range Guns {
+		in.Shop = in.Shop || g.Can(w)
+	}
 	if b.arena != g.Arena {
 		b.arena, b.map_, b.yaw = g.Arena, newGrid(g.Arena), g.Arena.Yaw
 	}
@@ -56,9 +59,12 @@ func (b *Bot) Play(g *Game) Input {
 			near, foe = d, f
 		}
 	}
-	goal := g.Arena.Prize
+	goal := g.Arena.Middle
+	if g.Ready {
+		goal = g.Arena.Flap
+	}
 	for _, u := range g.Pickups {
-		if u.Kind == Money || p.Hearts < p.Most {
+		if !g.Ready && u.Kind == Money || p.Hearts < p.Most {
 			goal = u.Pos
 		}
 	}
@@ -84,7 +90,7 @@ func (b *Bot) Play(g *Game) Input {
 		}
 		aim = lead.Sub(eye).Unit()
 		in.Fire = near < 30
-		if near < 30 && (foe.Kind != Thief || near < 9) {
+		if near < 30 && !g.Ready && (foe.Kind != Thief || near < 9) {
 			flat := foe.Pos.Sub(p.Pos).Flat().Unit()
 			side := V{X: -flat.Z, Z: flat.X}.Mul(b.side)
 			move := side

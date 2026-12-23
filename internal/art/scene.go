@@ -118,9 +118,9 @@ func (s *Scene) Tell(e game.Event) {
 		}
 	case game.Zap:
 		s.sparks = append(s.sparks, spark{a: at, b: e.To})
-	case game.Win:
+	case game.Beaten:
 		for i := range 8 {
-			s.burst(at.Add(v(float64(i%3)*3-3, 5, float64(i/3)*3-3)), 40, 9, 0.12, 2.6, 5, Lit, Box, 0xff6f91, 0xffd84a, 0x5fc4e8, 0x8fd06a, 0xb39cf0)
+			s.burst(at.Add(v(float64(i%3)*3-3, 2, float64(i/3)*3-3)), 40, 9, 0.12, 2.6, 5, Lit, Box, 0xff6f91, 0xffd84a, 0x5fc4e8, 0x8fd06a, 0xb39cf0)
 		}
 	}
 }
@@ -171,6 +171,7 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 	for _, u := range g.Pickups {
 		pickup(p, u, t)
 	}
+	flap(p, g, t)
 	for _, d := range g.Arena.Pads { // light rising from what throws you up
 		c := map[string]Color{"garden": 0xffe28a, "oak": 0xc49aff, "roofs": 0x59f0e0, "moon": 0x6fd8ff}[look]
 		for i := range 3 {
@@ -314,6 +315,39 @@ func (s *Scene) shot(p Pen, o *game.Shot, t float64) {
 			p.Of(Wool).Ball(k.X, k.Y, k.Z, z, z, z, c)
 		}
 		p.Light(at, r*3.2, c, 0.3)
+	}
+}
+
+// flap is the way to the next place: a little door that stands in the open.
+func flap(p Pen, g *game.Game, t float64) {
+	a := g.Arena
+	q := p.At(a.Flap.X, a.Flap.Y, a.Flap.Z).Yaw(vec.Yaw(a.Flap.Sub(a.Start))).Inked(ink * 1.3)
+	for _, s := range []float64{-1, 1} {
+		q.Of(Wood).Box(s*0.95, 1.05, 0, 0.17, 1.05, 0.2, 0xf5efe0)
+		q.Of(Stone).Box(s*1.05, 0.12, 0, 0.32, 0.12, 0.4, 0x8a86a8)
+	}
+	q.Of(Wood).Box(0, 2.2, 0, 1.25, 0.18, 0.24, 0xf5efe0)
+	for _, s := range []float64{-1, 1} { // it has ears
+		q.Thorn(v(s*0.8, 2.3, 0), v(s*0.95, 2.95, 0), 0.24, noodleFur)
+	}
+	if !g.Ready {
+		q.Of(Wood).Box(0, 1.02, 0, 0.78, 1, 0.07, 0x5b6a9c)
+		q.Of(Metal).Box(0, 0.95, 0, 0.16, 0.2, 0.12, 0xf7d23e)
+		return
+	}
+	k := 0.5 + 0.5*math.Sin(t*3)
+	glow := q.Of(Lit)
+	glow.Ink = 0
+	glow.Box(0, 1.02, 0, 0.78, 1, 0.03, Color(0x2f9ae0).Mix(0x9af0ff, k*0.5))
+	for i := range 4 {
+		z := math.Mod(t*0.6+float64(i)/4, 1)
+		glow.Box(0, 1.02, 0, 0.78*z, z, 0.045+0.01*(1-z), Color(0x2f9ae0).Mix(0xffffff, 0.3+0.4*(1-z)))
+	}
+	for i := range 9 { // light that can be seen from far away
+		p.Light(a.Flap.Up(1.2+float64(i)*1.9), 1.9, 0x6fe0ff, 0.22)
+	}
+	if len(p.B.Lights) < 5 {
+		p.B.Lights = append(p.B.Lights, Light{At: a.Flap.Up(1.5), Color: [3]float32{0.6, 1.8, 2.4}, Far: 9})
 	}
 }
 

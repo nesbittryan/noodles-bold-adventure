@@ -21,7 +21,7 @@ var CoinNames = [Coins]string{"Acorns", "Feathers", "Quills", "Batteries"}
 var drops = [...]struct {
 	Coin Coin
 	N    int
-}{Squirrel: {Nut, 1}, Pigeon: {Feather, 1}, Hedgehog: {Quill, 2}, Vacuum: {Battery, 2}, Thief: {}}
+}{Squirrel: {Nut, 1}, Pigeon: {Feather, 1}, Hedgehog: {Quill, 2}, Vacuum: {Battery, 2}, Thief: {}} // the thief leaves some of everything
 
 // Rank is one thing to buy for a weapon. The numbers multiply what it had before, and 0 leaves it as it was.
 type Rank struct {
@@ -69,7 +69,7 @@ func (g *Game) Arm(w Gun) gunFacts {
 			*to *= much
 		}
 	}
-	for _, r := range Ranks[w][:g.P.Rank[w]] {
+	for _, r := range Ranks[w][:min(g.P.Rank[w], len(Ranks[w]))] {
 		by(&k.Hurt, r.Hurt)
 		by(&k.Wait, r.Wait)
 		by(&k.Full, r.Full)
@@ -77,24 +77,35 @@ func (g *Game) Arm(w Gun) gunFacts {
 		by(&k.Wide, r.Wide)
 		k.More = k.More || r.More
 	}
+	for range g.P.Rank[w] - len(Ranks[w]) {
+		k.Hurt *= sharper
+	}
+	k.Hurt *= 1 + 0.06*float64(g.Perks[PerkClaws])
+	k.Fill /= 1 + 0.12*float64(g.Perks[PerkCharge])
 	k.Full = math.Round(k.Full)
 	return k
 }
 
-// Next is what can be bought for a weapon now, or nil when it has everything.
+// Next is what can be bought for a weapon now, There is always something.
 func (g *Game) Next(w Gun) *Rank {
 	if n := g.P.Rank[w]; n < len(Ranks[w]) {
 		return &Ranks[w][n]
 	}
-	return nil
+	more := g.P.Rank[w] - len(Ranks[w]) // when it has everything: a little more each time, for more each time
+	r := &Rank{Name: "Even better", About: "Every hit does a sixth more", Hurt: sharper}
+	r.Price[main[w]] = 12 + 5*more
+	r.Price[main[(w+1)%Guns]] = 6 + 3*more
+	return r
 }
+
+const sharper = 1.17
+
+// main is what each weapon mostly costs.
+var main = [Guns]Coin{Nut, Feather, Quill, Battery}
 
 // Can says whether there is enough for the next thing for a weapon.
 func (g *Game) Can(w Gun) bool {
 	r := g.Next(w)
-	if r == nil {
-		return false
-	}
 	for c, n := range r.Price {
 		if g.P.Purse[c] < n {
 			return false
@@ -120,9 +131,8 @@ func (g *Game) buy(w Gun) {
 	g.say(Event{Kind: Bought, N: int(w), Text: r.Name})
 }
 
-// open stops the clock and shows the shop. Afterwards the game goes on with what it was doing.
-func (g *Game) open(next Phase, clock float64) {
-	g.afterShop, g.shopClock = next, clock
+// open stops the clock and shows the shop.
+func (g *Game) open() {
 	g.phase(Shop)
 	g.say(Event{Kind: Opened})
 }
@@ -141,25 +151,31 @@ func (g *Game) shop(in Input) {
 				g.seen[w]++
 			}
 		}
-		g.phase(g.afterShop)
-		g.Clock = g.shopClock
+		g.phase(Fight)
 		g.say(Event{Kind: Closed})
 	}
 }
 
 // visit goes to the shop if there is something new to buy, and otherwise straight on.
-func (g *Game) visit(next Phase) {
+func (g *Game) visit() {
 	for w := range Guns {
 		if g.Can(w) && g.seen[w] <= g.P.Rank[w] {
-			g.open(next, 0)
+			g.open()
 			return
 		}
 	}
-	g.phase(next)
+	g.phase(Fight)
 }
 
 // drop leaves something behind where somebody was.
 func (g *Game) drop(f *Foe) {
+	if f.Kind == Thief {
+		for c := range Coins {
+			for range 5 {
+				g.Pickups = append(g.Pickups, &Pickup{Kind: Money, Coin: c, Pos: f.Pos.Add(V{X: g.spread(3), Y: 1.5, Z: g.spread(3)}), Vel: 7 + g.spread(2)})
+			}
+		}
+	}
 	d := drops[f.Kind]
 	for range d.N {
 		if f.Pos.Y < -1 { // too far down to fetch
@@ -171,7 +187,7 @@ func (g *Game) drop(f *Foe) {
 	}
 }
 
-// sweep picks up everything that is still lying around, so that nothing is lost when a wave ends.
+// sweep picks up everything that is still lying around, so that nothing is lost on the way out.
 func (g *Game) sweep() {
 	for _, u := range g.Pickups {
 		if u.Kind == Money {

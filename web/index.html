@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Noodles Bold Adventure</title>
-<meta name="claude:search" content="A first-person arena shooter starring Noodle the cat. Run and pounce through a garden, city rooftops, the moon and an old oak tree, and shoo out waves of squirrels, pigeons, hedgehogs and robot vacuums with hairballs, yarn and a laser pointer. Collect what they drop to buy and upgrade weapons. 3D game, FPS, boss fight, upgrades.">
+<meta name="claude:search" content="An endless first-person survival shooter starring Noodle the cat. Run and pounce through generated gardens, city rooftops, moons and old woods, and shoo out squirrels, pigeons, hedgehogs and robot vacuums with hairballs, yarn and a laser pointer. Buy weapons with what they drop, and keep golden treats between runs for permanent perks. 3D game, FPS, roguelike, boss fight, upgrades.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 @font-face { font-family: Chakra; src: url(data:font/woff2;base64,{{FONT}}) format("woff2"); font-weight: 400 500; }
@@ -32,7 +32,7 @@ kbd { font: inherit; font-size: .88em; display: inline-block; min-width: 1.7em; 
 .pick small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; opacity: .82; }
 
 #title { background: linear-gradient(90deg, #1b1a2ee0, #1b1a2e9c 34%, transparent 58%); }
-#title .side { min-height: 100%; width: min(500px, 100%); padding: clamp(20px, 5vh, 56px) clamp(20px, 4vw, 60px); display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+#title .side { min-height: 100%; width: min(560px, 100%); padding: clamp(20px, 5vh, 56px) clamp(20px, 4vw, 60px); display: flex; flex-direction: column; justify-content: center; gap: 18px; }
 #title h1 { font-size: clamp(46px, 6.2vw, 82px); line-height: .88; font-weight: 700; letter-spacing: -.01em; color: var(--cream); text-shadow: 0 5px 0 var(--ink), 0 10px 26px #0008; }
 #title h1 span { display: block; color: var(--gold); }
 .label { font-size: 14px; opacity: .85; margin-bottom: 6px; }
@@ -67,6 +67,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #guns b { min-width: 1.6em; text-align: right; color: var(--gold); }
 #guns .none b { color: #ff7a7a; }
 #where { left: 24px; top: 18px; font-weight: 600; font-size: 20px; line-height: 1.2; }
+#where b { display: block; font-size: 34px; line-height: 1; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
 #where small { display: block; font-size: 15px; font-weight: 500; opacity: .92; }
 #score { right: 24px; top: 16px; text-align: right; font-weight: 700; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
 #combo { display: block; font-size: 20px; color: var(--gold); margin-top: 6px; }
@@ -117,8 +118,21 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #goods .short { color: #b3122f; }
 .pips { display: flex; gap: 7px; }
 .pips i { width: 13px; height: 13px; transform: rotate(45deg); border: 2.5px solid var(--ink); }
+.pips b { font-size: 14px !important; line-height: 13px; }
 .pips .on { background: var(--gold); }
-#money { left: 24px; top: 92px; justify-items: start; display: grid; grid-template-columns: auto auto; gap: 5px 14px; font-size: 18px; font-weight: 700; }
+#basket { z-index: 8; align-content: center; gap: 14px; background: #141226f0; text-align: center; }
+#basket h2 { font-size: 40px; line-height: 1; color: var(--gold); }
+.treat { width: 1.35em; height: 1.35em; vertical-align: -.32em; margin-right: .3em; }
+#open, #spend { background: #ffd84a38; } #open:hover, #spend:hover { background: #ffd84a60; } #open .treat, #spend .treat { margin-left: .3em; }
+#saved { font-size: 28px; font-weight: 700; }
+#perks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(900px, 95vw); }
+#perks button { --c: 14px; clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 13px 18px; text-align: left; background: var(--cream); color: var(--ink); line-height: 1.25; align-content: space-between; }
+#perks button:hover { background: #fff; }
+#perks .no { background: #a9a3b4; } #perks .done { background: #d9b84a; }
+#perks b { font-size: 19px; } #perks span { grid-column: 1 / -1; font-size: 14px; min-height: 2.5em; } #perks em { font-style: normal; font-weight: 700; grid-column: 2; }
+#perks .pips { align-items: center; grid-column: 1; }
+#money .gold { color: var(--gold); }
+#money { left: 24px; top: 124px; justify-items: start; display: grid; grid-template-columns: auto auto; gap: 5px 14px; font-size: 18px; font-weight: 700; }
 #money span { display: flex; align-items: center; gap: 6px; min-width: 3.2em; }
 #money svg { width: 24px; height: 24px; }
 #money em { grid-column: 1 / -1; font-style: normal; color: var(--gold); min-height: 1.5em; }
@@ -153,9 +167,10 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 
 <div id="title" class="screen" hidden><div class="side">
   <h1>Noodles <span>Bold Adventure</span></h1>
-  <p>The Thief is back, and it has taken every toy in the house. Get them back, one arena at a time.</p>
+  <p>The Thief is back, and it has taken every toy in the house. Last as long as you can: every place is new, and it only gets busier.</p>
   <div><p class="label">How hard?</p><div id="moods" class="pick"></div></div>
-  <div class="row"><button id="play" class="big">Play</button><button id="settings" class="small">Settings</button><span id="best"></span></div>
+  <div class="row"><button id="play" class="big">Play</button><button id="open" class="small"></button><button id="settings" class="small">Settings</button></div>
+  <div id="best"></div>
   <div class="keys">
     <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>Run</span>
     <span>Mouse, or arrows</span><span>Look around</span>
@@ -172,18 +187,20 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 
 <div id="shop" class="sheet" hidden><h2>The weapon shop</h2><div id="have" class="purse"></div><div id="goods"></div><button id="leave" class="big">Back to it (B)</button></div>
 
+<div id="basket" class="sheet" hidden><h2>The cat basket</h2><p>Golden treats are yours to keep, and what you buy here lasts for every run.</p><div id="saved"></div><div id="perks"></div><button id="shut" class="big">Done</button></div>
+
 <div id="pause" class="sheet" hidden><div class="card">
   <h2 id="pausename">Paused</h2>
   <div class="slide"><label for="turn">Mouse speed</label><input id="turn" type="range" min="10" max="300" step="5"><output></output></div>
   <div class="slide"><label for="wide">Field of view</label><input id="wide" type="range" min="65" max="110" step="1"><output></output></div>
   <div class="slide"><label for="loud">Sounds</label><input id="loud" type="range" min="0" max="100" step="5"><output></output></div>
   <div class="slide"><label for="song">Music</label><input id="song" type="range" min="0" max="100" step="5"><output></output></div>
-  <div class="row"><button id="resume" class="big">Carry on</button><button id="again" class="small">Restart arena</button><button id="quit" class="small">Quit</button></div>
+  <div class="row"><button id="resume" class="big">Carry on</button><button id="again" class="small">Start over</button><button id="quit" class="small">Quit</button></div>
 </div></div>
 
 <div id="over" class="sheet" hidden><div class="card">
   <h2></h2><p></p><div class="facts"></div>
-  <div class="row"><button id="next" class="big"></button><button id="home" class="small">Back to the start</button></div>
+  <div class="row"><button id="next" class="big">Play again</button><button id="spend" class="small"></button><button id="home" class="small">Back to the start</button></div>
 </div></div>
 
 <div id="load" role="status">Waking up the cats...</div>

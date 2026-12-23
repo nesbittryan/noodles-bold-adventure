@@ -1,6 +1,6 @@
 # Noodles Bold Adventure
 
-A first-person arena shooter, and the follow-up to Noodles Big Adventure. The Thief from the stolen parcel is back, and this time it has taken every toy in the house. Noodle goes after it through four arenas: the back garden, the rooftops, the moon and the old oak.
+An endless first-person survival shooter, and the follow-up to Noodles Big Adventure. The Thief from the stolen parcel is back, and this time it has taken every toy in the house. Noodle goes after it, and lasts as long as possible in places that are made up anew every time: gardens, rooftops, moons and old woods.
 
 The game is written in Go, compiled to WebAssembly, and draws real 3D in the browser with WebGL 2. It uses nothing outside Go's standard library, and there are no picture or sound files: every shape, sound and song is made by the code.
 
@@ -38,10 +38,12 @@ That writes `dist/noodles-bold-adventure.html`.
 
 ## How it works
 
-- Every arena has a few waves. Shoo everybody out and the next one starts. After every second wave, and at the end of an arena, you pick one of three upgrades for Noodle.
-- Everybody you shoo out drops something. Spend it in the weapon shop, which opens after a wave when there is something new you can afford, or whenever you press B. What is still lying around when a wave ends is picked up for you.
+- They keep coming, and more of them, and tougher ones, the longer you last. A run ends when the hearts run out.
+- Every place is made up on the spot. After a bit more than a minute its cat flap opens (blue on the radar). Going through brings you somewhere new, and you pick one of three upgrades for Noodle on the way. Or stay, and collect more.
+- The Thief hides in every third place. The flap only opens once it has been shooed out.
+- Everybody you shoo out drops something. Spend it in the weapon shop, which opens when you arrive somewhere and there is something new you can afford, or whenever you press B. What is still lying around when you leave is picked up for you.
+- Golden treats are for keeps. You get one for every half minute, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
 - Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away.
-- Running out of hearts starts that arena again. You keep every upgrade, weapon and coin, and lose a quarter of your points.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
 - Mushrooms, fans and hot springs throw you into the air.
 
@@ -52,7 +54,7 @@ That writes `dist/noodles-bold-adventure.html`.
 | Yarn launcher | 6 acorns, 8 quills | 16 seconds | Crowds. It also throws you, without hurting |
 | Laser pointer | 5 feathers, 10 batteries | 13 seconds | Keeping the dot on one of them |
 
-Each weapon then has three upgrades. Squirrels drop acorns, pigeons feathers, hedgehogs two quills, and robot vacuums two batteries.
+Each weapon then has three upgrades, and after those it can be made a little stronger again and again. Squirrels drop acorns, pigeons feathers, hedgehogs two quills, and robot vacuums two batteries. The Thief leaves some of everything.
 
 | Who | Does | So |
 | --- | --- | --- |
@@ -64,12 +66,13 @@ Each weapon then has three upgrades. Squirrels drop acorns, pigeons feathers, he
 
 ## Change it
 
-- `internal/game/arenas.go`: the four arenas, and who comes in each wave.
-- `internal/game/game.go`: how the cat moves (the numbers at the top), the difficulties, and the weapons with how much they hold and how fast that comes back.
+- `internal/game/arenas.go`: how places are made up, and what has to be true of every one of them (`flaw`).
+- `internal/game/perks.go`: the cat basket.
+- `internal/game/game.go`: how the cat moves (the numbers at the top), who comes when and how fast it gets worse (`comers` and `arrive`), the difficulties, and the weapons with how much they hold and how fast that comes back.
 - `internal/game/foes.go`: how tough and fast the animals are, and what they do.
 - `internal/game/shop.go`: what everybody drops, and what everything in the shop costs and does.
 - `internal/game/upgrades.go`: the upgrades for Noodle.
-- `internal/art`: what everything looks like. `Looks` in `arenas.go` has the sky and the light.
+- `internal/art`: what everything looks like. `looks` in `arenas.go` has the sky and the light, three for every kind of place.
 - `internal/art/meshes.go`: the basic shapes, and the parts of Noodle at the end.
 - `internal/gl/shaders.go`: grass, wood, brick and the rest, and the sky.
 - `internal/synth/synth.go`: the sounds, and the music written out in letters.
@@ -81,8 +84,8 @@ Each weapon then has three upgrades. Squirrels drop acorns, pigeons feathers, he
 
     go test ./internal/...
 
-A bot plays the whole game three times on each of the three difficulties, to check that it can be won.
+A bot plays runs on all three difficulties, with and without perks, to check how long they last. Hundreds of made-up places are checked for anything out of reach.
 
-To try something out, open the page with `#debug` on the end of the address and use the browser's console: `noodles.go(2, 3)` jumps to the fourth wave on the moon with every weapon, `noodles.rich(50)` fills the purse, `noodles.shoo()` wins the wave, and `noodles.bot()` lets it play itself.
+To try something out, open the page with `#debug` on the end of the address and use the browser's console: `noodles.go("moon", 2, 5, 7)` jumps to the third place of a run, a moon, five minutes in, with every weapon (7 is its seed), `noodles.rich(50)` fills the purse, `noodles.shoo()` sends everybody home, `noodles.open()` opens the flap, and `noodles.bot()` lets it play itself.
 
 The font is Chakra Petch, under the SIL Open Font License (`web/chakra-petch-LICENSE.txt`).
