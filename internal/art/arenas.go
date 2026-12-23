@@ -426,7 +426,7 @@ func tree(p Pen, x, z, h float64, n int, c, d Color) {
 
 func garden(p Pen, a *game.Arena) {
 	p.Of(Grass).Box(0, -0.5, 0, 90, 0.5, 90, 0x5f9f4c)
-	grass(p, a, int(33*a.Half*a.Half), 0x47893c, 0x86bd58)
+	grass(p, a, int(25*a.Half*a.Half), 0x47893c, 0x86bd58)
 	for i := range 90 {
 		x, z := (hash(i*2+900)*2-1)*(a.Half-1), (hash(i*2+901)*2-1)*(a.Half-1)
 		if free(a, x, z, 0.6) {
@@ -569,7 +569,7 @@ func space(p Pen, a *game.Arena) {
 
 func woods(p Pen, a *game.Arena) {
 	p.Of(Grass).Box(0, -0.5, 0, 90, 0.5, 90, 0xb59a48)
-	grass(p, a, int(21*a.Half*a.Half), 0x9a8a3a, 0xe0b04f)
+	grass(p, a, int(16*a.Half*a.Half), 0x9a8a3a, 0xe0b04f)
 	for i := range 700 { // leaves on the ground
 		x, z := (hash(i*2+70)*2-1)*(a.Half-1), (hash(i*2+71)*2-1)*(a.Half-1)
 		if free(a, x, z, 0.1) {

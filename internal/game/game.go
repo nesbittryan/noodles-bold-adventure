@@ -41,8 +41,10 @@ const (
 	Hairball Gun = iota
 	Spray
 	Yarn
-	Laser
+	Shoulder // this one fires by itself
 	Guns
+
+	Held = Shoulder // how many of them go in the paw
 )
 
 type gunFacts struct {
@@ -61,8 +63,8 @@ type gunFacts struct {
 var Arms = [Guns]gunFacts{
 	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
 	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 5.5},
-	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 11, Wide: 4},
-	{Name: "Laser pointer", Wait: 0.05, Hurt: 5.6, Full: 160, Fill: 9},
+	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 10, Fill: 11, Wide: 4},
+	{Name: "Shoulder laser", Wait: 3.5, Hurt: 15},
 }
 
 type Phase int
@@ -93,7 +95,11 @@ type Player struct {
 	Purse      Purse
 	Wait       float64
 	safe       V
-	Beam       float64 // how far the laser reaches right now, 0 when it is off
+	Charge     float64 // of the shoulder laser, up to 1
+	Zapping    float64 // how much longer it fires
+	Marks      [2]*Foe // who it fires at. The second one is for the upgrade
+	zap        float64
+	thrown     int // how many times yarn was launched
 	Walked     float64
 }
 
@@ -187,7 +193,7 @@ type Input struct {
 	Hold        bool // still held
 	Dash        bool // just pressed
 	Fire        bool
-	Swap        int     // 1 to 4 for a weapon, 0 for none
+	Swap        int     // 1 to 3 for a weapon, 0 for none
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
 	Pick        int     // 1 to 3, when choosing
 	Buy         int     // 1 to 4, in the shop
@@ -268,8 +274,9 @@ func (g *Game) Enter(a *Arena) {
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
-	p.Daze, p.Dash, p.DashRest, p.Beam, p.Wait = 0, 0, 0, 0, 0
-	for w := Spray; w < Guns; w++ {
+	p.Daze, p.Dash, p.DashRest, p.Wait = 0, 0, 0, 0
+	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
+	for w := Spray; w < Held; w++ {
 		p.Ammo[w] = g.Arm(w).Full
 	}
 	g.Foes, g.Shots, g.Pickups = nil, nil, nil
@@ -317,6 +324,7 @@ func (g *Game) Step(in Input) {
 	g.recharge()
 	g.movePlayer(in)
 	g.fire(in)
+	g.shoulder()
 	g.moveShots()
 	g.arrive()
 	g.think -= Tick
@@ -371,13 +379,13 @@ func (g *Game) arrive() {
 	if g.Boss && g.Here > thiefAfter && !g.around(Thief) {
 		g.addFoe(Thief, g.away())
 	}
-	pace := (0.33 + 0.11*threat) * math.Sqrt(g.Mood.Rate)
+	pace := (0.24 + 0.08*threat + 0.013*threat*threat) * math.Sqrt(g.Mood.Rate)
 	pace *= 1 + 0.55*math.Sin(g.Here*2*math.Pi/24-1) // it comes and goes, so that there is time to breathe
 	if g.around(Thief) {
 		pace *= 0.35
 	}
-	g.budget = math.Min(g.budget+pace*Tick, 6+threat)
-	if g.next -= Tick; g.next > 0 || len(g.Foes) >= min(6+int(threat), 18) {
+	g.budget = math.Min(g.budget+pace*Tick, 6+1.5*threat)
+	if g.next -= Tick; g.next > 0 || len(g.Foes) >= min(5+int(1.5*threat), 34) {
 		return
 	}
 	total := 0.0
@@ -397,7 +405,7 @@ func (g *Game) arrive() {
 		if g.budget >= c.cost {
 			g.budget -= c.cost
 			g.addFoe(FoeKind(kind), g.away())
-			g.next = 0.35
+			g.next = 0.35 / (1 + 0.1*threat)
 		} else {
 			g.next = 0.5 // save up for it
 		}

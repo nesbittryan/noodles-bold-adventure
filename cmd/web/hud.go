@@ -35,7 +35,7 @@ var weapons = [game.Guns]string{
 	`<path d="M6 24 88 8v32L6 40z" fill="#d9b07a"/><path d="m24 20 10-2v24H24zM50 15l10-2v28H50z" fill="#7a5bd0"/>`,
 	`<path d="M34 20h20v6l8 8v14H26V34l8-8z" fill="#8fdcff"/><path d="M26 38h36v10H26z" fill="#3fa9f0"/><path d="M28 6h40v14H28z" fill="#fff"/><path d="M68 9h9v8h-9zM58 20h7l3 10h-5z" fill="#ff6f91"/><path d="M83 13h11M82 7l9-4M82 19l9 4" stroke="#3fa9f0" stroke-width="3.500"/>`,
 	`<path d="M8 14h66v24H8z" fill="#5fae8f"/><path d="M66 8h14v36H66z" fill="#8fd9bb"/><path d="m80 16 10 2 5 8-5 8-10 2z" fill="#ff6f91"/>`,
-	`<path d="M12 18h60v16H12z" fill="#dfe4ee"/><path d="M4 16h12v20H4zM68 15h12v22H68z" fill="#3a3f52"/><path d="M80 25h18" stroke="#ff3a4a" stroke-width="6"/>`,
+	`<path d="M8 46c2-14 14-18 28-16l6 16z" fill="#3a3a52"/><path d="M32 22h8v12h-8z" fill="#8d96b0"/><path d="M18 10h40v14H18z" fill="#dfe4ee"/><path d="M58 7h10v20H58z" fill="#3a3f52"/><path d="M68 17h28" stroke="#ff3a4a" stroke-width="6"/>`,
 }
 
 func coin(c int) string {
@@ -110,6 +110,14 @@ func (a *app) hud(dt float64) {
 			continue
 		}
 		on, left, bar := "", "&infin;", ""
+		if game.Gun(i) == game.Shoulder { // it has no key
+			on = "none"
+			if p.Charge >= 1 || p.Zapping > 0 {
+				on = ""
+			}
+			fmt.Fprintf(&b, `<div class="%s"><span>%s</span><b>auto</b><i style="--full:%.2f"></i></div>`, on, w.Name, p.Charge)
+			continue
+		}
 		if i > 0 {
 			left = strconv.Itoa(int(p.Ammo[i]))
 			if p.Ammo[i] < 1 {
@@ -122,7 +130,13 @@ func (a *app) hud(dt float64) {
 		if p.Gun == game.Gun(i) {
 			on += " on"
 		}
-		fmt.Fprintf(&b, `<div class="%s"><span>%d</span><span>%s</span><b>%s</b>%s</div>`, on, i+1, w.Name, left, bar)
+		name := w.Name
+		if n := g.ToyIn(); game.Gun(i) == game.Yarn && n == 1 {
+			name += " <em>toy next</em>"
+		} else if game.Gun(i) == game.Yarn && n > 1 {
+			name += fmt.Sprintf(" <em>toy in %d</em>", n-1)
+		}
+		fmt.Fprintf(&b, `<div class="%s"><span>%d</span><span>%s</span><b>%s</b>%s</div>`, on, i+1, name, left, bar)
 	}
 	html("guns", b.String())
 	shop := ""
@@ -170,8 +184,6 @@ func (a *app) hud(dt float64) {
 		d = fmt.Sprintf("M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1fM%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f", -k*.7, -k*.7, k, k, k*.7, -k*.7, k*.7, k*.7, k, k, -k*.7, k*.7)
 	case game.Yarn:
 		d = fmt.Sprintf("M%.1f 0A%.1f %.1f 0 1 1 %.1f 0A%.1f %.1f 0 1 1 %.1f 0M0 0v.1", -k-2, k+2, k+2, k+2, k+2, k+2, -k-2)
-	case game.Laser:
-		d = "M0 0v.1M-7 0h2M5 0h2M0-7v2M0 5v2"
 	default:
 		d = fmt.Sprintf("M0 0v.1M%.1f 0h-4M%.1f 0h4M0 %.1fv-4M0 %.1fv4", -k, k, -k, k)
 	}
@@ -226,7 +238,7 @@ func (a *app) tips() {
 	} else if g.N == 0 && !a.did["shop"] && can(g) {
 		text = "Press <kbd>B</kbd> to spend what they dropped. The game waits"
 	} else if g.N == 0 && g.P.Rank[game.Spray] > 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < 6 {
-		text = "Swap weapon with the wheel or <kbd>1</kbd> to <kbd>4</kbd>. What you put away fills up again"
+		text = "Swap weapon with the wheel or <kbd>1</kbd> to <kbd>3</kbd>. What you put away fills up again"
 	} else if g.P.Gun == game.Hairball && g.P.Rank[game.Spray] > 0 {
 		a.did["refill"] = true
 	}

@@ -50,16 +50,16 @@ var Ranks = [Guns][]Rank{
 	},
 	Yarn: {
 		{Name: "Yarn launcher", About: "It goes after them, then goes off. Good for crowds", Price: Purse{Nut: 6, Quill: 8}},
-		{Name: "Squeaky mouse", About: "It turns into a toy that they all run to, and then goes off", Price: Purse{Nut: 8, Quill: 6}, Toy: true},
+		{Name: "Squeaky mouse", About: "Every fifth one is a toy that they all run to, and then it goes off", Price: Purse{Nut: 8, Quill: 6}, Toy: true},
 		{Name: "Bigger bang", About: "Reaches a third further", Price: Purse{Quill: 8}, Wide: 1.33},
-		{Name: "Spare wool", About: "Holds half as much again, and refills faster", Price: Purse{Feather: 5, Quill: 8}, Full: 1.5, Fill: 0.8},
+		{Name: "Quick knitting", About: "Refills in half the time", Price: Purse{Feather: 5, Quill: 8}, Fill: 0.5},
 		{Name: "Double knit", About: "Launches two at once", Price: Purse{Quill: 10, Battery: 6}, More: true},
 	},
-	Laser: {
-		{Name: "Laser pointer", About: "Keep the dot on them", Price: Purse{Feather: 5, Battery: 10}},
+	Shoulder: {
+		{Name: "Shoulder laser", About: "Sits on your shoulder, and burns whoever is closest every few seconds", Price: Purse{Feather: 5, Battery: 6}},
 		{Name: "Brighter dot", About: "Every hit does half as much again", Price: Purse{Battery: 7}, Hurt: 1.5},
-		{Name: "Fresh batteries", About: "Holds half as much again, and refills faster", Price: Purse{Nut: 6, Battery: 7}, Full: 1.5, Fill: 0.8},
-		{Name: "Right through", About: "The beam hits everyone in its way", Price: Purse{Quill: 8, Battery: 8}, More: true},
+		{Name: "Fresh batteries", About: "Fires again a third sooner", Price: Purse{Nut: 6, Battery: 7}, Wait: 0.67},
+		{Name: "Two dots", About: "Burns the two closest at the same time", Price: Purse{Quill: 8, Battery: 8}, More: true},
 	},
 }
 
@@ -79,11 +79,12 @@ func (g *Game) Arm(w Gun) gunFacts {
 		by(&k.Wide, r.Wide)
 		k.More, k.Toy = k.More || r.More, k.Toy || r.Toy
 	}
-	for range g.P.Rank[w] - len(Ranks[w]) {
-		k.Hurt *= sharper
-	}
+	k.Hurt *= 1 + sharper*float64(max(0, g.P.Rank[w]-len(Ranks[w])))
 	k.Hurt *= 1 + 0.06*float64(g.Perks[PerkClaws])
 	k.Fill /= 1 + 0.12*float64(g.Perks[PerkCharge])
+	if w == Shoulder {
+		k.Wait /= 1 + 0.12*float64(g.Perks[PerkCharge])
+	}
 	k.Full = math.Round(k.Full)
 	return k
 }
@@ -94,13 +95,13 @@ func (g *Game) Next(w Gun) *Rank {
 		return &Ranks[w][n]
 	}
 	more := g.P.Rank[w] - len(Ranks[w]) // when it has everything: a little more each time, for more each time
-	r := &Rank{Name: "Even better", About: "Every hit does a sixth more", Hurt: sharper}
+	r := &Rank{Name: "Even better", About: "Every hit does a little more"}
 	r.Price[main[w]] = 12 + 5*more
 	r.Price[main[(w+1)%Guns]] = 6 + 3*more
 	return r
 }
 
-const sharper = 1.17
+const sharper = 0.2 // adds up, so that a long run gets harder in the end
 
 // main is what each weapon mostly costs.
 var main = [Guns]Coin{Nut, Feather, Quill, Battery}
@@ -127,7 +128,7 @@ func (g *Game) buy(w Gun) {
 	}
 	p.Rank[w]++
 	p.Ammo[w] = g.Arm(w).Full
-	if p.Rank[w] == 1 {
+	if p.Rank[w] == 1 && w < Held {
 		p.Gun = w
 	}
 	g.say(Event{Kind: Bought, N: int(w), Text: r.Name})
@@ -204,7 +205,7 @@ func (g *Game) sweep() {
 // recharge fills up the weapons that are put away. The one in the paw has to wait.
 func (g *Game) recharge() {
 	p := &g.P
-	for w := Spray; w < Guns; w++ {
+	for w := Spray; w < Held; w++ {
 		if p.Rank[w] > 0 && p.Gun != w {
 			k := g.Arm(w)
 			p.Ammo[w] = math.Min(k.Full, p.Ammo[w]+k.Full/k.Fill*Tick)
