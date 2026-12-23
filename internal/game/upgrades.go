@@ -119,6 +119,7 @@ func (g *Game) armed() bool {
 func (g *Game) pick(c Choice) {
 	id := g.ID(c)
 	g.gain(c)
+	g.P.Heat = 0                       // nobody holds the button any more
 	g.P.Daze = math.Max(g.P.Daze, 0.5) // a moment to look around again
 	g.phase(Fight)
 	g.say(Event{Kind: Picked, Text: id})

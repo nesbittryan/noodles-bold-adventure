@@ -83,6 +83,18 @@ func (b *Bot) Play(g *Game) Input {
 		aim = lead.Sub(eye).Unit()
 		in.Fire = near < 30
 		in.Alt = in.Fire
+		switch p.Gun {
+		case Rifle: // half of them burn
+			in.Alt = in.Fire && p.Heat < 1 && int(p.Ammo[Rifle])%2 == 0
+		case Spray:
+			n := 0
+			for _, f := range g.Foes {
+				if f.Mid().Sub(eye).Len() < 6 {
+					n++
+				}
+			}
+			in.Alt = n > 3
+		}
 		if near < 30 && !g.Ready && (foe.Kind != Thief || near < 9) {
 			flat := foe.Pos.Sub(p.Pos).Flat().Unit()
 			side := V{X: -flat.Z, Z: flat.X}.Mul(b.side)

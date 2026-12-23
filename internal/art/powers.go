@@ -8,6 +8,7 @@ import (
 
 // streak is where a chopstick went.
 type streak struct {
+	fire bool
 	a, b V
 	age  float64
 }
@@ -81,6 +82,13 @@ func (s *Scene) company(p Pen, g *game.Game, t float64) {
 	}
 	for _, z := range s.streaks {
 		k := 1 - z.age/0.2
+		if z.fire {
+			p.Of(Lit).Rod(z.a, z.b, 0.03*k, 0xffd84a)
+			for i := range 20 {
+				p.Light(z.a.To(z.b, (float64(i)+0.5)/20), 0.5, 0xff7a2a, 0.6*k)
+			}
+			continue
+		}
 		p.Of(Lit).Rod(z.a, z.b, 0.026*k, 0xc8f6ff)
 		for i := range 14 {
 			p.Light(z.a.To(z.b, 0.015*float64(i+1)), 0.45, 0x6fe0ff, 0.5*k)

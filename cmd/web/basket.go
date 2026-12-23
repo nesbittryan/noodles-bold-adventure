@@ -82,11 +82,12 @@ func (a *app) spend(i int) {
 	a.press()
 }
 
-// lockAll takes back every perk, and makes the page with all unlocks a secret again. The golden treats that are left stay.
+// lockAll takes back every perk, and makes the wiki a secret again. The golden treats that are left stay.
 func (a *app) lockAll() {
 	a.seen = map[string]bool{}
 	save("seen", "")
 	a.setPerks(game.Perks{})
+	a.setReached(1)
 	if a.g != nil {
 		a.g.Forget()
 		a.cheated = true
@@ -102,10 +103,16 @@ func (a *app) unlockAll() {
 		}
 	}
 	a.setPerks(game.AllPerks())
+	a.setReached(max(a.reached, 30))
 	if a.g != nil {
 		a.g.Perks = a.perks
 		a.cheated = true
 	}
+}
+
+func (a *app) setReached(n int) {
+	a.reached = n
+	save("map", strconv.Itoa(n))
 }
 
 func (a *app) setPerks(to game.Perks) {

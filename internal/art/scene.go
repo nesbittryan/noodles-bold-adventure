@@ -73,7 +73,18 @@ func (s *Scene) Tell(e game.Event) {
 		if game.Gun(e.N) == game.Shoulder {
 			break
 		}
-		if e.Left {
+		if e.Alt && game.Gun(e.N) == game.Spray {
+			s.Kick, s.Shake = 1.4, math.Max(s.Shake, 0.4)
+			s.splash(at, e.To.X)
+			break
+		}
+		if e.Alt && game.Gun(e.N) == game.Rifle {
+			s.Kick, s.Shake = 1.9, math.Max(s.Shake, 0.35)
+			s.streaks = append(s.streaks, streak{fire: true, a: at, b: at.Add(e.To)})
+			s.burst(at.Add(e.To.Unit().Mul(0.5)), 16, 5, 0.06, 0.3, -2, Lit, Ball, 0xffd84a, 0xff7a2a)
+			break
+		}
+		if e.Alt {
 			s.Kick2 = 0.45
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[e.N], end: 0.07})
 			break
@@ -108,6 +119,14 @@ func (s *Scene) Tell(e game.Event) {
 		s.burst(at, int(7*big), 8*math.Sqrt(big), 0.13, 0.7, 9, Lit, Soft, 0xffe26a, 0xff9ac0, 0x8fe8ff)
 		s.flashes = append(s.flashes, flash{at: at, r: 1.7 * big, color: 0xfff0c0, end: 0.2}, flash{at: at, r: 2 * big, color: 0xffffff, end: 0.3, ring: true})
 	case game.Boom:
+		if e.Alt { // from a burning chopstick
+			r := float64(e.N) / 10
+			s.burst(at, 34, 9, 0.17, 0.6, -3, Lit, Ball, 0xffd84a, 0xff7a2a, 0xe8483f)
+			s.burst(at, 12, 4, 0.2, 0.9, -2, Fur, Ball, 0x4a4458, 0x6a6478)
+			s.flashes = append(s.flashes, flash{at: at, r: r, color: 0xff8a3a, end: 0.3}, flash{at: at, r: r, color: 0xffd84a, end: 0.35, ring: true})
+			s.Shake = math.Max(s.Shake, 0.35)
+			break
+		}
 		s.burst(at, 30, 11, 0.16, 0.8, 12, Wool, Ball, 0xff6f91, 0xffa9c0, 0xffffff)
 		s.flashes = append(s.flashes, flash{at: at, r: float64(e.N) * 0.11, color: 0xffb070, end: 0.28}, flash{at: at, r: float64(e.N) * 0.1, color: 0xffd0e0, end: 0.35, ring: true})
 		s.Shake = math.Max(s.Shake, 0.35)
@@ -167,6 +186,19 @@ func (s *Scene) jet(at, way V) {
 	for i := range 4 {
 		k := float64(i + 1)
 		s.flashes = append(s.flashes, flash{at: at.Add(way.Mul(k * 1.1)), r: 0.35 + k*0.3, color: 0x9fe0ff, end: 0.1 + k*0.03})
+	}
+}
+
+// splash is the whole bottle at once, in a circle that is so wide.
+func (s *Scene) splash(at V, wide float64) {
+	const long = 0.34
+	for i := range 230 {
+		a := (float64(i) + s.rnd()) / 230 * 2 * math.Pi
+		d := v(math.Cos(a), 0, math.Sin(a)).Mul(wide / long * (0.45 + 0.75*s.rnd())).Up(3.4 * s.rnd())
+		s.bits = append(s.bits, bit{pos: at.Up(0.4*s.rnd() - 0.2), vel: d, size: 0.03 + 0.07*s.rnd(), color: []Color{0x6fd0ff, 0xc8f0ff, 0xffffff}[i%3], end: long * (0.8 + 0.5*s.rnd()), fall: 9, mesh: Ball, mat: Lit})
+	}
+	for i := range 3 {
+		s.flashes = append(s.flashes, flash{at: at.Up(float64(i)*0.3 - 0.4), r: wide * (1 - 0.1*float64(i)), color: []Color{0x6fd0ff, 0xffffff, 0x9fe0ff}[i], end: long + 0.06*float64(i), ring: true})
 	}
 }
 
@@ -576,7 +608,7 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 			if (1-wait)*5 > float64(i)+0.4 {
 				c = 0x6fe0ff
 			}
-			c = c.Mix(0xffffff, math.Min(1, heat*0.6))
+			c = c.Mix(0xffffff, math.Min(1, heat*0.6)).Mix(0xff7a2a, g.P.Heat)
 			p.Of(Metal).Box(0, -0.035, z, 0.075, 0.018, 0.024, 0x3a3f52)
 			for _, s := range []float64{-1, 1} {
 				p.Of(Lit).Box(s*0.07, 0.015, z, 0.014, 0.04, 0.024, c)
@@ -593,6 +625,19 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 			q := p.At(o.X, o.Y, 0).Inked(0.003)
 			q.Of(Wood).Rod(v(0, 0, 0.24), v(0, 0, -0.26), 0.0135, 0xffe0a0)
 			q.Rod(v(0, 0, 0.245), v(0, 0, 0.17), 0.0145, 0xe8483f)
+		}
+		if k := g.P.Heat; k > 0 { // the one on the rails burns, from the tip back
+			fire := bare.Of(Lit)
+			for i := range 9 {
+				f := float64(i)
+				z := -0.62 + 0.085*f*k
+				up := (0.13 + 0.07*math.Sin(t*23+f*2.1)) * (0.4 + 0.9*k)
+				x := 0.012 * math.Sin(t*17+f*1.7)
+				fire.Thorn(v(x, 0.01, z), v(x*2.5, 0.02+up*1.5, z+0.05), 0.035*(0.5+0.7*k), 0xff7a2a)
+				fire.Thorn(v(x, 0.012, z-0.004), v(x*2, 0.02+up*0.9, z+0.03), 0.02*(0.5+0.7*k), 0xffe26a)
+			}
+			fire.Rod(v(0, 0.018, 0.2), v(0, 0.018, -0.66), 0.014, Color(0xffe0a0).Mix(0xff5a2a, k))
+			p.Light(v(0, 0.06, -0.5), 0.25+0.25*k, 0xff8a3a, 0.7*k)
 		}
 		p.Of(Plain).Box(0.05, 0.2, -0.01, 0.006, 0.15, 0.2, 0xfff6e6) // the rack is open on this side, to see them drop
 		p.Of(Plain).Box(0, 0.2, -0.21, 0.056, 0.15, 0.008, 0xfff6e6)

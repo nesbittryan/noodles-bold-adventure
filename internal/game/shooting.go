@@ -42,6 +42,9 @@ func (g *Game) fire(in Input) {
 		p.Gun = Gun(in.Swap - 1)
 		p.Wait = math.Max(p.Wait, 0.18)
 	}
+	if g.heat(in) {
+		return
+	}
 	if in.Alt {
 		g.alt(in)
 	}
@@ -95,29 +98,43 @@ func (g *Game) fire(in Input) {
 	}
 }
 
-// HasAlt says whether the weapon in the paw has another way to fire. Both have to be picked first.
+// HasAlt says whether the weapon in the paw has another way to fire. For most of them that has to be picked first.
 func (g *Game) HasAlt() bool {
 	w := g.Arm(g.P.Gun)
-	return g.P.Gun == Hairball && w.More || g.P.Gun == Yarn && w.Toy
+	switch g.P.Gun {
+	case Hairball, Spray:
+		return w.More
+	case Yarn:
+		return w.Toy
+	case Rifle: // see heat
+		return true
+	}
+	return false
 }
 
-// alt fires the other way: hairballs from the left paw, or a toy from the yarn launcher. It does not wait for the first way.
+// alt fires the other way: hairballs from the left paw, a toy from the yarn launcher, or all
+// of the water at once. It does not wait for the first way.
 func (g *Game) alt(in Input) {
 	p := &g.P
-	if p.Wait2 > 0 || !g.HasAlt() {
+	if p.Wait2 > 0 || p.Gun == Rifle || !g.HasAlt() {
 		return
 	}
 	w := g.Arm(p.Gun)
 	eye, way := p.Pos.Up(Eye), g.Sight(in.Kind)
 	if p.Gun == Hairball {
 		p.Wait2 = w.Wait
-		g.say(Event{Kind: Shoot, N: int(Hairball), At: eye.Add(g.paw(-1)), To: way, Left: true})
+		g.say(Event{Kind: Shoot, N: int(Hairball), At: eye.Add(g.paw(-1)), To: way, Alt: true})
 		g.shoot(eye, way, w).Off = g.paw(-1)
 		return
 	}
-	if p.Mice < 1 {
+	if p.Gun == Yarn && p.Mice < 1 || p.Gun == Spray && p.Ammo[Spray] < 1 {
 		p.Wait2 = 0.4
 		g.say(Event{Kind: Dry})
+		return
+	}
+	if p.Gun == Spray {
+		p.Wait, p.Wait2 = 0.6, 0.6
+		g.soak()
 		return
 	}
 	p.Mice--
@@ -394,8 +411,10 @@ func (g *Game) first(o, d V, r, far float64, not *Foe) (*Foe, float64) {
 }
 
 // boom is a ball of yarn going off, or somebody landing. It throws the cat as well, but does not hurt.
-func (g *Game) boom(at V, hurt, wide float64) {
-	g.say(Event{Kind: Boom, At: at, N: int(wide * 10)})
+func (g *Game) boom(at V, hurt, wide float64) { g.explode(at, hurt, wide, false) }
+
+func (g *Game) explode(at V, hurt, wide float64, fire bool) {
+	g.say(Event{Kind: Boom, At: at, N: int(wide * 10), Alt: fire})
 	for _, f := range g.Foes {
 		to := f.Mid().Sub(at)
 		if d := math.Max(0, to.Len()-f.R); d < wide && g.Arena.Sees(at.Up(0.1), f.Mid()) {

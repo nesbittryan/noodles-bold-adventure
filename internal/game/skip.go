@@ -17,6 +17,12 @@ func After(n int) float64 { return float64(n) * (flapAfter + 5) }
 // LevelAt is about which level somebody has after so many seconds.
 func LevelAt(time float64) int { return 1 + int(0.13*math.Pow(time, 0.75)) }
 
+// StartEvery is how many maps lie between the ones that a run can start at.
+const StartEvery = 5
+
+// StartAt is a start at a later map, counted from 1, with what somebody has on average when they get there.
+func StartAt(place int) Skip { return Skip{N: place - 1, Time: After(place - 1), Ups: true} }
+
 // Skip jumps there. It is meant for right after New.
 func (g *Game) Skip(to Skip) {
 	g.N, g.Time = to.N, to.Time
@@ -49,7 +55,7 @@ func (g *Game) Forget() {
 	p.Rank, p.Ammo, p.Load, p.Gun = [Guns]int{Hairball: 1}, [Guns]float64{}, [Guns]float64{}, Hairball
 	p.Most = hearts
 	p.Hearts = min(p.Hearts, p.Most)
-	p.Power, p.PowerFor, p.Wild, p.Spin, p.Fuel, p.Mice = Tame, 0, 0, 0, 0, 0
+	p.Power, p.PowerFor, p.Wild, p.Spin, p.Fuel, p.Mice, p.Heat = Tame, 0, 0, 0, 0, 0, 0
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
 	g.Clouds, g.Kittens = nil, nil
 	if g.Phase == Choose {

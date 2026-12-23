@@ -109,7 +109,7 @@ func (a *app) hud(dt float64) {
 	case g.Boss:
 		left = "Shoo out the Thief"
 	}
-	html("where", fmt.Sprintf(`<b>%s</b>%s<small>%s</small>`, clock(g.Time), g.Arena.Name, left))
+	html("where", fmt.Sprintf(`<b>%s</b>Map %d: %s<small>%s</small>`, clock(g.Time), g.N+1, g.Arena.Name, left))
 	a.points += (float64(g.Score) - a.points) * math.Min(1, dt*9)
 	html("points", strconv.Itoa(int(math.Round(a.points))))
 	combo := ""
@@ -145,6 +145,15 @@ func (a *app) hud(dt float64) {
 	default:
 		d = fmt.Sprintf("M0 0v.1M%.1f 0h-4M%.1f 0h4M0 %.1fv-4M0 %.1fv4", -k, k, -k, k)
 	}
+	if h := p.Heat; h > 0 { // a circle closes around it while the chopstick heats up
+		turn := math.Min(h, 0.999) * 2 * math.Pi
+		big := 0
+		if h > 0.5 {
+			big = 1
+		}
+		d += fmt.Sprintf("M0 -13A13 13 0 %d 1 %.1f %.1f", big, 13*math.Sin(turn), -13*math.Cos(turn))
+	}
+	class("cross", "hot", p.Heat >= 1)
 	if shown["cross"] != d {
 		shown["cross"] = d
 		for i := range 2 {
@@ -186,8 +195,13 @@ func (a *app) tips(dt float64) {
 	if g.HasAlt() && !a.did["alt"+strconv.Itoa(int(gun))] && a.altFor[gun] < 12 && g.Phase != game.Choose {
 		a.altFor[gun] += dt
 		text = "Right click or <kbd>G</kbd> to throw with the other paw"
-		if gun == game.Yarn {
+		switch gun {
+		case game.Yarn:
 			text = "Right click or <kbd>G</kbd> to launch a mouse"
+		case game.Spray:
+			text = "Right click or <kbd>G</kbd> to empty the bottle all around you"
+		case game.Rifle:
+			text = "Hold right click or <kbd>G</kbd> until the chopstick burns, then let go"
 		}
 	} else if g.N == 0 && g.Time < 45 && g.Phase != game.Choose {
 		switch {
