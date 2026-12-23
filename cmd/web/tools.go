@@ -44,6 +44,22 @@ func (a *app) tools() {
 		a.yaw, a.pitch = x[3].Float(), x[4].Float()
 		return nil
 	})
+	add("stand", func(x []js.Value) any { // somewhere with a good view, looking up by so much
+		m, best := a.g.Arena.Middle, 0.0
+		for i := range 32 {
+			yaw := float64(i) * math.Pi / 16
+			see := math.Inf(1)
+			for _, k := range []float64{-0.25, 0, 0.25} {
+				t, _, _ := a.g.Arena.Ray(m.Up(0.4), vec.Dir(yaw+k, 0), 40)
+				see = min(see, t)
+			}
+			if see > best {
+				best, a.yaw = see, yaw
+			}
+		}
+		a.g.P.Pos, a.pitch = m, x[0].Float()
+		return best
+	})
 	add("foe", func(x []js.Value) any { // somebody to look at, so far ahead
 		d := game.V{X: math.Sin(a.yaw), Z: -math.Cos(a.yaw)}.Mul(x[1].Float())
 		a.g.Pose(game.FoeKind(x[0].Int()), a.g.P.Pos.Add(d), game.Mode(x[2].Int()))

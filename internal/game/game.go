@@ -126,7 +126,8 @@ type Player struct {
 type Shot struct {
 	Gun     Gun
 	Foe     bool // thrown by one of them
-	Ring    bool // the wave that runs along the ground when the thief lands
+	What    Missile
+	Ring    bool // the wave that runs along the ground when somebody heavy lands
 	Pos     V
 	Vel     V
 	Age     float64
@@ -142,6 +143,17 @@ type Shot struct {
 	Off     V // where it seemed to come from, which is the paw and not the eye
 	dead    bool
 }
+
+// Missile is what somebody throws.
+type Missile int
+
+const (
+	Acorn Missile = iota
+	Water
+	Bird
+	Feather
+	Fluff
+)
 
 type PickKind int
 
@@ -189,7 +201,7 @@ const (
 	Call
 	Stun
 	Nap
-	Beaten // the thief has gone home, for now
+	Beaten // a boss has gone home, for now
 	Again  // up again, thanks to a spare life
 	Zap
 	Squeak // a toy sits down
@@ -209,13 +221,14 @@ const (
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
 type Event struct {
-	Kind Kind
-	At   V
-	To   V
-	N    int
-	Text string
-	Foe  FoeKind
-	Alt  bool // it was fired the other way. A chopstick is on fire then, and To is how far it came
+	Kind    Kind
+	At      V
+	To      V
+	N       int
+	Text    string
+	Foe     FoeKind
+	Missile Missile
+	Alt     bool // it was fired the other way. A chopstick is on fire then, and To is how far it came
 }
 
 type Input struct {
@@ -237,7 +250,9 @@ type Game struct {
 	N        int     // how many places there were before this one
 	Here     float64 // how long the cat has been in it
 	Ready    bool    // the flap is open
-	Boss     bool    // the thief has yet to be beaten here
+	Boss     bool    // somebody big has yet to be beaten here
+	Who      FoeKind // and this is who
+	Dark     float64 // how far the owl has put out the light, up to 1
 	Phase    Phase
 	Clock    float64 // time in this phase
 	Time     float64 // time played
@@ -258,7 +273,7 @@ type Game struct {
 	ComboFor float64
 	Best     int // the best combo
 	Shooed   int
-	Beat     int // how often the thief was beaten
+	Beat     int // how many bosses were beaten
 	Perks    Perks
 	Clouds   []*Cloud
 	Kittens  []*Kitten
@@ -299,13 +314,10 @@ func (g *Game) someplace() *Arena {
 	return Make(look, g.rnd)
 }
 
-// Hides says whether the thief is in the place that comes after n others.
-func Hides(n int) bool { return n%3 == 2 }
-
 // Enter puts the cat into a place.
 func (g *Game) Enter(a *Arena) {
 	g.Arena, g.Here, g.Ready, g.budget, g.next = a, 0, false, 4, 1.5
-	g.Boss = Hides(g.N)
+	g.Boss, g.Who, g.Dark = Hides(g.N), BossIn(g.N, a.Look), 0
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
 	p.Fuel, p.Jet = g.Tank(), false
@@ -377,6 +389,7 @@ func (g *Game) Step(in Input) {
 		g.moveFoe(f)
 	}
 	g.tidy()
+	g.night()
 	g.movePickups()
 	if g.ComboFor -= Tick; g.ComboFor <= 0 {
 		g.Combo = 0
@@ -398,8 +411,8 @@ func (g *Game) Take() []Event {
 }
 
 const (
-	flapAfter  = 45.0 // how long it takes for the flap to open
-	thiefAfter = 12.0 // how long the thief waits before it shows itself
+	flapAfter = 45.0 // how long it takes for the flap to open
+	bossAfter = 12.0 // how long a boss waits before it shows itself
 )
 
 // Opens is how long it still takes for the flap to open.
@@ -418,12 +431,16 @@ var comers = [...]struct{ from, cost, often float64 }{
 // arrive lets them in, a few at a time, and more and more as time goes by.
 func (g *Game) arrive() {
 	threat := g.Threat()
-	if g.Boss && g.Here > thiefAfter && !g.around(Thief) {
-		g.addFoe(Thief, g.away())
+	if g.Boss && g.Here > bossAfter && !g.around(g.Who) {
+		at := g.away()
+		if g.Who == Sprinkler {
+			at = g.burrow(at)
+		}
+		g.addFoe(g.Who, at)
 	}
 	pace := (0.24 + 0.08*threat + 0.013*threat*threat) * math.Sqrt(g.Mood.Rate)
 	pace *= 1 + 0.55*math.Sin(g.Here*2*math.Pi/24-1) // it comes and goes, so that there is time to breathe
-	if g.around(Thief) {
+	if g.Boss && g.around(g.Who) {
 		pace *= 0.35
 	}
 	g.budget = math.Min(g.budget+pace*Tick, 6+1.5*threat)

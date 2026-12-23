@@ -43,9 +43,15 @@ func (b *Bot) Play(g *Game) Input {
 	var foe *Foe
 	near := math.Inf(1)
 	for _, f := range g.Foes {
+		if !f.there() {
+			continue
+		}
 		d := f.Mid().Sub(eye).Len()
 		if !g.Arena.Sees(eye, f.Mid()) {
 			d += 30
+		}
+		if f.Kind.Boss() && d > 8 { // the big one first, unless somebody else is really close
+			d = math.Max(8, d-8)
 		}
 		if d < near {
 			near, foe = d, f
@@ -95,7 +101,7 @@ func (b *Bot) Play(g *Game) Input {
 			}
 			in.Alt = n > 3
 		}
-		if near < 30 && !g.Ready && (foe.Kind != Thief || near < 9) {
+		if near < 30 && !g.Ready && (!foe.Kind.Boss() || near < 9) {
 			flat := foe.Pos.Sub(p.Pos).Flat().Unit()
 			side := V{X: -flat.Z, Z: flat.X}.Mul(b.side)
 			move := side

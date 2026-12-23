@@ -13,7 +13,11 @@ const (
 	Pigeon
 	Hedgehog
 	Vacuum
-	Thief
+	Thief // from here on they are bosses, see bosses.go
+	Sprinkler
+	Queen
+	Mothership
+	Owl
 )
 
 var facts = [...]struct {
@@ -26,17 +30,22 @@ var facts = [...]struct {
 	{"Pigeon", 22, 0.6, 1.0, 8.6, 120},
 	{"Hedgehog", 75, 0.7, 1.1, 3.9, 180},
 	{"Robot vacuum", 150, 0.95, 0.8, 5.2, 250},
-	{"The Thief", 900, 1.75, 3.2, 6.0, 3000},
+	{"The Thief", 1000, 1.75, 3.2, 6.0, 3000},
+	{"The Sprinkler King", 580, 1.1, 2.7, 0, 2500},
+	{"The Pigeon Queen", 620, 1.4, 2.2, 8.5, 2500},
+	{"The Mothership", 750, 2.0, 1.5, 6, 2500},
+	{"Grandfather Owl", 650, 1.4, 2.7, 7.5, 2500},
 }
 
 type Mode int
 
 const (
-	Walk Mode = iota
-	Aim       // about to do something: this is the warning
-	Rush      // rolling, swooping or charging
-	Rest      // tired out
-	Leap      // the thief, in the air
+	Walk  Mode = iota
+	Aim        // about to do something: this is the warning
+	Rush       // rolling, swooping or charging
+	Rest       // tired out
+	Leap       // jumping, to come down on the cat
+	Under      // below the ground, where nothing gets at it
 )
 
 type Foe struct {
@@ -59,8 +68,9 @@ type Foe struct {
 	Way   V
 	side  float64
 	turn  float64
-	Part  int // how cross the thief is: 0, 1 or 2
-	Plan  int // what the thief will do next
+	Part  int     // how cross a boss is: 0, 1 or 2
+	Plan  int     // what a boss will do next
+	Spin  float64 // where the jets of the sprinkler point
 	stuck float64
 	tries int
 	last  V
@@ -82,12 +92,12 @@ func (g *Game) addFoe(kind FoeKind, at V) *Foe {
 	if g.chance() < 0.5 {
 		f.side = -1
 	}
-	if kind == Pigeon {
+	if f.flies() {
 		f.Pos.Y += 5
 	}
-	if kind == Thief {
+	if kind.Boss() {
 		f.Wait = 2.5
-		g.say(Event{Kind: Call, At: at})
+		g.say(Event{Kind: Call, At: at, Foe: kind})
 	}
 	g.Foes = append(g.Foes, f)
 	g.say(Event{Kind: Arrive, At: f.Mid(), Foe: kind})
@@ -110,7 +120,7 @@ func (g *Game) Shoo() {
 
 // hit takes something off f, and pushes it.
 func (g *Game) hit(f *Foe, much float64, at, push V) {
-	if f.HP <= 0 {
+	if !f.there() {
 		return
 	}
 	if g.P.Power == Zoomies {
@@ -120,13 +130,17 @@ func (g *Game) hit(f *Foe, much float64, at, push V) {
 		much *= 0.35
 		g.say(Event{Kind: Block, At: at, Foe: f.Kind})
 	}
-	if f.Kind == Thief && f.Mode == Rest {
+	if f.Kind.Boss() && f.Mode == Rest {
 		much *= 1.6
+	}
+	if f.Kind == Mothership && f.Mode == Rush { // it swallows most of it
+		much *= 0.5
+		g.say(Event{Kind: Block, At: at, Foe: f.Kind})
 	}
 	g.damage(f, much, at, push)
 	if n := g.Has[UpStatic]; n > 0 && g.chance() < 0.35 {
 		for _, o := range g.Foes {
-			if o != f && o.HP > 0 && o.Mid().Sub(at).Len() < 6 {
+			if o != f && o.there() && o.Mid().Sub(at).Len() < 6 {
 				g.say(Event{Kind: Zap, At: at, To: o.Mid()})
 				g.damage(o, much*0.4*float64(n), o.Mid(), V{})
 				break
@@ -137,10 +151,10 @@ func (g *Game) hit(f *Foe, much float64, at, push V) {
 func (g *Game) damage(f *Foe, much float64, at, push V) {
 	f.HP -= much
 	f.Hurt = math.Max(f.Hurt, math.Min(0.12, 0.015+much*0.01))
-	switch f.Kind {
-	case Thief:
+	switch {
+	case f.Kind.Boss():
 		push = V{}
-	case Vacuum:
+	case f.Kind == Vacuum:
 		push = push.Mul(0.3)
 	}
 	f.Vel = f.Vel.Add(push)
@@ -151,18 +165,18 @@ func (g *Game) damage(f *Foe, much float64, at, push V) {
 func (g *Game) tidy() {
 	boss, boast := false, false
 	for _, f := range g.Foes {
-		if f.Pos.Y < -9 {
+		if f.Pos.Y < -9 && !f.Kind.Boss() {
 			f.HP = 0
 		}
 		if f.HP > 0 {
 			continue
 		}
-		if f.Kind == Thief {
+		if f.Kind.Boss() {
 			boss = true
 			g.Boss = false
 			g.Beat++
 			g.earn(10)
-			g.say(Event{Kind: Beaten, At: f.Mid()})
+			g.say(Event{Kind: Beaten, At: f.Mid(), Foe: f.Kind})
 		}
 		g.Shooed++
 		g.Combo++
@@ -249,7 +263,7 @@ func (g *Game) moveFoe(f *Foe) {
 	turnBy := 7.0
 	if f.Wet = math.Max(0, f.Wet-Tick); f.Wet > 0 {
 		speed *= 0.5
-		if f.Kind == Thief {
+		if f.Kind.Boss() {
 			speed *= 1.5
 		}
 	}
@@ -380,12 +394,15 @@ func (g *Game) moveFoe(f *Foe) {
 			p.Vel = p.Vel.Sub(flat.Unit().Mul(14 * (1 - far/9) * Tick))
 			f.Threw = 0.1
 		}
-	case Thief:
-		face, turnBy = g.thief(f, flat, far, speed, face)
+	default:
+		if !kind.Boss() {
+			break
+		}
+		face, turnBy = g.boss(f, flat, far, speed, face)
 	}
 
 	f.Yaw += vec.Clamp(vec.Turn(f.Yaw, face), -turnBy*Tick, turnBy*Tick)
-	if f.Kind != Pigeon {
+	if !f.flies() {
 		f.Vel.Y -= g.Arena.Gravity * Tick
 	}
 	for _, o := range g.Foes { // no standing inside each other
@@ -395,12 +412,12 @@ func (g *Game) moveFoe(f *Foe) {
 			}
 		}
 	}
-	if gap := f.R + p.R + 0.6 - far; p.Daze > 0 && gap > 0 && f.Kind != Thief { // room to get away after a hit
+	if gap := f.R + p.R + 0.6 - far; p.Daze > 0 && gap > 0 && !f.Kind.Boss() { // room to get away after a hit
 		f.Vel = f.Vel.Sub(flat.Unit().Mul(gap * 60 * Tick))
 	}
 	g.Arena.Move(&f.Body, Tick)
 	f.Step += f.Vel.Flat().Len() * Tick
-	if f.stuck += Tick; f.stuck > 1.5 && f.Kind != Thief { // hop out of wherever it got stuck
+	if f.stuck += Tick; f.stuck > 1.5 && !f.Kind.Boss() { // hop out of wherever it got stuck
 		if f.Pos.Sub(f.last).Flat().Len() > 0.6 || (far < 4 && g.Arena.Sees(f.Mid(), g.P.Pos.Up(Eye))) {
 			f.tries = 0
 		} else if f.tries++; f.Ground && f.Kind != Vacuum && f.Mode == Walk {
@@ -412,14 +429,14 @@ func (g *Game) moveFoe(f *Foe) {
 			g.say(Event{Kind: Arrive, At: f.Mid(), Foe: f.Kind})
 		}
 	}
-	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest && f.Mad <= 0 && p.Power == Tame {
+	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest && f.Mode != Under && f.Mad <= 0 && p.Power == Tame {
 		g.hurt(f.Mid())
 	}
 }
 
-// lure is the toy that somebody cannot take their eyes off. The thief knows better.
+// lure is the toy that somebody cannot take their eyes off. The bosses know better.
 func (g *Game) lure(f *Foe) *Shot {
-	if f.Kind == Thief || f.Mode > Aim {
+	if f.Kind.Boss() || f.Mode > Aim {
 		return nil
 	}
 	var best *Shot
@@ -471,124 +488,6 @@ func (g *Game) gap(f *Foe, to V) bool {
 		}
 	}
 	return false
-}
-
-// What the thief can do.
-const (
-	Fan = iota
-	Circle
-	Charge
-	Stomp
-)
-
-func (g *Game) thief(f *Foe, flat V, far, speed, face float64) (float64, float64) {
-	p := &g.P
-	turnBy := 5.0
-	part := 0
-	if f.HP < f.Full*2/3 {
-		part = 1
-	}
-	if f.HP < f.Full/3 {
-		part = 2
-	}
-	if part > f.Part { // it gets crosser, and calls for help
-		f.Part = part
-		g.say(Event{Kind: Call, At: f.Mid(), N: part})
-		more := []FoeKind{Squirrel, Squirrel, Hedgehog}
-		if part == 2 {
-			more = []FoeKind{Pigeon, Pigeon, Squirrel, Hedgehog}
-		}
-		for i, k := range more {
-			g.addFoe(k, g.Arena.Spawns[(i+1)%len(g.Arena.Spawns)])
-		}
-		g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: g.Arena.Middle})
-	}
-	switch f.Mode {
-	case Walk:
-		way := flat.Unit()
-		across := V{X: -way.Z, Z: way.X}.Mul(f.side)
-		if f.Bumped {
-			f.side = -f.side
-		}
-		if far > 14 || !g.Arena.Sees(f.Mid(), p.Pos.Up(0.7)) {
-			across = g.path(f, g.walk, 1.3)
-		} else if far < 7 {
-			across = across.Sub(way).Unit()
-		}
-		steer(f, across, speed*(1+0.15*float64(part)), 4)
-		if f.Wait <= 0 {
-			options := []int{Fan, Fan, Charge}
-			if part > 0 {
-				options = []int{Fan, Circle, Charge, Stomp}
-			}
-			last := f.Plan
-			for f.Plan = options[g.rnd.IntN(len(options))]; f.Plan == last && f.Plan != Fan; {
-				f.Plan = options[g.rnd.IntN(len(options))]
-			}
-			if !g.Arena.Sees(f.Mid(), p.Pos.Up(0.7)) {
-				f.Plan = Circle
-			}
-			f.Mode, f.For = Aim, [...]float64{0.55, 0.7, 0.85, 0.6}[f.Plan]/math.Sqrt(g.Mood.Rate)
-			g.say(Event{Kind: Warn, At: f.Mid(), Foe: Thief, N: f.Plan})
-		}
-	case Aim:
-		steer(f, V{}, 0, 9)
-		f.Way = flat.Unit()
-		if f.For > 0 {
-			break
-		}
-		f.Mode, f.Wait = Walk, 1.7-0.35*float64(part)
-		switch f.Plan {
-		case Fan:
-			n := 2 + part
-			base := p.Pos.Up(0.6).Sub(f.Pos.Up(f.H * 0.8)).Unit()
-			for i := -n; i <= n; i++ {
-				s, c := math.Sincos(float64(i) * 0.16)
-				g.throwAcorn(f, V{X: base.X*c - base.Z*s, Y: base.Y + 0.02, Z: base.X*s + base.Z*c}, 23*g.Mood.Fast)
-			}
-			f.Threw = 0.3
-			g.say(Event{Kind: Throw, At: f.Mid(), N: 1})
-		case Circle:
-			for i := range 18 {
-				d := vec.Dir(float64(i)/18*2*math.Pi+f.Age, -0.06)
-				g.throwAcorn(f, d, 15*g.Mood.Fast)
-			}
-			f.Threw = 0.3
-			g.say(Event{Kind: Throw, At: f.Mid(), N: 1})
-		case Charge:
-			f.Mode, f.For = Rush, 1.7
-			g.say(Event{Kind: Roll, At: f.Mid()})
-		case Stomp:
-			f.Mode, f.For = Leap, 3
-			f.Vel = p.Pos.Sub(f.Pos).Flat().Mul(0.85)
-			f.Vel.Y = 14
-			g.say(Event{Kind: Jump, At: f.Mid()})
-		}
-	case Rush:
-		steer(f, f.Way, 22*g.Mood.Fast, 6)
-		face = vec.Yaw(f.Way)
-		if f.Bumped && f.For < 1.5 { // into a wall: now is the time to hit it
-			f.Mode, f.For = Rest, 2.4
-			f.Vel = f.Way.Mul(-5)
-			g.say(Event{Kind: Stun, At: f.Mid(), Foe: Thief})
-		} else if f.For <= 0 {
-			f.Mode = Walk
-		}
-	case Leap:
-		if f.Ground && f.For < 2.8 {
-			f.Mode, f.Wait = Walk, 1.2-0.2*float64(part)
-			f.Vel = V{}
-			g.Shots = append(g.Shots, &Shot{Foe: true, Ring: true, Pos: f.Pos, R: 1, Life: 1.9})
-			g.say(Event{Kind: Slam, At: f.Pos})
-		}
-	case Rest:
-		steer(f, V{}, 0, 4)
-		turnBy = 0
-		if f.For <= 0 {
-			f.Mode, f.Wait = Walk, 0.8
-		}
-	}
-	return face, turnBy
 }
 
 // FoeName is what to call one of them.

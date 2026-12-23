@@ -15,7 +15,7 @@ func (g *Game) Sight(kind float64) V {
 		to := f.Mid().Sub(eye)
 		d := to.Len()
 		off := math.Acos(vec.Clamp(to.Unit().Dot(ahead), -1, 1)) - math.Atan2(f.R*0.8, d)
-		if off < kind && off > 0 && d < 45 && g.Arena.Sees(eye, f.Mid()) {
+		if off < kind && off > 0 && d < 45 && f.there() && g.Arena.Sees(eye, f.Mid()) {
 			kind, best = off, to.Unit()
 		}
 	}
@@ -212,7 +212,7 @@ func (g *Game) closest(eye V, not *Foe) *Foe {
 	var best *Foe
 	near := math.Inf(1)
 	for _, f := range g.Foes {
-		if d := f.Mid().Sub(eye).Len(); f != not && f.HP > 0 && d < near && g.facing(eye, f) {
+		if d := f.Mid().Sub(eye).Len(); f != not && f.there() && d < near && g.facing(eye, f) {
 			best, near = f, d
 		}
 	}
@@ -259,7 +259,7 @@ func (g *Game) Prey(from, way V, wide float64, not *Foe) *Foe {
 		to := f.Mid().Sub(from)
 		d := to.Len()
 		off := math.Acos(vec.Clamp(to.Unit().Dot(way), -1, 1)) - math.Atan2(f.R, d)
-		if off = math.Max(0, off) + d*0.004; f != not && f.HP > 0 && d < 45 && off < wide && g.Arena.Sees(from, f.Mid()) {
+		if off = math.Max(0, off) + d*0.004; f != not && f.there() && d < 45 && off < wide && g.Arena.Sees(from, f.Mid()) {
 			best, wide = f, off
 		}
 	}
@@ -357,12 +357,12 @@ func (g *Game) moveShots() {
 			if k := cross(s.Pos, way, c, 0.52+s.R); k >= 0 && k <= far && k < t+0.01 {
 				s.dead = true
 				g.hurt(s.Pos.Sub(way.Mul(4)))
-				g.say(Event{Kind: Puff, At: s.Pos, N: -1})
+				g.say(Event{Kind: Puff, At: s.Pos, N: -1, Missile: s.What})
 				continue
 			}
 		} else if f, k := g.first(s.Pos, way, s.R, far, s.last); f != nil && (!wall || k <= t) {
 			spot := s.Pos.Add(way.Mul(k))
-			if s.Toy {
+			if s.Toy && !(f.Kind == Mothership && f.Mode == Rush) {
 				s.Pos = spot
 				g.sit(s)
 				continue
@@ -370,6 +370,7 @@ func (g *Game) moveShots() {
 			s.dead = true
 			switch s.Gun {
 			case Yarn:
+				g.swallow(f)
 				g.boom(spot, s.Hurt, g.Arm(Yarn).Wide)
 			default:
 				g.hit(f, s.Hurt, spot, way.Mul(2.2))
@@ -397,7 +398,7 @@ func (g *Game) moveShots() {
 				continue
 			}
 			s.dead = true
-			g.say(Event{Kind: Puff, At: s.Pos.Add(way.Mul(t)), N: puffOf(s)})
+			g.say(Event{Kind: Puff, At: s.Pos.Add(way.Mul(t)), N: puffOf(s), Missile: s.What})
 			continue
 		}
 		s.Pos = s.Pos.Add(way.Mul(far))
@@ -417,7 +418,7 @@ func puffOf(s *Shot) int {
 func (g *Game) first(o, d V, r, far float64, not *Foe) (*Foe, float64) {
 	var best *Foe
 	for _, f := range g.Foes {
-		if k := cross(o, d, f.Mid(), f.R+r); f != not && f.HP > 0 && k >= 0 && k <= far {
+		if k := cross(o, d, f.Mid(), f.R+r); f != not && f.there() && k >= 0 && k <= far {
 			best, far = f, k
 		}
 	}
@@ -432,6 +433,9 @@ func (g *Game) explode(at V, hurt, wide float64, fire bool) {
 	for _, f := range g.Foes {
 		to := f.Mid().Sub(at)
 		if d := math.Max(0, to.Len()-f.R); d < wide && g.Arena.Sees(at.Up(0.1), f.Mid()) {
+			if fire {
+				g.dazzle(f)
+			}
 			g.hit(f, hurt*(1-0.6*d/wide), f.Mid(), to.Unit().Up(0.5).Mul(9*(1-d/wide)))
 		}
 	}

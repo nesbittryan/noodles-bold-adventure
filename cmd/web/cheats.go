@@ -77,7 +77,7 @@ func (a *app) cheatMenu() {
 	fresh := func() {
 		n, boss := value("skipmap"), ""
 		if game.Hides(n - 1) {
-			boss = ", Thief"
+			boss = ", boss"
 		}
 		tell("skipmap", strconv.Itoa(n)+boss)
 		tell("skiptime", clock(float64(value("skiptime"))))

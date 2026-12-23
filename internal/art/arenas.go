@@ -47,6 +47,22 @@ var looks = map[string][game.Lights]Look{
 	},
 }
 
+// Darker is the same place with the light put out, all the way for 1.
+func (l Look) Darker(k float64) Look {
+	if k < 0.01 {
+		return l
+	}
+	const night = 0x05060f
+	for _, c := range []*Color{&l.Zenith, &l.Mid, &l.Horizon, &l.Fog} {
+		*c = c.Mix(night, 0.93*k)
+	}
+	l.Bright *= float32(1 - 0.93*k)
+	l.Ambient *= float32(1 - 0.82*k)
+	l.Haze += float32(0.03 * k)
+	l.Clouds *= float32(1 - k)
+	return l
+}
+
 // LookOf is the sky and the light of an arena.
 func LookOf(a *game.Arena) Look { return looks[a.Look][a.Light] }
 

@@ -107,7 +107,7 @@ func (a *app) hud(dt float64) {
 	case g.Ready:
 		left = "The flap is open"
 	case g.Boss:
-		left = "Shoo out the Thief"
+		left = "Shoo out " + bossName(g.Who)
 	}
 	html("where", fmt.Sprintf(`<b>%s</b>Map %d: %s<small>%s</small>`, clock(g.Time), g.N+1, g.Arena.Name, left))
 	a.points += (float64(g.Score) - a.points) * math.Min(1, dt*9)
@@ -121,7 +121,7 @@ func (a *app) hud(dt float64) {
 
 	var boss *game.Foe
 	for _, f := range g.Foes {
-		if f.Kind == game.Thief {
+		if f.Kind.Boss() {
 			boss = f
 		}
 	}
@@ -130,6 +130,7 @@ func (a *app) hud(dt float64) {
 		show("boss", a.boss)
 	}
 	if boss != nil {
+		html("bossname", game.FoeName(boss.Kind))
 		set("#boss b", "transform", "scaleX("+num(boss.HP/boss.Full)+")")
 	}
 
@@ -297,8 +298,11 @@ func (a *app) radar() {
 	}
 	for _, f := range g.Foes {
 		size := 8.0
-		if f.Kind == game.Thief {
+		if f.Kind.Boss() {
 			size = 14
+		}
+		if f.Mode == game.Under {
+			continue
 		}
 		if f.Mode == game.Aim || f.Mode == game.Rush {
 			put(f.Pos, size+4, "#ffffff")

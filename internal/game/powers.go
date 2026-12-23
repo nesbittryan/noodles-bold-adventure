@@ -70,7 +70,7 @@ func (g *Game) powers(in Input) {
 	if p.Power == Zoomies {
 		for _, f := range g.Foes {
 			d := f.Pos.Sub(p.Pos)
-			if f.Bumps = math.Max(0, f.Bumps-Tick); f.Bumps <= 0 && f.HP > 0 && d.Flat().Len() < f.R+p.R+0.6 && math.Abs(d.Y) < 1.8 {
+			if f.Bumps = math.Max(0, f.Bumps-Tick); f.Bumps <= 0 && f.there() && d.Flat().Len() < f.R+p.R+0.6 && math.Abs(d.Y) < 1.8 {
 				f.Bumps = 0.35
 				g.hit(f, bumpHurt*g.tough(), f.Mid(), d.Flat().Unit().Up(0.5).Mul(14))
 			}
@@ -79,7 +79,7 @@ func (g *Game) powers(in Input) {
 	for _, c := range g.Clouds {
 		c.Age += Tick
 		for _, f := range g.Foes {
-			if f.Kind != Thief && f.Pos.Sub(c.Pos).Len() < c.R+f.R {
+			if !f.Kind.Boss() && f.Pos.Sub(c.Pos).Len() < c.R+f.R {
 				f.Mad = math.Max(f.Mad, 2.5)
 			}
 		}
@@ -104,7 +104,7 @@ func (g *Game) fill(f *Foe) {
 		return
 	}
 	much := 1 / (15 + 3.5*g.Threat())
-	if f.Kind == Thief {
+	if f.Kind.Boss() {
 		much = 1
 	}
 	if p.Wild = math.Min(1, p.Wild+much); p.Wild >= 1 {
@@ -165,7 +165,7 @@ func (g *Game) riot(f *Foe, speed float64) V {
 	var at *Foe
 	near := 18.0
 	for _, o := range g.Foes {
-		if d := o.Mid().Sub(f.Mid()).Len() - o.R; o != f && o.HP > 0 && d < near && g.Arena.Sees(f.Mid(), o.Mid()) {
+		if d := o.Mid().Sub(f.Mid()).Len() - o.R; o != f && o.there() && d < near && g.Arena.Sees(f.Mid(), o.Mid()) {
 			at, near = o, d
 		}
 	}
