@@ -62,14 +62,14 @@ type gunFacts struct {
 	Fill  float64 // how many seconds it takes to fill up again, while it is put away
 	Wide  float64 // how far a bang or a squirt reaches
 	More  bool    // it has its special upgrade
-	Toy   bool    // its shots turn into toys
+	Toy   bool    // it launches toys as well, see alt
 	Once  bool    // it only fills up when it is empty, and then all at once
 }
 
 var Arms = [Guns]gunFacts{
 	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
 	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 6.5},
-	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 10, Fill: 11, Wide: 4},
+	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 11, Wide: 4},
 	{Name: "Chopstick rail gun", Wait: 1.1, Hurt: 230, Full: 16, Fill: 12},
 	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 400, Fill: 48, Once: true},
 	{Name: "Shoulder laser", Wait: 6, Hurt: 15},
@@ -103,7 +103,9 @@ type Player struct {
 	Rank       [Guns]int // how far each weapon has come. 0 is not having it
 	Ammo       [Guns]float64
 	Load       [Guns]float64 // how far a weapon that fills up all at once has come, up to 1
+	Mice       float64       // the toys of the yarn launcher, which are apart from its yarn
 	Wait       float64
+	Wait2      float64 // the same for the other way to fire
 	safe       V
 	Charge     float64 // of the shoulder laser, up to 1
 	Zapping    float64 // how much longer it fires
@@ -117,7 +119,6 @@ type Player struct {
 	cloud      float64 // until catnip can be left again
 	blast      float64
 	Spin       float64 // of the tennis machine
-	thrown     int     // how many times yarn was launched
 	Walked     float64
 }
 
@@ -211,6 +212,7 @@ type Event struct {
 	N    int
 	Text string
 	Foe  FoeKind
+	Left bool // it came from the other paw
 }
 
 type Input struct {
@@ -220,6 +222,7 @@ type Input struct {
 	Hold        bool // still held
 	Dash        bool // just pressed
 	Fire        bool
+	Alt         bool    // the other way to fire, which only some weapons have
 	Swap        int     // 1 to 5 for a weapon, 0 for none
 	Zoom, Feral bool    // just pressed
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
@@ -304,11 +307,11 @@ func (g *Game) Enter(a *Arena) {
 	p := &g.P
 	p.Fuel, p.Jet = g.Tank(), false
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
-	p.Daze, p.Dash, p.DashRest, p.Wait, p.Slam = 0, 0, 0, 0, false
+	p.Daze, p.Dash, p.DashRest, p.Wait, p.Wait2, p.Slam = 0, 0, 0, 0, 0, false
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
 	for w := Spray; w < Held; w++ {
-		if k := g.Arm(w); !k.Once { // that one goes on with what it has
-			p.Ammo[w] = k.Full
+		if !Arms[w].Once { // that one goes on with what it has
+			g.Refill(w)
 		}
 	}
 	g.Foes, g.Shots, g.Pickups, g.Clouds, g.Kittens = nil, nil, nil, nil, nil
@@ -525,7 +528,7 @@ func (g *Game) movePlayer(in Input) {
 	}
 	if p.coyote -= Tick; p.Ground {
 		p.coyote = 0.1
-		p.Jumps = 1
+		p.Jumps = 1 + g.Has[UpHop]
 	}
 	if p.early > 0 {
 		if p.coyote > 0 {
@@ -555,7 +558,7 @@ func (g *Game) movePlayer(in Input) {
 			if p.Pos.Sub(pad.Pos).Len() < pad.R {
 				p.Vel = pad.Push.Add(p.Vel.Flat().Mul(0.45))
 				p.Ground, p.coyote, p.Dash = false, 0, 0
-				p.Jumps = 1
+				p.Jumps = 1 + g.Has[UpHop]
 				g.say(Event{Kind: Bounce, At: pad.Pos})
 			}
 		}
@@ -582,7 +585,7 @@ func (g *Game) movePlayer(in Input) {
 // Tank is how long the jetpack lasts, in seconds, or 0 without one.
 func (g *Game) Tank() float64 { return [...]float64{0, 0.9, 1.8}[g.Has[UpJet]] }
 
-// fly is the jetpack: after the second jump, for as long as the button is held and there is fuel. It fills up on the ground.
+// fly is the jetpack: after the last jump, for as long as the button is held and there is fuel. It fills up on the ground.
 func (g *Game) fly(in Input) {
 	p, tank := &g.P, g.Tank()
 	if p.Ground {

@@ -22,17 +22,19 @@ func (g *Game) Sight(kind float64) V {
 	return best
 }
 
-// paw is where shots seem to come from.
-func (g *Game) paw() V {
+// paw is where shots seem to come from: the right one for 1, and the left one for -1.
+func (g *Game) paw(side float64) V {
 	p := &g.P
-	return vec.Dir(p.Yaw+math.Pi/2, 0).Mul(0.3).Add(vec.Dir(p.Yaw, p.Pitch).Mul(0.8)).Up(-0.24)
+	return vec.Dir(p.Yaw+math.Pi/2, 0).Mul(0.3 * side).Add(vec.Dir(p.Yaw, p.Pitch).Mul(0.8)).Up(-0.24)
 }
 
 func (g *Game) fire(in Input) {
 	p := &g.P
 	p.Wait -= Tick
+	p.Wait2 -= Tick
 	g.spin(in)
 	if p.Power == Feral {
+		in.Fire = in.Fire || in.Alt
 		g.swipe(in)
 		return
 	}
@@ -40,21 +42,21 @@ func (g *Game) fire(in Input) {
 		p.Gun = Gun(in.Swap - 1)
 		p.Wait = math.Max(p.Wait, 0.18)
 	}
-	if !in.Fire {
+	if in.Alt {
+		g.alt(in)
+	}
+	if !in.Fire || p.Wait > 0 {
 		return
 	}
 	w := g.Arm(p.Gun)
 	if p.Gun != Hairball && p.Ammo[p.Gun] < 1 {
-		if p.Wait <= 0 {
-			g.say(Event{Kind: Dry})
-			p.Gun, p.Wait = Hairball, 0.25
+		g.say(Event{Kind: Dry})
+		if p.Wait = 0.25; !p.Loaded(p.Gun) {
+			p.Gun = Hairball
 		}
 		return
 	}
 	eye, way := p.Pos.Up(Eye), g.Sight(in.Kind)
-	if p.Wait > 0 {
-		return
-	}
 	p.Wait = w.Wait
 	if p.Gun == Tennis {
 		p.Wait += 0.1 * (1 - p.Spin)
@@ -62,14 +64,10 @@ func (g *Game) fire(in Input) {
 	if p.Gun != Hairball {
 		p.Ammo[p.Gun]--
 	}
-	g.say(Event{Kind: Shoot, N: int(p.Gun), At: eye.Add(g.paw()), To: way})
+	g.say(Event{Kind: Shoot, N: int(p.Gun), At: eye.Add(g.paw(1)), To: way})
 	side := way.Cross(V{Y: 1}).Unit()
 	switch p.Gun {
 	case Hairball:
-		if w.More {
-			g.shoot(eye.Add(side.Mul(0.16)), way, w)
-			eye = eye.Sub(side.Mul(0.16))
-		}
 		g.shoot(eye, way, w)
 	case Spray:
 		g.squirt(eye, way, w)
@@ -83,9 +81,6 @@ func (g *Game) fire(in Input) {
 			s.Hops, s.Gain = 5, 1.2
 		}
 	case Yarn:
-		toy := g.ToyIn() == 1
-		w.Toy = false
-		p.thrown++
 		goal := g.Prey(eye, way, 0.45, nil)
 		way = way.Up(0.05)
 		if w.More {
@@ -96,17 +91,56 @@ func (g *Game) fire(in Input) {
 			g.shoot(eye, way.Add(side.Mul(0.12)).Unit(), w).Goal = other
 			way = way.Sub(side.Mul(0.12))
 		}
-		w.Toy = toy
 		g.shoot(eye, way.Unit(), w).Goal = goal
 	}
 }
 
-// ToyIn is how many shots it takes until the next one is a toy, or 0 without that upgrade.
-func (g *Game) ToyIn() int {
-	if !g.Arm(Yarn).Toy {
-		return 0
+// HasAlt says whether the weapon in the paw has another way to fire. Both have to be picked first.
+func (g *Game) HasAlt() bool {
+	w := g.Arm(g.P.Gun)
+	return g.P.Gun == Hairball && w.More || g.P.Gun == Yarn && w.Toy
+}
+
+// alt fires the other way: hairballs from the left paw, or a toy from the yarn launcher. It does not wait for the first way.
+func (g *Game) alt(in Input) {
+	p := &g.P
+	if p.Wait2 > 0 || !g.HasAlt() {
+		return
 	}
-	return ToyEvery - g.P.thrown%ToyEvery
+	w := g.Arm(p.Gun)
+	eye, way := p.Pos.Up(Eye), g.Sight(in.Kind)
+	if p.Gun == Hairball {
+		p.Wait2 = w.Wait
+		g.say(Event{Kind: Shoot, N: int(Hairball), At: eye.Add(g.paw(-1)), To: way, Left: true})
+		g.shoot(eye, way, w).Off = g.paw(-1)
+		return
+	}
+	if p.Mice < 1 {
+		p.Wait2 = 0.4
+		g.say(Event{Kind: Dry})
+		return
+	}
+	p.Mice--
+	p.Wait2 = w.Wait
+	g.say(Event{Kind: Shoot, N: int(Yarn), At: eye.Add(g.paw(1)), To: way})
+	goal := g.Prey(eye, way, 0.45, nil)
+	s := g.shoot(eye, way.Up(0.05).Unit(), w)
+	s.Goal, s.Toy = goal, true
+	s.Hurt *= 2.4
+}
+
+// Loaded says whether a weapon has anything left to fire.
+func (p *Player) Loaded(w Gun) bool {
+	return w == Hairball || p.Ammo[w] >= 1 || w == Yarn && p.Mice >= 1
+}
+
+// Refill fills a weapon to the top at once.
+func (g *Game) Refill(w Gun) {
+	k := g.Arm(w)
+	g.P.Ammo[w], g.P.Load[w] = k.Full, 0
+	if k.Toy {
+		g.P.Mice = MostMice
+	}
 }
 
 // shoulder is the laser that fires by itself, at whoever is closest in front of the cat.
@@ -180,7 +214,7 @@ const (
 	sprayWide = 0.25 // in radians, to each side
 	toyStays  = 2.6  // how long a toy sits there before it goes off
 	toyCalls  = 15.0 // how far away they notice it
-	ToyEvery  = 5    // one in so many
+	MostMice  = 2    // how many toys the yarn launcher holds
 	zapTime   = 0.42 // how long the shoulder laser fires
 	zapEach   = 0.06 // between hits
 	zapFar    = 14.0
@@ -227,12 +261,9 @@ func (g *Game) sit(s *Shot) {
 }
 
 func (g *Game) shoot(eye, way V, w gunFacts) *Shot {
-	s := &Shot{Gun: g.P.Gun, Pos: eye, Vel: way.Mul(w.Speed), Life: 1.6, R: w.R, Hurt: w.Hurt, Off: g.paw()}
+	s := &Shot{Gun: g.P.Gun, Pos: eye, Vel: way.Mul(w.Speed), Life: 1.6, R: w.R, Hurt: w.Hurt, Off: g.paw(1)}
 	if s.Gun == Yarn {
 		s.Life, s.Drop = 2.2, 0.6
-		if s.Toy = w.Toy; s.Toy {
-			s.Hurt *= 2.4
-		}
 	}
 	g.Shots = append(g.Shots, s)
 	return s

@@ -124,6 +124,13 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #basket { padding: 10px; } #shut { font-size: 20px; } #basket h2 { font-size: 32px; line-height: 1; color: var(--gold); }
 .treat { width: 1.35em; height: 1.35em; vertical-align: -.32em; margin-right: .3em; }
 #open, #spend { background: #ffd84a38; } #open:hover, #spend:hover { background: #ffd84a60; } #open .treat, #spend .treat { margin-left: .3em; }
+#known { z-index: 8; align-content: safe center; gap: 9px; background: #141226f0; padding: 14px 10px; } #known h2 { font-size: 32px; line-height: 1; color: var(--gold); } #shutunlocks { font-size: 20px; }
+#knownbar { width: min(420px, 80vw); height: 12px; background: #fff6e624; } #knownbar b { display: block; height: 100%; background: var(--gold); transform-origin: left; }
+#shelves { display: grid; gap: 7px; width: min(1220px, 96vw); }
+.shelf { display: grid; grid-template-columns: 138px repeat(5, minmax(0, 1fr)); gap: 7px; }
+.shelf h3 { grid-row: 1 / span var(--rows); margin: 0; align-self: center; text-align: center; font-size: 15px; line-height: 1.1; color: var(--gold); } .shelf h3 svg { display: block; width: 74px; height: 37px; margin: 0 auto 2px; }
+.shelf div { background: var(--cream); color: var(--ink); padding: 6px 10px 7px; font-size: 13px; line-height: 1.25; min-height: 62px; } .shelf div b { display: block; font-size: 15.5px; line-height: 1.2; }
+.shelf .secret { background: #fff6e612; color: #fff6e68c; display: grid; place-content: center; } .shelf .secret b { font-size: 20px; }
 #saved { font-size: 24px; line-height: 1.2; font-weight: 700; }
 #perks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: min(1200px, 95vw); }
 #perks h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 18px; text-align: left; color: var(--gold); line-height: 1.2; }
@@ -142,7 +149,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 @keyframes full { 0% { opacity: 0; transform: scale(1.7); } 12% { opacity: 1; transform: scale(1); } 24% { opacity: .45; } 36%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ready { from { opacity: .45; } to { opacity: 1; } }
 @keyframes beat { to { transform: scale(1.07); } }
-@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #perks { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { #title { background: #1b1a2eb0; } .keys { font-size: 14px; } #cards b { font-size: 18px; } #cards span { font-size: 14px; } #cards svg { width: 54px; height: 54px; } #perks { grid-template-columns: 1fr 1fr; } .shelf { grid-template-columns: 1fr 1fr; } .shelf h3 { grid-row: auto; grid-column: 1 / -1; } }
 @media (max-height: 760px) { #title .side { gap: 12px; } #title h1 { font-size: 52px; } .keys { font-size: 14px; gap: 3px 12px; } }
 @media (prefers-reduced-motion: reduce) { #hearts.low, #power.full, #wild.full kbd { animation: none; } #cards button, .big { transition: none; } }
 </style>
@@ -175,14 +182,15 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <h1>Noodles <span>Bold Adventure</span></h1>
   <p>The Thief is back, and it has taken every toy in the house. Last as long as you can: every place is new, and it only gets busier.</p>
   <div><p class="label">How hard?</p><div id="moods" class="pick"></div></div>
-  <div class="row"><button id="play" class="big">Play</button><button id="open" class="small"></button><button id="settings" class="small">Settings</button><button id="cheat" class="small">Cheats</button></div>
+  <div class="row"><button id="play" class="big">Play</button><button id="open" class="small"></button><button id="unlocks" class="small"></button><button id="settings" class="small">Settings</button><button id="cheat" class="small">Cheats</button></div>
   <div id="best"></div>
   <div class="keys">
     <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>Run</span>
     <span>Mouse, or arrows</span><span>Look around</span>
     <span>Click, or <kbd>F</kbd></span><span>Shoot (hold it)</span>
+    <span>Right click, or <kbd>G</kbd></span><span>Alternate fire, once a weapon has it</span>
     <span><kbd>Space</kbd></span><span>Jump, and again in the air</span>
-    <span><kbd>E</kbd>, or right click</span><span>Pounce, and nothing can hurt you</span>
+    <span><kbd>E</kbd></span><span>Pounce, and nothing can hurt you</span>
     <span>Numbers, or wheel</span><span>Swap weapon</span>
     <span><kbd>Q</kbd>, <kbd>R</kbd></span><span>Zoomies and Feral, from the cat basket</span>
     <span><kbd>Esc</kbd> or <kbd>P</kbd></span><span>Pause</span>
@@ -192,6 +200,8 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 <div id="offer" class="sheet" hidden><h2 id="offername"></h2><div id="cards"></div><p id="offerkeys"></p></div>
 
 <div id="basket" class="sheet" hidden><h2>The cat basket</h2><p>Golden treats are yours to keep, and what you buy here lasts for every run.</p><div id="saved"></div><div id="perks"></div><button id="shut" class="big">Done</button></div>
+
+<div id="known" class="sheet" hidden><h2>Unlocks</h2><p id="knowntext"></p><div id="knownbar"><b></b></div><div id="shelves"></div><button id="shutunlocks" class="big">Done</button></div>
 
 <div id="pause" class="sheet" hidden><div class="card">
   <h2 id="pausename">Paused</h2>
@@ -206,7 +216,8 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <h2>Cheats</h2>
   <div class="row"><button id="givetreats" class="small">+1000 golden treats</button><b id="treatcount"></b></div>
   <div class="row"><button id="givelevel" class="small">+1 level</button><b id="levelcount"></b></div>
-  <div class="row"><button id="forget" class="small"></button><span class="label">Empties the cat basket, and the run you are in</span></div>
+  <div class="row"><button id="unlockall" class="small"></button><button id="forget" class="small"></button></div>
+  <p class="label">Every perk, every weapon and the whole unlocks page. Locking also empties the run you are in.</p>
   <h3>Start in the middle of a run</h3>
   <div class="slide"><label for="skipmap">Map</label><input id="skipmap" type="range" min="1" max="30" step="1" value="1"><output></output></div>
   <div class="slide"><label for="skiptime">Time so far</label><input id="skiptime" type="range" min="0" max="1800" step="10" value="0"><output></output></div>

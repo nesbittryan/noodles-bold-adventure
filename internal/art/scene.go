@@ -42,6 +42,7 @@ type Scene struct {
 	raise   float64 // how far up the paw is for a mighty pounce, up to 1
 	stamp   float64 // since it came down, from 1 to 0
 	Kick    float64 // the weapon jumps back
+	Kick2   float64 // and the one in the other paw
 	Shake   float64
 	Swap    float64 // the weapon comes up again
 	gun     game.Gun
@@ -70,6 +71,11 @@ func (s *Scene) Tell(e game.Event) {
 	switch e.Kind {
 	case game.Shoot:
 		if game.Gun(e.N) == game.Shoulder {
+			break
+		}
+		if e.Left {
+			s.Kick2 = 0.45
+			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[e.N], end: 0.07})
 			break
 		}
 		s.Kick = [game.Held]float64{0.45, 0.8, 1.2, 1.7, 0.3}[e.N]
@@ -221,6 +227,7 @@ func (s *Scene) Pass(dt float64) {
 	s.Slash = math.Max(0, s.Slash-5.5*dt)
 	s.stamp = math.Max(0, s.stamp-2*dt)
 	s.Kick = math.Max(0, s.Kick-s.Kick*13*dt-dt*0.2)
+	s.Kick2 = math.Max(0, s.Kick2-s.Kick2*13*dt-dt*0.2)
 	s.Shake = math.Max(0, s.Shake-1.9*dt)
 	s.Swap = math.Max(0, s.Swap-4.5*dt)
 }
@@ -454,7 +461,7 @@ func flap(p Pen, g *game.Game, t float64) {
 }
 
 // gauge is a wheel that shows how much a weapon has left, one mark for every shot if there are not too many. It faces +Z.
-func gauge(p Pen, r float64, marks int, left float64, special func(i int) bool) {
+func gauge(p Pen, r float64, marks int, left float64) {
 	p.Of(Metal).Rod(v(0, 0, -0.03), v(0, 0, 0), r, 0x23253a)
 	p = p.Of(Lit)
 	p.Ink = 0
@@ -468,15 +475,33 @@ func gauge(p Pen, r float64, marks int, left float64, special func(i int) bool) 
 	n := left * float64(marks)
 	for i := range marks { // the last ones to go are the first on the clock
 		k := c
-		if special != nil && special(i) {
-			k = 0xff7ab8
-		}
 		if float64(i) >= n-0.01 {
 			k = 0x3a3f5c
 		}
 		p.Roll(-(float64(i)+0.5)/float64(marks)*2*math.Pi).Box(0, r*0.72, 0.004, r*0.72*math.Pi/float64(marks)*0.74, r*0.19, 0.004, k)
 	}
 	p.Rod(v(0, 0, 0), v(0, 0, 0.004), r*0.3, c)
+}
+
+// mouse is the face of a toy, or only a dark shape when it is gone. It looks at +Z.
+func mouse(p Pen, there bool) {
+	c, ear := Color(0xff6f91), Color(0xffc2d4)
+	if !there {
+		c, ear = 0x3a3f5c, 0x2b2e47
+	}
+	for _, s := range []float64{-1, 1} {
+		p.Of(Wool).Rod(v(s*0.07, 0.07, -0.01), v(s*0.07, 0.07, 0.01), 0.045, c)
+		p.Of(Wool).Inked(0).Rod(v(s*0.07, 0.07, 0.01), v(s*0.07, 0.07, 0.014), 0.028, ear)
+	}
+	p.Of(Wool).Ball(0, 0, 0.01, 0.08, 0.07, 0.04, c)
+	if !there {
+		return
+	}
+	face := p.Of(Lit).Inked(0)
+	for _, s := range []float64{-1, 1} {
+		face.Ball(s*0.03, 0.016, 0.048, 0.013, 0.017, 0.008, 0x1b1a2e)
+	}
+	face.Ball(0, -0.016, 0.053, 0.012, 0.009, 0.009, 0xffe26a)
 }
 
 // weapon draws the one in the paw, pointing to -Z, with how much it has left. Heat is how recently it was used.
@@ -522,26 +547,19 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 		if heat < 0.4 {
 			p.Of(Wool).Ball(0, 0, -0.33, 0.105, 0.105, 0.105, 0xff6f91)
 		}
-		toy := func(i int) bool { // which of them are toys: the last mark on the wheel is the next to go
-			n := g.ToyIn()
-			return n > 0 && (int(g.P.Ammo[gun])-i-n)%game.ToyEvery == 0
-		}
 		p.Of(Metal).Rod(v(0, 0.08, 0.1), v(-0.02, 0.2, 0.1), 0.03, 0x3f8a6f)
 		dial := p.At(-0.02, 0.21, 0.13).Yaw(-0.3).Pitch(-0.3)
-		gauge(dial, 0.12, int(full), left, toy)
-		if g.ToyIn() == 1 && left > 0 { // the mouse is next, and it looks out of the wheel
-			dial = dial.At(0, 0.02+0.012*math.Abs(math.Sin(t*9)), 0.02).Roll(math.Sin(t*9) * 0.12)
-			for _, s := range []float64{-1, 1} {
-				dial.Of(Wool).Rod(v(s*0.085, 0.085, -0.01), v(s*0.085, 0.085, 0.01), 0.055, 0xff6f91)
-				dial.Of(Wool).Inked(0).Rod(v(s*0.085, 0.085, 0.01), v(s*0.085, 0.085, 0.014), 0.034, 0xffc2d4)
+		gauge(dial, 0.12, int(full), left)
+		if g.Arm(gun).Toy { // one face for each mouse that is left, on a shelf next to the wheel
+			p.Of(Metal).Rod(v(-0.02, 0.1, 0.1), v(-0.2, 0.1, 0.1), 0.02, 0x3f8a6f)
+			for i := range game.MostMice {
+				up := g.P.Mice >= float64(i+1)
+				face := p.At(-0.2, 0.15+0.15*float64(i), 0.13).Yaw(-0.2).Pitch(-0.2).Size(0.8)
+				if up {
+					face = face.Roll(math.Sin(t*5+float64(i)*2) * 0.12)
+				}
+				mouse(face, up)
 			}
-			dial.Of(Wool).Ball(0, 0, 0.01, 0.092, 0.082, 0.05, 0xff6f91)
-			face := dial.Of(Lit).Inked(0)
-			for _, s := range []float64{-1, 1} {
-				face.Ball(s*0.034, 0.018, 0.058, 0.014, 0.018, 0.008, 0x1b1a2e)
-				face.Rod(v(s*0.02, -0.022, 0.062), v(s*0.085, -0.012, 0.06), 0.003, 0xffffff)
-			}
-			face.Ball(0, -0.018, 0.064, 0.013, 0.01, 0.01, 0xffe26a)
 		}
 	case game.Rifle: // two rails with magnets along them, and a rack on top that the chopsticks fall out of
 		wait := vec.Clamp(g.P.Wait/g.Arm(gun).Wait, 0, 1)
@@ -585,7 +603,7 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 	case game.Tennis: // the machine itself. The barrels are drawn with the paws, since they turn
 		p.Of(Metal).Box(0, 0, 0.14, 0.12, 0.12, 0.14, 0x3f8a6f)
 		p.Of(Metal).Rod(v(0, 0.12, 0.14), v(0, 0.27, 0.14), 0.1, 0x8fd9bb)
-		gauge(p.At(-0.03, 0.17, 0.26).Yaw(-0.3).Pitch(-0.3), 0.11, 15, left, nil)
+		gauge(p.At(-0.03, 0.17, 0.26).Yaw(-0.3).Pitch(-0.3), 0.11, 15, left)
 		for i := range int(math.Ceil(left * 5)) {
 			a := float64(i)*1.257 + heat
 			p.Of(Wool).Ball(math.Cos(a)*0.055, 0.29, 0.14+math.Sin(a)*0.055, 0.05, 0.05, 0.05, 0xd6f04a)
@@ -655,6 +673,7 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	if p.Gun != game.Hairball && p.Gun != game.Spray {
 		off = inv(hand.M.On(v(-0.09, -0.1, -0.14)))
 	}
+	dual := p.Gun == game.Hairball && g.HasAlt()
 	if p.Slam {
 		s.raise = math.Min(1, s.raise+0.16)
 	} else if s.stamp <= 0 {
@@ -682,6 +701,11 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 			q.Of(Metal).Thorn(v(x, 0, -0.2), v(x, -0.035, -0.28), 0.014, 0xfff6e6)
 		}
 	} else {
+		if dual { // the other tube, for the other paw
+			left := pen.At(-0.3+sway*0.014, high-bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick2*0.1).Yaw(-0.05).Pitch(s.Kick2*0.16 - s.Swap*0.7 + dash*0.4).Size(0.8).Inked(0.005)
+			weapon(left, g, s.Kick2, t)
+			off = inv(left.M.On(v(-0.02, -0.1, 0.12)))
+		}
 		arm(v(-0.5, -0.66, -0.05), off)
 	}
 	s.shoulder(b, pen, g, m, t)

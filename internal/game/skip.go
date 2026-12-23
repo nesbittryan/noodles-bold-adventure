@@ -49,7 +49,7 @@ func (g *Game) Forget() {
 	p.Rank, p.Ammo, p.Load, p.Gun = [Guns]int{Hairball: 1}, [Guns]float64{}, [Guns]float64{}, Hairball
 	p.Most = hearts
 	p.Hearts = min(p.Hearts, p.Most)
-	p.Power, p.PowerFor, p.Wild, p.Spin, p.Fuel = Tame, 0, 0, 0, 0
+	p.Power, p.PowerFor, p.Wild, p.Spin, p.Fuel, p.Mice = Tame, 0, 0, 0, 0, 0
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
 	g.Clouds, g.Kittens = nil, nil
 	if g.Phase == Choose {

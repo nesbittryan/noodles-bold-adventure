@@ -17,6 +17,7 @@ const heart = `<svg viewBox="0 0 32 30"><path d="M16 28 2 13 5 4l7-2 4 5 4-5 7 2
 // Small pictures for the upgrades.
 var pictures = map[string]string{
 	"catnip": `<path d="M50 86V44" fill="none"/><path d="M50 60C26 62 20 44 22 32c18 0 28 10 28 28Zm0-10c0-20 12-28 28-30 2 18-8 30-28 30Z" fill="#7cc465"/>`,
+	"hop":    `<path d="M50 14 72 38H60v14H40V38H28z" fill="#8fe0ff"/><path d="M30 64h40M36 78h28" fill="none"/>`,
 	"lives":  `<path d="M50 82C24 64 16 52 16 38a18 18 0 0 1 34-9 18 18 0 0 1 34 9c0 14-8 26-34 44Z" fill="#ff6f91"/>`,
 	"jet":    `<path d="M22 24q10-14 20 0v40H22zM58 24q10-14 20 0v40H58z" fill="#dfe4ee"/><path d="M42 32h16v20H42z" fill="#ff6f91"/><path d="M24 66h16l-8 24zM60 66h16l-8 24z" fill="#ffb03a"/>`,
 	"pounce": `<ellipse cx="50" cy="62" rx="21" ry="17" fill="#ff9a5a"/><ellipse cx="25" cy="42" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="42" cy="28" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="60" cy="28" rx="8" ry="11" fill="#ff9a5a"/><ellipse cx="76" cy="42" rx="8" ry="11" fill="#ff9a5a"/>`,
@@ -76,8 +77,11 @@ func (a *app) hud(dt float64) {
 		case gun == game.Shoulder: // it has no key
 			much, key = p.Charge, ""
 		case i > 0:
-			much = p.Ammo[i] / g.Arm(gun).Full
-			if p.Ammo[i] < 1 {
+			k := g.Arm(gun)
+			if much = p.Ammo[i] / k.Full; k.Toy {
+				much = (p.Ammo[i] + p.Mice) / (k.Full + game.MostMice)
+			}
+			if !p.Loaded(gun) {
 				on = "none"
 				if w.Once {
 					much, on = p.Load[i], "none load"
@@ -130,7 +134,7 @@ func (a *app) hud(dt float64) {
 	}
 
 	// the crosshair opens up with every shot
-	k := 5 + a.scene.Kick*7
+	k := 5 + math.Max(a.scene.Kick, a.scene.Kick2)*7
 	d := ""
 	switch p.Gun {
 	case game.Spray:
@@ -161,7 +165,7 @@ func (a *app) hud(dt float64) {
 	fade(&a.from, 1.1, "#from")
 	a.bannerFor -= dt
 	set("#banner", "opacity", strconv.FormatFloat(vec.Clamp(a.bannerFor*3, 0, 1), 'f', 2, 64))
-	a.tips()
+	a.tips(dt)
 	if a.frame%2 == 0 {
 		a.radar()
 	}
@@ -176,9 +180,16 @@ func (a *app) banner(big, small string, long float64) {
 }
 
 // tips says what to press, the first time round.
-func (a *app) tips() {
+func (a *app) tips(dt float64) {
 	g, text := a.g, ""
-	if g.N == 0 && g.Time < 45 && g.Phase != game.Choose {
+	gun := g.P.Gun
+	if g.HasAlt() && !a.did["alt"+strconv.Itoa(int(gun))] && a.altFor[gun] < 12 && g.Phase != game.Choose {
+		a.altFor[gun] += dt
+		text = "Right click or <kbd>G</kbd> to throw with the other paw"
+		if gun == game.Yarn {
+			text = "Right click or <kbd>G</kbd> to launch a mouse"
+		}
+	} else if g.N == 0 && g.Time < 45 && g.Phase != game.Choose {
 		switch {
 		case !a.did["run"]:
 			text = "<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to run, mouse or arrows to look"
@@ -187,7 +198,7 @@ func (a *app) tips() {
 		case !a.did["hop"]:
 			text = "<kbd>Space</kbd> to jump. Press it again in the air"
 		case !a.did["pounce"]:
-			text = "<kbd>E</kbd> or right click to pounce. Nothing can hurt you while you do"
+			text = "<kbd>E</kbd> to pounce. Nothing can hurt you while you do"
 		}
 	} else if g.N == 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < g.Arm(g.P.Gun).Full/3 {
 		text = "Swap weapon with the wheel or the number keys. What you put away fills up again"
