@@ -299,6 +299,7 @@ type View struct {
 	At    vec.Mat
 	Tall  float64 // half of how much it sees from top to bottom, as a tangent
 	Time  float64
+	Dark  float64 // how far the light is out, up to 1
 	World *art.Batch
 	Paws  *art.Batch // drawn on top of the rest, and may be nil
 }
@@ -335,7 +336,7 @@ func (s *Screen) Draw(v View) {
 
 	c.Call("viewport", 0, 0, s.W, s.H)
 	c.Call("clear", cDepthBit)
-	l := s.look
+	l := s.look.Darker(v.Dark)
 	c.Call("disable", cDepthTest)
 	c.Call("useProgram", s.sky.Value)
 	c.Call("bindVertexArray", s.bare)

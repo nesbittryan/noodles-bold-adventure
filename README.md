@@ -41,9 +41,9 @@ That writes `dist/noodles-bold-adventure.html`.
 
 - They keep coming, and more of them, and tougher ones, the longer you last. A run ends when the hearts run out.
 - Every place is made up on the spot. After 45 seconds its cat flap opens (blue on the radar). Going through brings you somewhere new, and you pick an upgrade on the way. Or stay a little longer.
-- The Thief hides in every third place. The flap only opens once it has been shooed out.
+- A boss hides in every third place, and the flap only opens once it has been shooed out. Every kind of place has its own, and the Thief takes over every twelfth place, wherever that is.
 - Everybody you shoo out leaves orbs of experience, which slowly drift to you from anywhere. Every level lets you pick one of three things: a new weapon, the next step for one you have, or something for Noodle. The game waits while you pick, and what is still on its way when you leave a place is not lost.
-- Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
+- Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating a boss (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
 - **Start where?** Once you have reached map 5, 10, 15 and so on, a run can start there, with the level and upgrades that are usual by then. The upgrades are picked at random.
 - A weapon that is empty makes way for the next one that has something in it, and for the hairballs when none do.
 - **Wiki**, on the first screen, has pages for the weapons, for Noodle and for the enemies, and shows how much of it you have found. Something stays secret until you pick it in a run, buy it or shoo it out.
@@ -61,7 +61,7 @@ That writes `dist/noodles-bold-adventure.html`.
 | Tennis ball machine * | 48 seconds, all at once, and only when it is empty | Crowds. It takes a moment to get going, and the balls bounce from one to the next |
 | Shoulder laser * | Fires every 6 seconds | Everything. It fires by itself, at whoever is closest in front of you |
 
-Everything but the hairballs (the ones with a star) has to be unlocked with golden treats in the cat basket first. Each weapon then has three or four more steps to pick. A hedgehog leaves two orbs, a robot vacuum three, and the Thief twenty.
+Everything but the hairballs (the ones with a star) has to be unlocked with golden treats in the cat basket first. Each weapon then has three or four more steps to pick. A hedgehog leaves two orbs, a robot vacuum three, a boss twenty, and the Thief thirty.
 
 The cat basket has powers too, which get stronger with every step:
 
@@ -69,7 +69,7 @@ The cat basket has powers too, which get stronger with every step:
 | --- | --- |
 | Zoomies | Shooing them out fills the wild meter. When it is full, Q gives triple damage and a lot of speed, and whoever is in the way goes flying |
 | Feral | R spends the same meter on claws. Nothing can hurt you until it is over |
-| Catnip cloud | A pounce leaves a cloud behind, and whoever breathes it goes for the others. The Thief does not care for it |
+| Catnip cloud | A pounce leaves a cloud behind, and whoever breathes it goes for the others. Bosses do not care for it |
 | Kitten helper | Up to three kittens come along and shoot |
 | Combo blast | Every eighth one in a row sets off a shockwave |
 
@@ -80,6 +80,10 @@ The cat basket has powers too, which get stronger with every step:
 | Hedgehog | Curls up, then rolls. Hardly anything hurts it then | Let it roll into something |
 | Robot vacuum | Never stops, and pulls you in | Keep away, and use the big weapons |
 | The Thief | Throws fans and rings of acorns, charges, and stomps | Jump over the stomp. When it charges into something it is stunned, and hits do more |
+| The Sprinkler King (gardens) | Sweeps jets of water round itself, rains on you, and goes under to come up somewhere else | Jump over the jets. Just after it has come up it is dizzy |
+| The Pigeon Queen (rooftops) | Circles, sends pigeons in formation, and dives | Pounce aside when she dives: her beak gets stuck |
+| The Mothership (moons) | Pulls you in, swallows your shots, and blows out fluff | Run from the pull. A yarn ball or a mouse makes it choke |
+| Grandfather Owl (old woods) | Puts out the light and swoops down without a sound | Look for his eyes. A burning chopstick dazzles him |
 
 ## Change it
 

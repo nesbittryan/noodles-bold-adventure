@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"syscall/js"
 
 	"github.com/nesbittryan/noodles-bold-adventure/internal/art"
@@ -751,16 +752,18 @@ func (a *app) tell(e game.Event) {
 	case game.Throw:
 		there("throw")
 	case game.Warn:
-		there("warn" + strconv.Itoa(int(e.Foe)))
+		there("warn" + strconv.Itoa(int(min(e.Foe, game.Thief))))
 	case game.Roll:
 		there("roll")
 	case game.Arrive:
 		there("arrive")
 		if name := game.FoeName(e.Foe); !a.did[name] {
-			a.did[name] = e.Foe != game.Thief
+			a.did[name] = !e.Foe.Boss()
 			if e.Foe != game.Squirrel {
 				a.banner(name+"!", [...]string{game.Pigeon: "It hangs still before it swoops. Pounce aside", game.Hedgehog: "It curls up before it rolls. Get out of the way",
-					game.Vacuum: "It never stops, and it pulls you in. Keep away", game.Thief: "When it runs into something, it needs a moment. So do not stand still"}[e.Foe], 3)
+					game.Vacuum: "It never stops, and it pulls you in. Keep away", game.Thief: "When it runs into something, it needs a moment. So do not stand still",
+					game.Sprinkler: "Jump over the water, and hit him when he has just come up", game.Queen: "Pounce aside when she dives. Her beak gets stuck",
+					game.Mothership: "Run from the pull, or feed it some yarn", game.Owl: "Look for his eyes in the dark. A burning chopstick dazzles him"}[e.Foe], 3)
 			}
 		}
 	case game.Open:
@@ -769,7 +772,7 @@ func (a *app) tell(e game.Event) {
 	case game.Beaten:
 		here("win")
 		a.bank()
-		a.banner("The Thief runs off!", "It dropped a lot of experience, and ten golden treats. It will be back", 3.4)
+		a.banner(game.FoeName(e.Foe)+" runs off!", "That left a lot of experience, and ten golden treats", 3.4)
 	case game.Again:
 		here("got")
 		a.banner("Spare life!", "", 2)
@@ -832,6 +835,9 @@ func (a *app) tell(e game.Event) {
 	}
 }
 
+// bossName is for in the middle of a sentence.
+func bossName(k game.FoeKind) string { return strings.Replace(game.FoeName(k), "The ", "the ", 1) }
+
 // welcome says where this is, just after arriving.
 func (a *app) welcome() {
 	if a.g.Here > 0.5 {
@@ -840,7 +846,7 @@ func (a *app) welcome() {
 	line := map[string]string{"garden": "They are after the treats. Shoo them out!", "roofs": "Mind the gaps. Falling costs a heart",
 		"moon": "Everything falls slowly up here. Aim where they will be", "oak": "They all live here, and they do not like visitors"}[a.g.Arena.Look]
 	if a.g.Boss {
-		line = "Somebody is hiding here. Shoo out the Thief to open the flap"
+		line = "Somebody is hiding here. Shoo out " + bossName(a.g.Who) + " to open the flap"
 	}
 	a.banner(a.g.Arena.Name, line, 3.6)
 }
@@ -906,5 +912,5 @@ func (a *app) drawGame(dt float64) {
 	a.scene.Draw(&a.world, g, a.t)
 	a.scene.Beam(&a.world, g, cam)
 	a.scene.Paws(&a.paws, g, cam, a.t)
-	a.screen.Draw(gl.View{At: cam, Tall: a.tall(), Time: a.t, World: &a.world, Paws: &a.paws})
+	a.screen.Draw(gl.View{At: cam, Tall: a.tall(), Time: a.t, Dark: g.Dark, World: &a.world, Paws: &a.paws})
 }

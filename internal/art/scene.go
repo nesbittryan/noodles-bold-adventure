@@ -100,7 +100,10 @@ func (s *Scene) Tell(e game.Event) {
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[g], end: 0.07})
 		}
 	case game.Puff:
-		if e.N < 0 {
+		if e.N < 0 && e.Missile > game.Acorn {
+			c := [...]Color{game.Water: 0x8fdcff, game.Bird: 0xd4cff0, game.Feather: 0xf0e4c4, game.Fluff: 0xa9a4b8}[e.Missile]
+			s.burst(at, 7, 4, 0.08, 0.4, 6, Cloth, Ball, c, 0xffffff)
+		} else if e.N < 0 {
 			s.burst(at, 6, 4, 0.07, 0.4, 12, Bark, Ball, 0xd99a4a, 0x6f4526)
 		} else {
 			s.burst(at, 5, 3.2, 0.09, 0.35, 5, Wool, Ball, hairs[e.N], 0xffffff)
@@ -111,7 +114,7 @@ func (s *Scene) Tell(e game.Event) {
 		s.burst(at, 3, 6, 0.05, 0.2, 0, Lit, Ball, 0xffe9a0)
 	case game.Gone:
 		big := 1.0
-		if e.Foe == game.Thief {
+		if e.Foe.Boss() {
 			big = 3
 			s.Shake = 1
 		}
@@ -154,10 +157,13 @@ func (s *Scene) Tell(e game.Event) {
 		s.burst(at.Up(0.4), 14, 4, 0.08, 0.5, 2, Lit, Ball, 0xffe26a, 0xffffff, 0x8fe8a0)
 	case game.Slam:
 		s.Shake = 1
+		if e.N > 0 {
+			s.Shake = 0.5
+		}
 		s.burst(at, 30, 9, 0.2, 0.7, 14, Soil, Ball, 0x8a6a48, 0xb59a6a)
 	case game.Stun:
 		s.burst(at, 12, 6, 0.1, 0.5, 6, Lit, Ball, 0xffe26a)
-		if e.Foe == game.Thief {
+		if e.Foe.Boss() {
 			s.Shake = 0.7
 		}
 	case game.Squeak:
@@ -172,7 +178,7 @@ func (s *Scene) Tell(e game.Event) {
 	}
 }
 
-var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a}
+var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a, 0x3fa35a, 0x8b93b8, 0x545b75, 0x7a5a3e}
 
 // jet is what comes out of the spray bottle.
 func (s *Scene) jet(at, way V) {
@@ -270,6 +276,7 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 	look := g.Arena.Look
 	for _, f := range g.Foes {
 		Foe(p, f, look, t)
+		jets(p, g, f, t)
 	}
 	for _, u := range g.Pickups {
 		pickup(p, u, t)
@@ -401,6 +408,10 @@ func (s *Scene) shot(p Pen, o *game.Shot, t float64) {
 	q := p.At(at.X, at.Y, at.Z)
 	way := o.Vel.Unit()
 	if o.Foe {
+		if o.What != game.Acorn {
+			missile(p, o)
+			return
+		}
 		Acorn(q.Yaw(o.Age*9).Pitch(o.Age*12).Inked(ink), 0.24)
 		p.Light(at, 0.75, 0xff8a3a, 0.45)
 		return

@@ -111,6 +111,14 @@ func Foe(p Pen, f *game.Foe, look string, t float64) {
 		}
 	case game.Vacuum:
 		vacuum(p, f, t)
+	case game.Sprinkler:
+		sprinkler(p, f, t)
+	case game.Queen:
+		pigeon(p.Size(2.3), f, t)
+	case game.Mothership:
+		mothership(p, f, t)
+	case game.Owl:
+		owl(p, f, t)
 	}
 }
 
@@ -227,6 +235,11 @@ func pigeon(p Pen, f *game.Foe, t float64) {
 		flap, lean = math.Sin(f.Age*34), 0.35
 	case game.Rush:
 		flap, lean = -0.2+0.1*math.Sin(f.Age*30), -0.35
+	case game.Rest: // her beak is stuck
+		flap, lean = -0.9+0.5*math.Sin(f.Age*21), -1.1
+		up := p
+		up.Ink = 0
+		dizzy(up, 1.35, 0.45, 0.09, t)
 	}
 	p = p.At(0, 0.5, 0).Pitch(lean).At(0, flap*-0.05, 0)
 	bare := p
@@ -238,6 +251,11 @@ func pigeon(p Pen, f *game.Foe, t float64) {
 	bare.Ball(0, 0.1, -0.32, 0.2, 0.09, 0.19, 0xa978c9)
 	p.Ball(0, 0.37, -0.4, 0.19, 0.18, 0.19, 0x5a6aa8)
 	p.Thorn(v(0, 0.34, -0.55), v(0, 0.3, -0.8), 0.07, 0xf5b04a)
+	if f.Kind == game.Queen {
+		crown(p.At(0, 0.52, -0.38).Pitch(-0.1), 0.13)
+		p.Of(Cloth).At(0, 0.22, 0.2).Pitch(-0.25).Soft(0, 0, 0.1, 0.24, 0.04, 0.42, 0xc92f4a)
+		p.Of(Cloth).Ring(0, 0.2, -0.32, 0.2, 0.6, 0xfff6ea)
+	}
 	bare.Ball(0, 0.38, -0.58, 0.06, 0.035, 0.05, 0xe8e8f2)
 	hot := f.Mode == game.Aim && math.Mod(t, 0.14) < 0.07
 	for _, s := range []float64{-1, 1} {
