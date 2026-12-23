@@ -43,6 +43,12 @@ func (g *Game) offer() {
 }
 
 func (g *Game) pick(i int) {
+	g.gain(i)
+	g.say(Event{Kind: Picked, N: i, Text: Upgrades[i].Name})
+	g.visit()
+}
+
+func (g *Game) gain(i int) {
 	g.Has[i]++
 	p := &g.P
 	switch i {
@@ -52,6 +58,4 @@ func (g *Game) pick(i int) {
 	case UpDinner:
 		p.Hearts = p.Most
 	}
-	g.say(Event{Kind: Picked, N: i, Text: Upgrades[i].Name})
-	g.visit()
 }

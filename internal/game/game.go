@@ -258,10 +258,13 @@ func (g *Game) someplace() *Arena {
 	return Make(look, g.rnd)
 }
 
+// Hides says whether the thief is in the place that comes after n others.
+func Hides(n int) bool { return n%3 == 2 }
+
 // Enter puts the cat into a place.
 func (g *Game) Enter(a *Arena) {
 	g.Arena, g.Here, g.Ready, g.budget, g.next = a, 0, false, 4, 1.5
-	g.Boss = g.N%3 == 2
+	g.Boss = Hides(g.N)
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
