@@ -350,6 +350,35 @@ func TestShoulder(t *testing.T) {
 	}
 }
 
+// An empty weapon makes way for the next one that has enough in it, and for the hairballs when there is none.
+func TestNextGun(t *testing.T) {
+	type ammo = [Guns]float64
+	for _, c := range []struct {
+		name       string
+		from, want Gun
+		without    Gun // not picked in this run
+		ammo       ammo
+	}{
+		{"the next one", Spray, Yarn, Hairball, ammo{Yarn: 8, Rifle: 16, Tennis: 320}},
+		{"past an empty one", Spray, Rifle, Hairball, ammo{Rifle: 16, Tennis: 320}},
+		{"past one that is hardly filled", Spray, Rifle, Hairball, ammo{Yarn: 1, Rifle: 16}},
+		{"past one that is not there", Spray, Rifle, Yarn, ammo{Yarn: 8, Rifle: 16}},
+		{"round to the start, past the hairballs", Tennis, Spray, Hairball, ammo{Spray: 12, Yarn: 8}},
+		{"what is left of the tennis balls", Rifle, Tennis, Hairball, ammo{Tennis: 5, Spray: 12}},
+		{"nothing left", Yarn, Hairball, Hairball, ammo{}},
+	} {
+		g := empty()
+		g.P.Rank = [Guns]int{1, 1, 1, 1, 1}
+		if c.without != Hairball {
+			g.P.Rank[c.without] = 0
+		}
+		g.P.Gun, g.P.Ammo = c.from, c.ammo
+		if g.fire(Input{Fire: true}); g.P.Gun != c.want {
+			t.Errorf("%s: %s", c.name, Arms[g.P.Gun].Name)
+		}
+	}
+}
+
 // The yarn launcher holds eight balls of yarn and two mice, and neither uses up the other.
 func TestMice(t *testing.T) {
 	g := empty()
