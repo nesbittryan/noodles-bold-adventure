@@ -32,8 +32,9 @@ kbd { font: inherit; font-size: .88em; display: inline-block; min-width: 1.7em; 
 .pick small { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; opacity: .82; }
 
 #title { background: linear-gradient(90deg, #1b1a2ee0, #1b1a2e9c 34%, transparent 58%); }
-#title .side { min-height: 100%; width: min(560px, 100%); padding: clamp(20px, 5vh, 56px) clamp(20px, 4vw, 60px); display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+#title .side { min-height: 100%; width: min(650px, 100%); padding: clamp(20px, 5vh, 56px) clamp(20px, 4vw, 60px); display: flex; flex-direction: column; justify-content: center; gap: 18px; }
 #title h1 { font-size: clamp(46px, 6.2vw, 82px); line-height: .88; font-weight: 700; letter-spacing: -.01em; color: var(--cream); text-shadow: 0 5px 0 var(--ink), 0 10px 26px #0008; }
+#title p { max-width: 460px; } #moods { max-width: 460px; }
 #title h1 span { display: block; color: var(--gold); }
 .label { font-size: 14px; opacity: .85; margin-bottom: 6px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -131,6 +132,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #perks .no { background: #a9a3b4; } #perks .done { background: #d9b84a; }
 #perks b { font-size: 19px; } #perks span { grid-column: 1 / -1; font-size: 14px; min-height: 2.5em; } #perks em { font-style: normal; font-weight: 700; grid-column: 2; }
 #perks .pips { align-items: center; grid-column: 1; }
+#cheats { z-index: 8; background: #141226e0; } #cheats .card { width: min(600px, 100%); gap: 14px; } #cheats .slide { grid-template-columns: 6.5em 1fr 6em; } #cheats h3 { margin: 0; font-size: 20px; color: var(--gold); } #cheats .pick button { flex: 1 1 80px; } #cheats .pick [aria-pressed=true] { background: var(--gold); } #pause .card { width: min(570px, 100%); } #treatcount { font-size: 20px; }
 #money .gold { color: var(--gold); }
 #money { left: 24px; top: 124px; justify-items: start; display: grid; grid-template-columns: auto auto; gap: 5px 14px; font-size: 18px; font-weight: 700; }
 #money span { display: flex; align-items: center; gap: 6px; min-width: 3.2em; }
@@ -169,7 +171,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <h1>Noodles <span>Bold Adventure</span></h1>
   <p>The Thief is back, and it has taken every toy in the house. Last as long as you can: every place is new, and it only gets busier.</p>
   <div><p class="label">How hard?</p><div id="moods" class="pick"></div></div>
-  <div class="row"><button id="play" class="big">Play</button><button id="open" class="small"></button><button id="settings" class="small">Settings</button></div>
+  <div class="row"><button id="play" class="big">Play</button><button id="open" class="small"></button><button id="settings" class="small">Settings</button><button id="cheat" class="small">Cheats</button></div>
   <div id="best"></div>
   <div class="keys">
     <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>Run</span>
@@ -195,7 +197,21 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <div class="slide"><label for="wide">Field of view</label><input id="wide" type="range" min="65" max="110" step="1"><output></output></div>
   <div class="slide"><label for="loud">Sounds</label><input id="loud" type="range" min="0" max="100" step="5"><output></output></div>
   <div class="slide"><label for="song">Music</label><input id="song" type="range" min="0" max="100" step="5"><output></output></div>
-  <div class="row"><button id="resume" class="big">Carry on</button><button id="again" class="small">Start over</button><button id="quit" class="small">Quit</button></div>
+  <div class="row"><button id="resume" class="big">Carry on</button><button id="again" class="small">Start over</button><button id="cheat2" class="small">Cheats</button><button id="quit" class="small">Quit</button></div>
+</div></div>
+
+<div id="cheats" class="sheet" hidden><div class="card">
+  <h2>Cheats</h2>
+  <div class="row"><button id="givetreats" class="small">+50 golden treats</button><b id="treatcount"></b></div>
+  <div class="row"><button id="givecoins" class="small">+25 of every coin</button><div id="purse" class="purse"></div></div>
+  <h3>Start in the middle of a run</h3>
+  <div class="slide"><label for="skipmap">Map</label><input id="skipmap" type="range" min="1" max="30" step="1" value="1"><output></output></div>
+  <div class="slide"><label for="skiptime">Time so far</label><input id="skiptime" type="range" min="0" max="1800" step="10" value="0"><output></output></div>
+  <div class="slide"><label for="skipcoins">Coins</label><input id="skipcoins" type="range" min="0" max="300" step="10" value="0"><output></output></div>
+  <div><p class="label">Where?</p><div id="skiplook" class="pick"><button data-v="" aria-pressed="true">Any</button><button data-v="garden">Garden</button><button data-v="roofs">Roofs</button><button data-v="moon">Moon</button><button data-v="oak">Woods</button></div></div>
+  <div><p class="label">Upgrades from the maps before?</p><div id="skipups" class="pick"><button data-v="yes" aria-pressed="true">Yes, random ones</button><button data-v="no">None</button></div></div>
+  <p class="label">More time means more and tougher enemies. A run with cheats does not count as your best.</p>
+  <div class="row"><button id="skip" class="big">Start here</button><button id="uncheat" class="small">Done</button></div>
 </div></div>
 
 <div id="over" class="sheet" hidden><div class="card">

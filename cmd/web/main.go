@@ -72,6 +72,7 @@ type app struct {
 	stage          *game.Arena
 	lamps          []art.Light
 	quiet          bool
+	cheated        bool // this run does not count as a best
 	wheeled        float64
 }
 
@@ -189,6 +190,7 @@ func (a *app) menus() {
 			a.in.Pick, _ = strconv.Atoi(b.Get("dataset").Get("n").String())
 		}
 	})
+	a.cheatMenu()
 	a.press()
 }
 
@@ -212,6 +214,7 @@ func (a *app) sheet(name string, inGame bool) {
 	el("pausename").Set("textContent", name)
 	el("resume").Set("textContent", map[bool]string{true: "Carry on", false: "Done"}[inGame])
 	show("again", inGame)
+	show("cheat2", inGame)
 	show("quit", inGame)
 	show("pause", true)
 	el("resume").Call("focus")
@@ -228,7 +231,7 @@ func (a *app) home() {
 	a.g = nil
 	a.setStage(a.porch)
 	a.scene = art.Scene{}
-	for _, id := range []string{"hud", "pause", "basket", "over", "offer", "shop", "boss"} {
+	for _, id := range []string{"hud", "pause", "cheats", "basket", "over", "offer", "shop", "boss"} {
 		show(id, false)
 	}
 	a.boss = false
@@ -250,10 +253,16 @@ func (a *app) setStage(to *game.Arena) {
 	a.lamps = b.Lights
 }
 
-func (a *app) play() {
+func (a *app) play() { a.begin(nil) }
+
+// begin starts a run, from somewhere in the middle if skip says so.
+func (a *app) begin(skip *game.Skip) {
 	a.sound.wake()
 	a.bank()
 	a.g, a.banked = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()), a.perks), 0
+	if a.cheated = skip != nil; a.cheated {
+		a.g.Skip(*skip)
+	}
 	a.points = 0
 	a.did = map[string]bool{}
 	a.arrive()
@@ -274,6 +283,7 @@ func (a *app) arrive() {
 
 func (a *app) resume() {
 	show("pause", false)
+	show("cheats", false)
 	if a.mode == title && a.g == nil {
 		return // these were only the settings
 	}
@@ -332,6 +342,11 @@ func (a *app) controls() {
 		code := e.Get("code").String()
 		a.sound.wake()
 		if a.mode != playing {
+			if code == "Escape" && !el("cheats").Get("hidden").Bool() {
+				show("cheats", false)
+				a.press()
+				return
+			}
 			if (code == "Escape" || code == "KeyP") && a.mode == paused && !e.Get("repeat").Bool() {
 				a.resume()
 			}
@@ -759,11 +774,13 @@ func (a *app) end() {
 	show("hud", false)
 	g, n := a.g, strconv.Itoa(a.mood)
 	small := "Everything starts over, but the golden treats are yours to keep. Spend them in the cat basket."
-	if g.Time > loadNumber("long"+n, 0) {
+	if a.cheated {
+		small = "Cheats were on, so this does not count as your best. The golden treats are yours to keep."
+	} else if g.Time > loadNumber("long"+n, 0) {
 		save("long"+n, num(g.Time))
 		small = "That is the longest you have ever lasted! " + small
 	}
-	if float64(g.Score) > loadNumber("run"+n, 0) {
+	if !a.cheated && float64(g.Score) > loadNumber("run"+n, 0) {
 		save("run"+n, strconv.Itoa(g.Score))
 	}
 	a.bank()

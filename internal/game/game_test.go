@@ -193,6 +193,21 @@ func TestToy(t *testing.T) {
 	}
 }
 
+// Starting in the middle of a run should be like having come that far.
+func TestSkip(t *testing.T) {
+	for n := range 40 {
+		g := New(1, uint64(n), Perks{})
+		g.Skip(Skip{N: n, Time: After(n), Look: looks[n%len(looks)], Coins: 30, Ups: true})
+		has := 0
+		for _, k := range g.Has {
+			has += k
+		}
+		if g.Arena.Look != looks[n%len(looks)] || g.N != n || g.Time != After(n) || g.Boss != (n%3 == 2) || has != min(n, 13) || g.P.Purse[Quill] != 30 || g.P.Hearts != g.P.Most || g.Phase != Shop {
+			t.Errorf("%d: %s, %d upgrades, purse %v, %d hearts of %d, phase %d", n, g.Arena.Look, has, g.P.Purse, g.P.Hearts, g.P.Most, g.Phase)
+		}
+	}
+}
+
 func empty() *Game {
 	g := New(1, 1, Perks{})
 	g.Enter(&Arena{Half: 20, Gravity: 24, Start: V{}, Spawns: []V{{X: 15}}, Flap: V{Z: 19}})

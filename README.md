@@ -43,6 +43,7 @@ That writes `dist/noodles-bold-adventure.html`.
 - The Thief hides in every third place. The flap only opens once it has been shooed out.
 - Everybody you shoo out drops something. Spend it in the weapon shop, which opens when you arrive somewhere and there is something new you can afford, or whenever you press B. What is still lying around when you leave is picked up for you.
 - Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating the Thief (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
+- **Cheats**, on the first screen and in the pause menu, gives you coins and golden treats, and starts a run at any map and any time. Such a run does not count as your best.
 - Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
 - Mushrooms, fans and hot springs throw you into the air.
