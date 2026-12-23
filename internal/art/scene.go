@@ -1,0 +1,403 @@
+package art
+
+import (
+	"math"
+
+	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
+	"github.com/nesbittryan/noodles-bold-adventure/internal/vec"
+)
+
+// bit is a small thing that flies off and is soon gone.
+type bit struct {
+	pos, vel V
+	size     float64
+	color    Color
+	age, end float64
+	fall     float64
+	mesh     Mesh
+	mat      int
+	spin     float64
+}
+type flash struct {
+	at       V
+	r        float64
+	color    Color
+	age, end float64
+	ring     bool
+}
+type spark struct {
+	a, b V
+	age  float64
+}
+
+// Scene is everything that moves, and what is left of what just happened.
+type Scene struct {
+	bits    []bit
+	flashes []flash
+	sparks  []spark
+	Kick    float64 // the weapon jumps back
+	Shake   float64
+	Swap    float64 // the weapon comes up again
+	gun     game.Gun
+	n       int
+	squish  map[V]float64
+}
+
+func (s *Scene) rnd() float64 { s.n++; return hash(s.n) }
+func (s *Scene) burst(at V, n int, fast float64, size float64, end, fall float64, mat int, mesh Mesh, colors ...Color) {
+	for i := range n {
+		a, y := s.rnd()*2*math.Pi, s.rnd()*2-0.7
+		d := v(math.Cos(a), y, math.Sin(a)).Unit().Mul(fast * (0.4 + 0.6*s.rnd()))
+		s.bits = append(s.bits, bit{pos: at, vel: d, size: size * (0.6 + 0.8*s.rnd()), color: colors[i%len(colors)], end: end * (0.6 + 0.6*s.rnd()), fall: fall, mesh: mesh, mat: mat, spin: s.rnd() * 9})
+	}
+	if len(s.bits) > 700 {
+		s.bits = s.bits[len(s.bits)-700:]
+	}
+}
+
+var hairs = [game.Guns]Color{0xb39cf0, 0xffc2dc, 0xff6f91, 0xff4d5a}
+
+// Tell takes in something that just happened.
+func (s *Scene) Tell(e game.Event) {
+	at := e.At
+	switch e.Kind {
+	case game.Shoot:
+		s.Kick = [game.Guns]float64{0.45, 1.3, 1.2, 0.12}[e.N]
+		if g := game.Gun(e.N); g != game.Laser {
+			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[g], end: 0.07})
+		}
+	case game.Puff:
+		if e.N < 0 {
+			s.burst(at, 6, 4, 0.07, 0.4, 12, Bark, Ball, 0xd99a4a, 0x6f4526)
+		} else {
+			s.burst(at, 5, 3.2, 0.09, 0.35, 5, Wool, Ball, hairs[e.N], 0xffffff)
+		}
+	case game.Bop:
+		s.burst(at, 3, 4.5, 0.07, 0.35, 9, Fur, Ball, foeFur[e.Foe], 0xffffff)
+	case game.Block:
+		s.burst(at, 3, 6, 0.05, 0.2, 0, Lit, Ball, 0xffe9a0)
+	case game.Gone:
+		big := 1.0
+		if e.Foe == game.Thief {
+			big = 3
+			s.Shake = 1
+		}
+		s.burst(at, int(14*big), 6*math.Sqrt(big), 0.17*math.Sqrt(big), 0.7*math.Sqrt(big), 7, Fur, Ball, foeFur[e.Foe], 0xffffff, foeFur[e.Foe].Mix(0xffffff, 0.5))
+		s.burst(at, int(7*big), 8*math.Sqrt(big), 0.13, 0.7, 9, Lit, Soft, 0xffe26a, 0xff9ac0, 0x8fe8ff)
+		s.flashes = append(s.flashes, flash{at: at, r: 1.7 * big, color: 0xfff0c0, end: 0.2}, flash{at: at, r: 2 * big, color: 0xffffff, end: 0.3, ring: true})
+	case game.Boom:
+		s.burst(at, 30, 11, 0.16, 0.8, 12, Wool, Ball, 0xff6f91, 0xffa9c0, 0xffffff)
+		s.flashes = append(s.flashes, flash{at: at, r: 4.2, color: 0xffb070, end: 0.28}, flash{at: at, r: 3.8, color: 0xffd0e0, end: 0.35, ring: true})
+		s.Shake = math.Max(s.Shake, 0.35)
+	case game.Arrive:
+		s.burst(at, 14, 4.5, 0.18, 0.6, -1, Fur, Ball, 0xffffff, 0xd9e8c4)
+		s.flashes = append(s.flashes, flash{at: at, r: 1.6, color: 0xc4ffb0, end: 0.3})
+	case game.Ouch:
+		s.Shake = 0.8
+	case game.Pounce:
+		s.burst(at.Up(0.2), 8, 3, 0.12, 0.4, 0, Fur, Ball, 0xffffff)
+	case game.Hop:
+		s.burst(at, 8, 3, 0.1, 0.35, 2, Fur, Ball, 0xffffff)
+	case game.Land:
+		if e.N > 9 {
+			s.burst(at, 7, 2.5, 0.09, 0.35, 2, Fur, Ball, 0xeeeade)
+		}
+	case game.Bounce:
+		s.burst(at.Up(0.3), 10, 5, 0.09, 0.5, 6, Lit, Ball, 0xffe26a, 0x8fe8ff)
+	case game.Eat, game.Got:
+		s.burst(at.Up(0.4), 14, 4, 0.08, 0.5, 2, Lit, Ball, 0xffe26a, 0xffffff, 0x8fe8a0)
+	case game.Slam:
+		s.Shake = 1
+		s.burst(at, 30, 9, 0.2, 0.7, 14, Soil, Ball, 0x8a6a48, 0xb59a6a)
+	case game.Stun:
+		s.burst(at, 12, 6, 0.1, 0.5, 6, Lit, Ball, 0xffe26a)
+		if e.Foe == game.Thief {
+			s.Shake = 0.7
+		}
+	case game.Zap:
+		s.sparks = append(s.sparks, spark{a: at, b: e.To})
+	case game.Win:
+		for i := range 8 {
+			s.burst(at.Add(v(float64(i%3)*3-3, 5, float64(i/3)*3-3)), 40, 9, 0.12, 2.6, 5, Lit, Box, 0xff6f91, 0xffd84a, 0x5fc4e8, 0x8fd06a, 0xb39cf0)
+		}
+	}
+}
+
+var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a}
+
+// Pass moves the small things on.
+func (s *Scene) Pass(dt float64) {
+	n := 0
+	for _, b := range s.bits {
+		if b.age += dt; b.age < b.end {
+			b.vel.Y -= b.fall * dt
+			b.vel = b.vel.Mul(1 - 1.6*dt)
+			b.pos = b.pos.Add(b.vel.Mul(dt))
+			s.bits[n] = b
+			n++
+		}
+	}
+	s.bits = s.bits[:n]
+	n = 0
+	for _, f := range s.flashes {
+		if f.age += dt; f.age < f.end {
+			s.flashes[n] = f
+			n++
+		}
+	}
+	s.flashes = s.flashes[:n]
+	n = 0
+	for _, k := range s.sparks {
+		if k.age += dt; k.age < 0.16 {
+			s.sparks[n] = k
+			n++
+		}
+	}
+	s.sparks = s.sparks[:n]
+	s.Kick = math.Max(0, s.Kick-s.Kick*13*dt-dt*0.2)
+	s.Shake = math.Max(0, s.Shake-1.9*dt)
+	s.Swap = math.Max(0, s.Swap-4.5*dt)
+}
+
+// Draw adds everything that moves.
+func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
+	p := NewPen(b)
+	look := g.Arena.Look
+	for _, f := range g.Foes {
+		Foe(p, f, look, t)
+	}
+	for _, u := range g.Pickups {
+		pickup(p, u, t)
+	}
+	for _, d := range g.Arena.Pads { // light rising from what throws you up
+		c := map[string]Color{"garden": 0xffe28a, "oak": 0xc49aff, "roofs": 0x59f0e0, "moon": 0x6fd8ff}[look]
+		for i := range 3 {
+			k := math.Mod(t*0.9+float64(i)/3, 1)
+			q := p.Of(Lit)
+			q.Lum = 1
+			q.At(d.Pos.X, d.Pos.Y+0.3+k*2.2, d.Pos.Z).Ring(0, 0, 0, d.R*(0.85-k*0.35), 0.28*(1-k)+0.02, c)
+		}
+		p.Light(d.Pos.Up(0.7), d.R*1.4, c, 0.16)
+	}
+	for _, o := range g.Shots {
+		s.shot(p, o, t)
+	}
+	for _, o := range s.bits {
+		k := 1 - o.age/o.end
+		q := p.Of(o.mat).At(o.pos.X, o.pos.Y, o.pos.Z).Yaw(o.spin * o.age * 2).Pitch(o.spin * o.age)
+		z := o.size * math.Min(1, k*1.8)
+		if o.mesh == Box {
+			q.Box(0, 0, 0, z, z*0.6, z*0.1, o.color)
+		} else {
+			q.Shape(o.mesh, 0, 0, 0, z, z, z, o.color)
+		}
+	}
+	for _, f := range s.flashes {
+		k := f.age / f.end
+		if f.ring {
+			p.Of(Lit).At(f.at.X, f.at.Y, f.at.Z).Ring(0, 0, 0, f.r*(0.2+0.8*math.Sqrt(k)), (1-k)*0.8, f.color)
+			continue
+		}
+		p.Light(f.at, f.r*(0.6+0.4*k), f.color, 1-k)
+		if f.r > 1 && len(b.Lights) < 6 {
+			c := f.color.RGB()
+			for i := range c {
+				c[i] *= float32(3 * (1 - k))
+			}
+			b.Lights = append(b.Lights, Light{At: f.at, Color: c, Far: float32(f.r * 2.6)})
+		}
+	}
+	for _, z := range s.sparks {
+		last := z.a
+		for i := 1; i <= 5; i++ {
+			q := z.a.To(z.b, float64(i)/5)
+			if i < 5 {
+				q = q.Add(v(s.rnd()-0.5, s.rnd()-0.5, s.rnd()-0.5).Mul(0.5))
+			}
+			p.Of(Lit).Rod(last, q, 0.03, 0xbfe8ff)
+			last = q
+		}
+		p.Light(z.b, 0.9, 0x8fd0ff, 0.7)
+	}
+	if look == "oak" { // falling leaves
+		for i := range 70 {
+			k := math.Mod(hash(i)*20+t*(0.7+0.4*hash(i+9)), 14)
+			x := (hash(i*3)*2-1)*24 + math.Sin(t+float64(i))*1.2
+			z := (hash(i*5)*2-1)*24 + math.Cos(t*0.8+float64(i))*1.2
+			p.Of(Leaves).At(x, 14-k, z).Yaw(t+float64(i)).Roll(math.Sin(t*2+float64(i))).Ball(0, 0, 0, 0.13, 0.012, 0.085, []Color{0xe0662f, 0xf2a83f, 0xc9432f}[i%3])
+		}
+	}
+	if look == "garden" { // butterflies
+		for i := range 7 {
+			f := float64(i)
+			at := v(math.Sin(t*0.23+f*2)*15, 1.6+math.Sin(t*1.3+f)*0.7, math.Cos(t*0.19+f*1.7)*15)
+			q := p.At(at.X, at.Y, at.Z).Yaw(t*0.6 + f*2)
+			for _, k := range []float64{-1, 1} {
+				q.Of(Cloth).Roll(k*math.Abs(math.Sin(t*11+f))*1.1).Ball(k*0.12, 0, 0, 0.12, 0.01, 0.1, []Color{0xffd84a, 0xff9ac0, 0xffffff}[i%3])
+			}
+		}
+	}
+}
+
+func pickup(p Pen, u *game.Pickup, t float64) {
+	y := 0.55 + math.Sin(t*2.6+u.Pos.X)*0.1
+	q := p.At(u.Pos.X, u.Pos.Y+y, u.Pos.Z).Yaw(t * 1.8).Inked(ink)
+	c := Color(0x8fe8ff)
+	switch u.Kind {
+	case game.Fish:
+		c = 0xffa9b8
+		fish(q, 0.42, 0xff8f7a)
+	case game.Refill:
+		c = 0xffe28a
+		q.Of(Wool).Ball(0, 0, 0, 0.3, 0.3, 0.3, 0xffb84a)
+		q.Of(Wool).Roll(0.5).Ring(0, 0, 0, 0.29, 0.5, 0xffd88a)
+	case game.Weapon:
+		c = hairs[u.Gun]
+		weapon(q.At(0, 0.35, 0).Size(1.7), u.Gun, 0, t, false)
+		for i := range 2 {
+			p.Of(Lit).At(u.Pos.X, u.Pos.Y+0.06+float64(i)*0.05, u.Pos.Z).Ring(0, 0, 0, 1.1-0.2*float64(i)+0.06*math.Sin(t*4), 0.35, c)
+		}
+		if len(p.B.Lights) < 4 {
+			p.B.Lights = append(p.B.Lights, Light{At: u.Pos.Up(1.4), Color: c.RGB(), Far: 7})
+		}
+	}
+	p.Light(u.Pos.Up(y), 1.1, c, 0.35)
+}
+
+func (s *Scene) shot(p Pen, o *game.Shot, t float64) {
+	if o.Ring {
+		k := math.Min(1, (o.Life-o.Age)*2)
+		p.Of(Lit).At(o.Pos.X, o.Pos.Y+0.22, o.Pos.Z).Ring(0, 0, 0, o.R, 0.16+0.5*k/math.Sqrt(o.R), 0xffb04a)
+		p.Of(Lit).At(o.Pos.X, o.Pos.Y+0.12, o.Pos.Z).Ring(0, 0, 0, o.R-0.35, 0.5*k/math.Sqrt(o.R), 0xff6a3a)
+		return
+	}
+	at := o.Pos
+	if !o.Foe { // from the paw to where the eye was looking
+		at = at.Add(o.Off.Mul(math.Max(0, 1-o.Age/0.16)))
+	}
+	q := p.At(at.X, at.Y, at.Z)
+	way := o.Vel.Unit()
+	if o.Foe {
+		Acorn(q.Yaw(o.Age*9).Pitch(o.Age*12).Inked(ink), 0.24)
+		p.Light(at, 0.75, 0xff8a3a, 0.45)
+		return
+	}
+	switch o.Gun {
+	case game.Yarn:
+		q = q.Yaw(o.Age * 8).Pitch(o.Age * 11).Inked(ink).Of(Wool)
+		q.Ball(0, 0, 0, o.R, o.R, o.R, 0xff6f91)
+		q.Ring(0, 0, 0, o.R*0.95, 0.5, 0xffa9c0)
+		p.Of(Wool).Rod(at, at.Sub(way.Mul(0.9)), 0.03, 0xff6f91)
+		p.Light(at, 0.9, 0xff6f91, 0.4+0.3*math.Sin(o.Age*30))
+	default:
+		c := hairs[o.Gun]
+		r := o.R * 0.95
+		q.Of(Wool).Inked(0.015).Ball(0, 0, 0, r, r, r, c)
+		for i := 1; i < 4; i++ {
+			k := at.Sub(way.Mul(float64(i) * r * 1.3))
+			z := r * (0.8 - float64(i)*0.2)
+			p.Of(Wool).Ball(k.X, k.Y, k.Z, z, z, z, c)
+		}
+		p.Light(at, r*3.2, c, 0.3)
+	}
+}
+
+// weapon draws one, pointing to -Z. Heat is how recently it was used.
+func weapon(p Pen, g game.Gun, heat, t float64, held bool) {
+	bare := p
+	bare.Ink = 0
+	switch g {
+	case game.Hairball: // a cardboard tube with a fluffy end
+		p.Rod(v(0, 0, 0.2), v(0, 0, -0.34), 0.085, 0xd9b07a)
+		for i := range 3 {
+			z := 0.1 - float64(i)*0.17
+			p.Rod(v(0, 0, z), v(0, 0, z-0.045), 0.092, 0x7a5bd0)
+		}
+		bare.Rod(v(0, 0, -0.33), v(0, 0, -0.345), 0.068, 0x2a1f33)
+		bare.Of(Wool).Ball(0, 0, -0.3+heat*0.05, 0.06, 0.06, 0.06, 0xb39cf0)
+	case game.Scatter: // three tins tied together
+		for i := range 3 {
+			a := float64(i)*2.094 + math.Pi/2
+			x, y := math.Cos(a)*0.075, math.Sin(a)*0.075
+			p.Of(Metal).Rod(v(x, y, 0.12), v(x, y, -0.36), 0.068, 0xcfd6e4)
+			p.Of(Metal).Rod(v(x, y, -0.33), v(x, y, -0.375), 0.076, 0xf0f3fa)
+			bare.Rod(v(x, y, -0.37), v(x, y, -0.38), 0.055, 0x2a1f33)
+			bare.Rod(v(x, y, -0.05), v(x, y, -0.2), 0.0705, []Color{0xff9ac0, 0x6fd3e0, 0xffd84a}[i])
+		}
+		p.Soft(0, -0.05, 0.2, 0.075, 0.1, 0.15, 0xb07a45)
+	case game.Yarn: // a drainpipe with a ball of yarn in it
+		p.Of(Metal).Rod(v(0, 0, 0.2), v(0, 0, -0.3), 0.115, 0x5fae8f)
+		p.Of(Metal).Rod(v(0, 0, -0.26), v(0, 0, -0.34), 0.145, 0x8fd9bb)
+		p.Of(Metal).Rod(v(0, 0, 0.22), v(0, 0, 0.14), 0.135, 0x3f8a6f)
+		bare.Rod(v(0, 0, -0.335), v(0, 0, -0.345), 0.118, 0x1f2a2a)
+		if heat < 0.4 {
+			p.Of(Wool).Ball(0, 0, -0.33, 0.105, 0.105, 0.105, 0xff6f91)
+		}
+		p.Of(Wool).At(0, 0.17, 0.02).Roll(math.Pi/2).Yaw(t*0.4+heat*3).Ball(0, 0, 0, 0.09, 0.09, 0.09, 0xffd84a)
+	case game.Laser: // the red dot
+		p.Of(Metal).Rod(v(0, 0, 0.22), v(0, 0, -0.3), 0.055, 0xdfe4ee)
+		p.Of(Metal).Rod(v(0, 0, -0.27), v(0, 0, -0.37), 0.068, 0x3a3f52)
+		p.Of(Metal).Rod(v(0, 0, 0.16), v(0, 0, 0.24), 0.062, 0x3a3f52)
+		p.Of(Metal).Rod(v(-0.045, 0.05, 0.05), v(-0.045, 0.05, -0.16), 0.012, 0xb0b8c9)
+		bare.Of(Lit).Ball(0, 0, -0.37, 0.035, 0.035, 0.02, 0xff3a4a)
+		bare.Of(Lit).Soft(0, 0.055, 0, 0.022, 0.02, 0.04, 0xff3a4a)
+	}
+	_ = held
+}
+
+// Paws draws what the cat itself can see of the cat. The camera is where m is, looking along -Z.
+func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
+	p := &g.P
+	if p.Gun != s.gun {
+		s.gun, s.Swap = p.Gun, 1
+	}
+	k := Coats[p.Hero.ID]
+	pen := NewPen(b)
+	pen.M = m
+	fast := math.Min(1, p.Vel.Flat().Len()/9)
+	if !p.Ground {
+		fast = 0
+	}
+	bob, sway := math.Sin(p.Walked*1.5)*fast, math.Cos(p.Walked*0.75)*fast
+	drop := vec.Clamp(p.Vel.Y*-0.006, -0.05, 0.05)
+	dash := vec.Clamp(p.Dash*6, 0, 1)
+	hand := pen.At(0.3+sway*0.014, -0.28+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Guns]float64{0.8, 0.76, 0.66, 0.9}[p.Gun]).Inked(0.005)
+	weapon(hand, p.Gun, s.Kick, t, true)
+	arm := func(from, to V) {
+		q := pen.Of(Fur).Inked(0.0055)
+		q.Rod(from, to.To(from, 0.12), 0.075, k.Fur)
+		q.Ball(to.X, to.Y, to.Z, 0.088, 0.082, 0.1, k.Paw)
+		for i := range 3 { // toes
+			q.Ball(to.X-0.045+float64(i)*0.045, to.Y+0.03, to.Z-0.075, 0.032, 0.034, 0.038, k.Paw)
+		}
+	}
+	grip := hand.M.On(v(0.02, -0.1, 0.12))
+	inv := func(w V) V { d := w.Sub(m.T); return v(d.Dot(m.X), d.Dot(m.Y), d.Dot(m.Z)) }
+	arm(v(0.48, -0.62, -0.05), inv(grip))
+	off := v(-0.33-sway*0.014, -0.35-bob*0.013+drop+dash*0.16, -0.62-dash*0.2)
+	if p.Gun == game.Scatter || p.Gun == game.Yarn {
+		off = inv(hand.M.On(v(-0.09, -0.1, -0.14)))
+	}
+	arm(v(-0.5, -0.66, -0.05), off)
+	if p.Beam > 0 {
+		w := NewPen(b)
+		w.Light(hand.M.On(v(0, 0, -0.38)), 0.12, 0xff3a4a, 0.9)
+	}
+}
+
+// Beam is the red light itself, drawn with the rest of the world so that things can be in front of it.
+func (s *Scene) Beam(b *Batch, g *game.Game, m vec.Mat) {
+	p := &g.P
+	if p.Beam <= 0 {
+		return
+	}
+	pen := NewPen(b)
+	from, to := m.On(v(0.27, -0.27, -1.05)), p.Pos.Up(game.Eye).Add(m.Z.Mul(-p.Beam))
+	pen.Of(Lit).Rod(from, to, 0.011, 0xff6a76)
+	n := int(math.Min(24, p.Beam*1.2)) + 1
+	for i := range n {
+		pen.Light(from.To(to, (float64(i)+0.5)/float64(n)), 0.35, 0xff2a3a, 0.35)
+	}
+	pen.Light(to, 0.8, 0xff3a4a, 0.9)
+	b.Lights = append(b.Lights, Light{At: to.Add(m.Z.Mul(0.4)), Color: [3]float32{3, 0.3, 0.4}, Far: 5})
+}

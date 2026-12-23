@@ -1,0 +1,70 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"math"
+	"syscall/js"
+
+	"github.com/nesbittryan/noodles-bold-adventure/internal/game"
+)
+
+// tools are for trying things out. Open the page with #debug on the end of the address, and use them in the console:
+// noodles.go(2, 3) for the fourth wave on the moon, noodles.bot() to watch it play itself.
+func (a *app) tools() {
+	t := window.Get("Object").New()
+	add := func(name string, f func(x []js.Value) any) {
+		t.Set(name, js.FuncOf(func(_ js.Value, x []js.Value) any { return f(x) }))
+	}
+	add("go", func(x []js.Value) any {
+		if a.g == nil {
+			a.play()
+		}
+		a.g.Go(x[0].Int())
+		if len(x) > 1 {
+			a.g.Wave = x[1].Int()
+		}
+		for w := range game.Guns {
+			a.g.P.Has[w], a.g.P.Ammo[w] = true, a.g.Holds(w)
+		}
+		return nil
+	})
+	add("bot", func([]js.Value) any {
+		if a.bot == nil {
+			a.bot = &game.Bot{Shaky: 0.05, Slow: 5}
+		} else {
+			a.bot = nil
+		}
+		return nil
+	})
+	add("place", func(x []js.Value) any {
+		a.g.P.Pos = game.V{X: x[0].Float(), Y: x[1].Float(), Z: x[2].Float()}
+		a.yaw, a.pitch = x[3].Float(), x[4].Float()
+		return nil
+	})
+	add("foe", func(x []js.Value) any { // somebody to look at, so far ahead
+		d := game.V{X: math.Sin(a.yaw), Z: -math.Cos(a.yaw)}.Mul(x[1].Float())
+		a.g.Pose(game.FoeKind(x[0].Int()), a.g.P.Pos.Add(d), game.Mode(x[2].Int()))
+		return nil
+	})
+	add("shoo", func([]js.Value) any { a.g.Shoo(); return nil }) // win this wave
+	add("gun", func(x []js.Value) any { a.g.P.Gun = game.Gun(x[0].Int()); return nil })
+	add("hold", func([]js.Value) any { a.hold = true; return nil })
+	add("pass", func(x []js.Value) any { // move on by so many seconds, and draw once
+		for s := x[0].Float(); s > 0 && a.mode == playing; s -= 1.0 / 60 {
+			a.advance(1.0 / 60)
+			a.scene.Pass(1.0 / 60)
+			a.t += 1.0 / 60
+		}
+		a.pass(a.last + 1.0/60)
+		return nil
+	})
+	add("state", func([]js.Value) any {
+		if a.g == nil {
+			return "title"
+		}
+		p := &a.g.P
+		return map[string]any{"arena": a.g.N, "wave": a.g.Wave, "phase": int(a.g.Phase), "hearts": p.Hearts, "score": a.g.Score, "x": p.Pos.X, "y": p.Pos.Y, "z": p.Pos.Z, "yaw": a.yaw, "pitch": a.pitch, "mode": int(a.mode), "gun": int(p.Gun), "foes": len(a.g.Foes), "time": a.g.Time, "locked": a.locked}
+	})
+	window.Set("noodles", t)
+}
