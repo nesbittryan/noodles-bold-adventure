@@ -6,7 +6,7 @@ import "math"
 // a level, and every level brings a choice, see upgrades.go.
 
 // worth is how many orbs each of them leaves.
-var worth = [...]int{Squirrel: 1, Pigeon: 1, Hedgehog: 2, Vacuum: 3, Thief: 30, Sprinkler: 20, Queen: 20, Mothership: 20, Owl: 20}
+var worth = [...]int{Squirrel: 1, Pigeon: 1, Hedgehog: 2, Vacuum: 3, Thief: 30, Sprinkler: 20, Queen: 20, Mothership: 20, Owl: 20, Toaster: 20, SockMonster: 20, Collar: 20, Octopus: 20, Nutcracker: 20, Sock: 1}
 
 // How orbs drift, in metres a second. The cat is faster than that, until they are close.
 const (

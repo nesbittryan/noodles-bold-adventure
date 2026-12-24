@@ -1,6 +1,6 @@
 # Noodles Bold Adventure
 
-An endless first-person survival shooter, and the follow-up to Noodles Big Adventure. The Thief from the stolen parcel is back, and this time it has taken every toy in the house. Noodle goes after it, and lasts as long as possible in places that are made up anew every time: gardens, rooftops, moons and old woods.
+An endless first-person survival shooter, and the follow-up to Noodles Big Adventure. The Thief from the stolen parcel is back, and this time it has taken every toy in the house. Noodle goes after it, and lasts as long as possible in places that are made up anew every time: gardens, rooftops, moons, old woods, kitchens, laundry rooms, vets, aquariums and living rooms at Christmas.
 
 The game is written in Go, compiled to WebAssembly, and draws real 3D in the browser with WebGL 2. It uses nothing outside Go's standard library, and there are no picture or sound files: every shape, sound and song is made by the code.
 
@@ -50,7 +50,8 @@ That writes `dist/noodles-bold-adventure.html`.
 - **Cheats**, on the first screen and in the pause menu, gives you levels and golden treats, unlocks or locks everything, and starts a run at any map and any time. Such a run does not count as your best.
 - Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away. A picture flashes when one is full. How much is left is on the weapon itself: a wheel, the chopsticks in the rack, or the water in the bottle. The shoulder laser needs no paw: it fires by itself whenever it is charged and somebody is in front of you, up to 14 metres away.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
-- Mushrooms, fans and hot springs throw you into the air.
+- Mushrooms, fans, hot springs, sponges, trampolines and drums throw you into the air.
+- The rooms have things of their own. In the kitchen, keep off the stove rings while they glow, mind the butter, and stay out of the sink. In the laundry room, soap bubbles lift you up, dryers blow, and socks are soft to land on. At the vet, doors slide open for anybody, and the tables roll. In the aquarium, everything floats. At Christmas there is a golden treat at the top of the tree, and the train runs over whoever is on the tracks. You can also ride on it.
 
 | Weapon | Fills up in | Good for |
 | --- | --- | --- |
@@ -84,6 +85,11 @@ The cat basket has powers too, which get stronger with every step:
 | The Pigeon Queen (rooftops) | Circles, sends pigeons in formation, and dives | Pounce aside when she dives: her beak gets stuck |
 | The Mothership (moons) | Pulls you in, swallows your shots, and blows out fluff | Run from the pull. A yarn ball or a mouse makes it choke |
 | Grandfather Owl (old woods) | Puts out the light and swoops down without a sound | Look for his eyes. A burning chopstick dazzles him |
+| The Toaster (kitchens) | Lobs toast that goes on burning where it lands, and slams down for two waves | Jump twice after the slam. Then its lever is stuck, and hits do more |
+| The Sock Monster (laundry rooms) | Rolls at you and throws stinky socks. When it is hit, socks come off and hop after you | One hit is enough for a stray sock |
+| The Cone (vets) | A dog in a plastic cone: shots from the front bounce back at you. Barks and charges | Get behind it, or wait until it is dizzy |
+| The Octopus (aquariums) | Slaps the floor with its arms, and squirts ink over the screen | Leave the shadow before the arm comes down. It loses its arms one by one |
+| The Nutcracker (Christmas) | Fires walnuts that burst into shells, and marches at you | Run when it marches. After that its jaw is stuck |
 
 ## Change it
 

@@ -72,7 +72,9 @@ func Stage(b *Batch, a *game.Arena) {
 	defer func() { seed = 0 }()
 	p := NewPen(b).Inked(0.03)
 	for i, s := range a.Solids {
-		solid(p, a, s, i)
+		if !s.Moves {
+			solid(p, a, s, i)
+		}
 	}
 	for i, d := range a.Pads {
 		pad(p.At(d.Pos.X, d.Pos.Y, d.Pos.Z), a.Look, d.R, i)
@@ -88,6 +90,16 @@ func Stage(b *Batch, a *game.Arena) {
 		space(far, a)
 	case "oak":
 		woods(far, a)
+	case "kitchen":
+		kitchen(far, a)
+	case "laundry":
+		laundry(far, a)
+	case "vet":
+		clinic(far, a)
+	case "aquarium":
+		aquarium(far, a)
+	case "christmas":
+		livingRoom(far, a)
 	}
 }
 
@@ -269,6 +281,8 @@ func solid(p Pen, a *game.Arena, s game.Solid, n int) {
 		c := Color(0x9596b3)
 		if a.Look == "oak" {
 			c = 0x8f8494
+		} else if a.Look == "aquarium" {
+			c = 0x6a88a8
 		}
 		at.Of(Stone).Yaw(float64(n)).Soft(0, h.Y*0.92, 0, r*1.02, h.Y*1.08, r*1.02, c)
 		at.Of(Stone).Yaw(float64(n)*2).Soft(r*0.55, h.Y*0.35, r*0.35, r*0.55, h.Y*0.5, r*0.6, c.Mix(0, 0.12))
@@ -348,7 +362,7 @@ func solid(p Pen, a *game.Arena, s game.Solid, n int) {
 			toadstool(bare.At(s.Min.X+0.8+float64(i)*(h.X*2-1.6)/4, top, m.Z+hash(i)*0.4-0.2), 0.16+0.1*hash(i+n), 0xe8c79a)
 		}
 	default:
-		p.Of(Stone).Box(m.X, m.Y, m.Z, h.X, h.Y, h.Z, 0x9999aa)
+		inside(p, a, s, n)
 	}
 }
 
@@ -392,6 +406,16 @@ func pad(p Pen, look string, r float64, n int) {
 	case "roofs":
 		p.Of(Metal).Can(0, 0.08, 0, r*1.05, 0.08, 0x3b4470)
 		bare.Of(Lit).Ring(0, 0.17, 0, r*0.92, 0.5, 0x59f0e0)
+	case "kitchen": // a sponge
+		p.Of(Regolith).Soft(0, 0.12, 0, r*1.05, 0.16, r*0.8, 0xffd84a)
+		p.Of(Regolith).Soft(0, 0.02, 0, r*1.06, 0.06, r*0.81, 0x4fae6a)
+	case "laundry", "vet": // a trampoline
+		p.Of(Metal).Ring(0, 0.12, 0, r, 0.9, 0x3f9fd8)
+		bare.Of(Cloth).Can(0, 0.1, 0, r*0.9, 0.03, 0x2a3448)
+	case "christmas": // a drum
+		p.Of(Wood).Can(0, 0.1, 0, r, 0.1, 0xc9432f)
+		p.Of(Metal).Ring(0, 0.2, 0, r*0.97, 0.4, 0xf7c23e)
+		bare.Can(0, 0.2, 0, r*0.9, 0.02, 0xfff6ea)
 	default:
 		p.Of(Regolith).Ring(0, 0.05, 0, r, 2.4, 0xb5b6cf)
 		bare.Of(Lit).Can(0, 0.04, 0, r*0.86, 0.03, 0x6fd8ff)

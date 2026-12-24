@@ -108,6 +108,7 @@ type Player struct {
 	Heat       float64 // how far the chopstick is that is being set on fire, up to 1
 	Wait2      float64 // the same for the other way to fire
 	safe       V
+	slick      bool    // on something slippery
 	Charge     float64 // of the shoulder laser, up to 1
 	Zapping    float64 // how much longer it fires
 	Marks      [2]*Foe // who it fires at. The second one is for the upgrade
@@ -153,6 +154,15 @@ const (
 	Bird
 	Feather
 	Fluff
+	Toast
+	Flame // what is left of it on the floor
+	Stinker
+	Woof
+	Returned // a shot of the cat, from off the cone
+	Tentacle
+	Ink
+	Nut
+	Shell
 )
 
 type PickKind int
@@ -216,6 +226,7 @@ const (
 	Warm   // a chopstick starts to burn
 	Hot    // it is ready to go
 	Stamp  // the paw comes down at the end of a mighty pounce
+	Limb   // an arm of the octopus is gone
 	Filled // a weapon that is put away has everything again
 )
 
@@ -331,6 +342,9 @@ func (g *Game) Enter(a *Arena) {
 	}
 	g.Foes, g.Shots, g.Pickups, g.Clouds, g.Kittens = nil, nil, nil, nil, nil
 	p.Spin = 0
+	if a.Treat != (V{}) { // it stays until it is eaten
+		g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: a.Treat, Age: math.Inf(-1)})
+	}
 	g.phase(Fight)
 	g.say(Event{Kind: Enter, Text: a.Name})
 }
@@ -373,6 +387,8 @@ func (g *Game) Step(in Input) {
 	g.Here += Tick
 	g.earn(Tick / 20)
 	g.recharge()
+	g.movers()
+	g.zones()
 	g.movePlayer(in)
 	g.powers(in)
 	g.fire(in)
@@ -388,6 +404,7 @@ func (g *Game) Step(in Input) {
 	for _, f := range g.Foes {
 		g.moveFoe(f)
 	}
+	g.shove()
 	g.tidy()
 	g.night()
 	g.movePickups()
@@ -529,7 +546,7 @@ func (g *Game) movePlayer(in Input) {
 		}
 	} else {
 		flat, goal := p.Vel.Flat(), want.Mul(speed)
-		k := 16.0
+		k := p.grip()
 		if !p.Ground {
 			k = 3.2
 			if p.Jet {
@@ -568,10 +585,17 @@ func (g *Game) movePlayer(in Input) {
 	}
 	air, fall := !p.Ground, p.Vel.Y
 	a.Move(&p.Body, Tick)
+	if a.Top > 0 && p.Pos.Y > a.Top {
+		p.Pos.Y, p.Vel.Y = a.Top, math.Min(0, p.Vel.Y)
+	}
 	if p.Ground {
 		p.Walked += p.Vel.Flat().Len() * Tick
 		if air && fall < -5 {
 			g.say(Event{Kind: Land, At: p.Pos, N: int(-fall)})
+			if g.soft(p.Pos) {
+				p.Vel.Y, p.Ground = math.Min(12, -fall*0.85), false
+				g.say(Event{Kind: Bounce, At: p.Pos})
+			}
 		}
 		if !a.Void || g.wide(p.Pos) {
 			p.safe = p.Pos

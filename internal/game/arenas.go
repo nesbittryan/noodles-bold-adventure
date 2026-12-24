@@ -11,10 +11,11 @@ import (
 // Arena is one place to fight in. Everything is measured in cat heights, more or less.
 type Arena struct {
 	Name    string
-	Look    string  // what it is: garden, roofs, moon or oak
+	Look    string  // what it is, see looks
 	Light   int     // what time of day it is, see Looks in art/arenas.go
 	Seed    int     // for small things that only matter to the eye
 	Half    float64 // it reaches this far from the middle, both ways
+	Top     float64 // nobody jumps higher than this: the ceiling, where there is one
 	Void    bool    // there is nothing under the solids: falling costs a heart
 	Gravity float64
 	Start   V
@@ -24,6 +25,9 @@ type Arena struct {
 	Solids  []Solid
 	Pads    []Pad
 	Spawns  []V
+	Zones   []Zone
+	Movers  []Mover
+	Treat   V // a fish lies there, unless it is zero
 }
 
 func box(kind string, x0, y0, z0, x1, y1, z1 float64) Solid {
@@ -44,19 +48,30 @@ func at(x, y, z float64) V { return V{X: x, Y: y, Z: z} }
 // Lights is how many times of day there are for every look.
 const Lights = 3
 
-var looks = []string{"garden", "roofs", "moon", "oak"}
+var looks = []string{"garden", "roofs", "moon", "oak", "kitchen", "laundry", "vet", "aquarium", "christmas"}
 
 var names = map[string][2][]string{
-	"garden": {{"Overgrown", "Forgotten", "Neighbour's", "Tangled", "Sleepy", "Muddy", "Secret"}, {"Garden", "Vegetable Patch", "Back Yard", "Allotment"}},
-	"roofs":  {{"Crooked", "Windy", "Neon", "Sleepless", "Slippery", "Upper"}, {"Rooftops", "Chimneys", "Skyline", "Gutters"}},
-	"moon":   {{"Quiet", "Dusty", "Far", "Hollow", "Cratered", "Silver"}, {"Moon", "Sea of Fluff", "Basin", "Landing Site"}},
-	"oak":    {{"Old", "Whispering", "Crackling", "Golden", "Lost", "Squirrelly"}, {"Oak", "Woods", "Clearing", "Acorn Hollow"}},
+	"garden":    {{"Overgrown", "Forgotten", "Neighbour's", "Tangled", "Sleepy", "Muddy", "Secret"}, {"Garden", "Vegetable Patch", "Back Yard", "Allotment"}},
+	"roofs":     {{"Crooked", "Windy", "Neon", "Sleepless", "Slippery", "Upper"}, {"Rooftops", "Chimneys", "Skyline", "Gutters"}},
+	"moon":      {{"Quiet", "Dusty", "Far", "Hollow", "Cratered", "Silver"}, {"Moon", "Sea of Fluff", "Basin", "Landing Site"}},
+	"oak":       {{"Old", "Whispering", "Crackling", "Golden", "Lost", "Squirrelly"}, {"Oak", "Woods", "Clearing", "Acorn Hollow"}},
+	"kitchen":   {{"Greasy", "Sizzling", "Spotless", "Midnight", "Sticky", "Crumby"}, {"Kitchen", "Counter", "Hob", "Breakfast Bar"}},
+	"laundry":   {{"Damp", "Rumbling", "Soapy", "Steamy", "Lint-Filled", "Spinning"}, {"Laundry Room", "Wash House", "Utility Room", "Drying Room"}},
+	"vet":       {{"Dreaded", "Spotless", "Echoing", "Late-Night", "Waiting", "Squeaky"}, {"Vet", "Animal Clinic", "Surgery", "Waiting Room"}},
+	"aquarium":  {{"Deep", "Murky", "Glittering", "Drifting", "Sunken", "Bubbling"}, {"Aquarium", "Fish Tank", "Lagoon", "Reef"}},
+	"christmas": {{"Merry", "Snowed-In", "Twinkling", "Cosy", "Gingerbread", "Silent"}, {"Living Room", "Christmas Eve", "Toy Room", "Fireside"}},
 }
+
+// ceilings leaves out the places that have none. What they look like is in art/rooms.go.
+var ceilings = map[string]float64{"vet": 16, "laundry": 31, "aquarium": 31}
 
 // Make thinks up a new place. Whatever comes out was checked: see flaw.
 func Make(look string, rnd *rand.Rand) *Arena {
 	for {
-		m := &maker{Arena: &Arena{Look: look, Light: rnd.IntN(Lights), Seed: rnd.IntN(1 << 20), Gravity: 24}, Rand: rnd}
+		m := &maker{Arena: &Arena{Look: look, Light: rnd.IntN(Lights), Seed: rnd.IntN(1 << 20), Gravity: 24, Top: 38}, Rand: rnd}
+		if t, ok := ceilings[look]; ok {
+			m.Top = t
+		}
 		n := names[look]
 		m.Name = fmt.Sprintf("The %s %s", n[0][rnd.IntN(len(n[0]))], n[1][rnd.IntN(len(n[1]))])
 		switch look {
@@ -66,10 +81,21 @@ func Make(look string, rnd *rand.Rand) *Arena {
 			m.roofs()
 		case "moon":
 			m.moon()
+		case "kitchen":
+			m.kitchen()
+		case "laundry":
+			m.laundry()
+		case "vet":
+			m.vet()
+		case "aquarium":
+			m.aquarium()
+		case "christmas":
+			m.christmas()
 		default:
 			m.oak()
 		}
 		if m.places() && m.flaw() == "" {
+			m.finish()
 			return m.Arena
 		}
 	}
@@ -86,7 +112,9 @@ func Porch() *Arena {
 type maker struct {
 	*Arena
 	*rand.Rand
-	keep []Solid // where nothing may be put, although nothing is there
+	keep  []Solid // where nothing may be put, although nothing is there
+	lanes []Solid // and where nobody may begin
+	late  []late
 }
 
 func (m *maker) from(a, b float64) float64 { return a + (b-a)*m.Float64() }
@@ -417,6 +445,11 @@ func (m *maker) clear(p V, r float64) bool {
 			}
 		}
 	}
+	for _, s := range m.lanes {
+		if gap, _ := s.apart(p.X, p.Z, r); gap < 0 {
+			return false
+		}
+	}
 	for _, d := range m.Pads {
 		if d.Pos.Sub(p).Flat().Len() < d.R+r {
 			return false
@@ -460,9 +493,9 @@ func (m *maker) places() bool {
 			up = 11.5
 		}
 		push := V{Y: up}
-		if m.IntN(2) == 0 || m.Void { // towards the middle, or the next roof
+		if hop := m.Look == "roofs"; m.Look != "kitchen" && (m.IntN(2) == 0 || hop) { // towards the middle, or the next roof
 			to := p.Flat().Mul(-1).Unit()
-			if m.Void {
+			if hop {
 				to = V{X: 1}
 				if m.IntN(2) == 0 {
 					to = V{Z: 1}
@@ -519,7 +552,7 @@ func (a *Arena) flaw() string {
 	}
 	for i, s := range a.Solids { // a gap that is only just too narrow would be a trap
 		for _, o := range a.Solids[i+1:] {
-			if s.Max.Y <= o.Min.Y || o.Max.Y <= s.Min.Y || s.Kind == "roof" || o.Kind == "roof" {
+			if s.Moves || o.Moves || s.Min.Y > overhead || o.Min.Y > overhead || s.Max.Y <= o.Min.Y || o.Max.Y <= s.Min.Y || s.Kind == "roof" || o.Kind == "roof" {
 				continue
 			}
 			if gap := between(s, o); gap > 0.01 && gap < 1.2 {

@@ -16,6 +16,8 @@ func run(t *testing.T, mood int, seed uint64, perks Perks) *Game {
 	long := 25.0 * 60
 	if mood == 0 { // nothing has to end there
 		long = 8 * 60
+	} else if perks[0] > 0 && perks[PerkFeral] == 0 { // the old perks get it far, but not on and on
+		long = 35 * 60
 	}
 	for g.Phase != Lost && g.Time < long {
 		g.Step(b.Play(g))

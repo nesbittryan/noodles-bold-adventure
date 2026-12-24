@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Noodles Bold Adventure</title>
-<meta name="claude:search" content="An endless first-person survival shooter starring Noodle the cat. Run and pounce through generated gardens, city rooftops, moons and old woods, and shoo out squirrels, pigeons, hedgehogs and robot vacuums with hairballs, yarn and a shoulder laser. Collect experience to pick weapons and upgrades, and keep golden treats between runs for permanent perks. 3D game, FPS, roguelike, boss fight, upgrades.">
+<meta name="claude:search" content="An endless first-person survival shooter starring Noodle the cat. Run and pounce through generated gardens, city rooftops, moons, old woods, kitchens, laundry rooms, vets, aquariums and a living room at Christmas, and shoo out squirrels, pigeons, hedgehogs and robot vacuums with hairballs, yarn and a shoulder laser. Collect experience to pick weapons and upgrades, and keep golden treats between runs for permanent perks. 3D game, FPS, roguelike, boss fight, upgrades.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 @font-face { font-family: Chakra; src: url(data:font/woff2;base64,{{FONT}}) format("woff2"); font-weight: 400 500; }
@@ -231,7 +231,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <div class="slide"><label for="skipmap">Map</label><input id="skipmap" type="range" min="1" max="30" step="1" value="1"><output></output></div>
   <div class="slide"><label for="skiptime">Time so far</label><input id="skiptime" type="range" min="0" max="1800" step="10" value="0"><output></output></div>
   <div class="slide"><label for="skippicks">Extra levels</label><input id="skippicks" type="range" min="0" max="30" step="1" value="0"><output></output></div>
-  <div><p class="label">Where?</p><div id="skiplook" class="pick"><button data-v="" aria-pressed="true">Any</button><button data-v="garden">Garden</button><button data-v="roofs">Roofs</button><button data-v="moon">Moon</button><button data-v="oak">Woods</button></div></div>
+  <div><p class="label">Where?</p><div id="skiplook" class="pick"><button data-v="" aria-pressed="true">Any</button><button data-v="garden">Garden</button><button data-v="roofs">Roofs</button><button data-v="moon">Moon</button><button data-v="oak">Woods</button><button data-v="kitchen">Kitchen</button><button data-v="laundry">Laundry</button><button data-v="vet">Vet</button><button data-v="aquarium">Aquarium</button><button data-v="christmas">Christmas</button></div></div>
   <div><p class="label">Levels and upgrades from before?</p><div id="skipups" class="pick"><button data-v="yes" aria-pressed="true">Yes, random ones</button><button data-v="no">None</button></div></div>
   <p class="label">More time means more and tougher enemies. A run with cheats does not count as your best.</p>
   <div class="row"><button id="skip" class="big">Start here</button><button id="uncheat" class="small">Done</button></div>

@@ -7,7 +7,8 @@ import (
 )
 
 // Every kind of place has a boss of its own. The thief goes wherever it likes, but does not turn up as often.
-var lairs = map[string]FoeKind{"garden": Sprinkler, "roofs": Queen, "moon": Mothership, "oak": Owl}
+var lairs = map[string]FoeKind{"garden": Sprinkler, "roofs": Queen, "moon": Mothership, "oak": Owl,
+	"kitchen": Toaster, "laundry": SockMonster, "vet": Collar, "aquarium": Octopus, "christmas": Nutcracker}
 
 // Hides says whether there is a boss in the place that comes after n others.
 func Hides(n int) bool { return n%3 == 2 }
@@ -31,7 +32,7 @@ func Lair(k FoeKind) string {
 }
 
 // Boss says whether this is one of the big ones.
-func (k FoeKind) Boss() bool { return k >= Thief }
+func (k FoeKind) Boss() bool { return k >= Thief && k < Sock }
 
 // flies says whether nothing pulls it down just now.
 func (f *Foe) flies() bool {
@@ -76,11 +77,16 @@ const (
 
 // helpers is who comes when a boss gets crosser, the first and the second time.
 var helpers = map[FoeKind][2][]FoeKind{
-	Thief:      {{Squirrel, Squirrel, Hedgehog}, {Pigeon, Pigeon, Squirrel, Hedgehog}},
-	Sprinkler:  {{Hedgehog, Hedgehog}, {Hedgehog, Hedgehog, Squirrel, Squirrel}},
-	Queen:      {{Pigeon, Pigeon, Pigeon}, {Pigeon, Pigeon, Pigeon, Pigeon, Pigeon}},
-	Mothership: {{Vacuum}, {Vacuum, Vacuum}},
-	Owl:        {{Squirrel, Squirrel, Pigeon}, {Squirrel, Squirrel, Hedgehog, Hedgehog}},
+	Thief:       {{Squirrel, Squirrel, Hedgehog}, {Pigeon, Pigeon, Squirrel, Hedgehog}},
+	Sprinkler:   {{Hedgehog, Hedgehog}, {Hedgehog, Hedgehog, Squirrel, Squirrel}},
+	Queen:       {{Pigeon, Pigeon, Pigeon}, {Pigeon, Pigeon, Pigeon, Pigeon, Pigeon}},
+	Mothership:  {{Vacuum}, {Vacuum, Vacuum}},
+	Owl:         {{Squirrel, Squirrel, Pigeon}, {Squirrel, Squirrel, Hedgehog, Hedgehog}},
+	Toaster:     {{Squirrel, Hedgehog}, {Squirrel, Squirrel, Hedgehog, Hedgehog}},
+	SockMonster: {{Sock, Sock}, {Sock, Sock, Sock}},
+	Collar:      {{Squirrel, Squirrel}, {Pigeon, Pigeon, Hedgehog}},
+	Octopus:     {{Pigeon, Pigeon}, {Pigeon, Pigeon, Hedgehog, Hedgehog}},
+	Nutcracker:  {{Squirrel, Squirrel}, {Squirrel, Squirrel, Squirrel, Hedgehog}},
 }
 
 // boss decides what a big one does next. It says which way it looks, and how fast it turns.
@@ -107,6 +113,7 @@ func (g *Game) boss(f *Foe, flat V, far, speed, face float64) (float64, float64)
 		}
 		g.say(Event{Kind: Arrive, At: f.Mid(), Foe: f.Kind})
 	}
+	g.unstick(f, far)
 	switch f.Kind {
 	case Sprinkler:
 		return g.sprinkler(f, far, face)
@@ -116,8 +123,52 @@ func (g *Game) boss(f *Foe, flat V, far, speed, face float64) (float64, float64)
 		return g.mothership(f, flat, far, speed, face)
 	case Owl:
 		return g.owl(f, flat, far, speed, face)
+	case Toaster:
+		return g.toaster(f, flat, far, speed, face)
+	case SockMonster:
+		return g.sockMonster(f, flat, far, speed, face)
+	case Collar:
+		return g.collar(f, flat, far, speed, face)
+	case Octopus:
+		return g.octopus(f, flat, far, speed, face)
+	case Nutcracker:
+		return g.nutcracker(f, flat, far, speed, face)
 	}
 	return g.thief(f, flat, far, speed, face)
+}
+
+// shove squeezes the cat out from under a boss, or it would see nothing but the inside of it.
+func (g *Game) shove() {
+	p := &g.P
+	for _, f := range g.Foes {
+		d := p.Pos.Sub(f.Pos)
+		if !f.Kind.Boss() || f.HP <= 0 || f.Mode == Under || p.Dash > 0 || d.Y < -p.H || d.Y > f.R*2 || d.Flat().Len() > f.R+0.3 {
+			continue
+		}
+		way := d.Flat().Unit()
+		if d.Flat().Len() < 0.05 {
+			way = vec.Dir(f.Yaw, 0)
+		}
+		p.Vel = p.Vel.Add(way.Mul(130 * Tick))
+	}
+}
+
+// unstick lets a big one come in somewhere else, when it does not get to the cat for a long time.
+func (g *Game) unstick(f *Foe, far float64) {
+	if f.stuck += Tick; f.Kind == Sprinkler || f.stuck < 5 {
+		return
+	}
+	still := f.Pos.Sub(f.last).Flat().Len() < 1.5 && !g.Arena.Sees(f.Mid(), g.P.Pos.Up(0.7)) && far > 4
+	f.stuck, f.last = 0, f.Pos
+	if still && f.Mode == Walk {
+		g.say(Event{Kind: Puff, At: f.Mid(), N: -1})
+		f.Pos, f.Vel = g.away(), V{}
+		if f.flies() {
+			f.Pos.Y += 5
+		}
+		f.last = f.Pos
+		g.say(Event{Kind: Arrive, At: f.Mid(), Foe: f.Kind})
+	}
 }
 
 // plan picks what to do next, but not the same thing twice unless there is nothing else.
@@ -480,11 +531,7 @@ func (g *Game) mothership(f *Foe, flat V, far, speed, face float64) (float64, fl
 		}
 		f.Vel = f.Vel.To(want, math.Min(1, 4*Tick))
 		if pull := 1 - far/17; pull > 0 && sees && p.Dash <= 0 {
-			k := 3.2 // as much as whatever slows the cat down, see movePlayer
-			if p.Ground {
-				k = 16
-			}
-			p.Vel = p.Vel.Sub(flat.Unit().Mul(8.5 * pull * k * Tick))
+			p.Vel = p.Vel.Sub(flat.Unit().Mul(8.5 * pull * p.grip() * Tick))
 			f.Threw = 0.1
 		}
 		for _, s := range g.Shots { // and everything else
@@ -575,5 +622,9 @@ func (g *Game) night() {
 			want = 1
 		}
 	}
-	g.Dark += (want - g.Dark) * math.Min(1, 3.5*Tick)
+	k := 3.5
+	if g.Dark > want { // or there is ink in its eyes
+		k = 1.3
+	}
+	g.Dark += (want - g.Dark) * math.Min(1, k*Tick)
 }

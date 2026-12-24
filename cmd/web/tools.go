@@ -63,6 +63,18 @@ func (a *app) tools() {
 	add("foe", func(x []js.Value) any { // somebody to look at, so far ahead
 		d := game.V{X: math.Sin(a.yaw), Z: -math.Cos(a.yaw)}.Mul(x[1].Float())
 		a.g.Pose(game.FoeKind(x[0].Int()), a.g.P.Pos.Add(d), game.Mode(x[2].Int()))
+		if f := a.g.Foes[len(a.g.Foes)-1]; len(x) > 3 { // not just to look at
+			f.For, f.Wait = 0, x[3].Float()
+		}
+		return nil
+	})
+	add("face", func([]js.Value) any { // look the boss in the eye
+		for _, f := range a.g.Foes {
+			if f.Kind.Boss() {
+				d := f.Pos.Sub(a.g.P.Pos)
+				a.yaw, a.pitch = vec.Yaw(d), -0.02
+			}
+		}
 		return nil
 	})
 	add("orb", func(x []js.Value) any { // some experience, so far ahead and to the side

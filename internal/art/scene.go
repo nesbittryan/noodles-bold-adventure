@@ -101,7 +101,8 @@ func (s *Scene) Tell(e game.Event) {
 		}
 	case game.Puff:
 		if e.N < 0 && e.Missile > game.Acorn {
-			c := [...]Color{game.Water: 0x8fdcff, game.Bird: 0xd4cff0, game.Feather: 0xf0e4c4, game.Fluff: 0xa9a4b8}[e.Missile]
+			c := [...]Color{game.Water: 0x8fdcff, game.Bird: 0xd4cff0, game.Feather: 0xf0e4c4, game.Fluff: 0xa9a4b8, game.Toast: 0xff7a2a, game.Flame: 0xff7a2a, game.Stinker: 0xb8f06a, game.Woof: 0xffe08a, game.Returned: 0xffffff,
+				game.Tentacle: 0xffa8c4, game.Ink: 0x4a2f7a, game.Nut: 0xb07a48, game.Shell: 0x8a5a32}[e.Missile]
 			s.burst(at, 7, 4, 0.08, 0.4, 6, Cloth, Ball, c, 0xffffff)
 		} else if e.N < 0 {
 			s.burst(at, 6, 4, 0.07, 0.4, 12, Bark, Ball, 0xd99a4a, 0x6f4526)
@@ -166,6 +167,9 @@ func (s *Scene) Tell(e game.Event) {
 		if e.Foe.Boss() {
 			s.Shake = 0.7
 		}
+	case game.Limb: // an arm drops off, and is gone
+		s.burst(at, 26, 7, 0.22, 0.8, 9, Fur, Ball, 0xc4508a, 0xffa8c4)
+		s.flashes = append(s.flashes, flash{at: at, r: 2.4, color: 0xffa8c4, end: 0.35, ring: true})
 	case game.Squeak:
 		s.burst(at, 10, 4, 0.08, 0.4, 5, Lit, Ball, 0xffe26a, 0xff9ac0)
 		s.flashes = append(s.flashes, flash{at: at, r: 2.5, color: 0xffe26a, end: 0.4, ring: true})
@@ -178,7 +182,7 @@ func (s *Scene) Tell(e game.Event) {
 	}
 }
 
-var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a, 0x3fa35a, 0x8b93b8, 0x545b75, 0x7a5a3e}
+var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a, 0x3fa35a, 0x8b93b8, 0x545b75, 0x7a5a3e, 0xd8e0ec, 0x7a6aa8, 0xc98a4a, 0xc4508a, 0xc92f3a, 0xe8483f}
 
 // jet is what comes out of the spray bottle.
 func (s *Scene) jet(at, way V) {
@@ -210,7 +214,7 @@ func (s *Scene) splash(at V, wide float64) {
 
 // dust rolls away in all directions from where a paw came down. Along is how fast it is carried with the cat.
 func (s *Scene) dust(at, along V, look string) {
-	c := map[string]Color{"garden": 0xb59a6a, "roofs": 0xa79cc4, "moon": 0xd4d5e6, "oak": 0xb07a4a}[look]
+	c := map[string]Color{"garden": 0xb59a6a, "roofs": 0xa79cc4, "moon": 0xd4d5e6, "oak": 0xb07a4a, "kitchen": 0xe4d8c8, "laundry": 0xc8dce4, "vet": 0xdce8e4, "aquarium": 0xf0dca8, "christmas": 0xc09070}[look]
 	for i := range 150 {
 		a := (float64(i) + s.rnd()) / 150 * 2 * math.Pi
 		d := v(math.Cos(a), 0, math.Sin(a))
@@ -281,10 +285,17 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 	for _, u := range g.Pickups {
 		pickup(p, u, t)
 	}
+	for i, o := range g.Arena.Solids { // the furniture that moves
+		if o.Moves {
+			solid(p.Inked(0.03), g.Arena, o, i)
+		}
+	}
+	zones(p, g, t)
+	air(p, g.Arena, t)
 	flap(p, g, t)
 	s.company(p, g, t)
 	for _, d := range g.Arena.Pads { // light rising from what throws you up
-		c := map[string]Color{"garden": 0xffe28a, "oak": 0xc49aff, "roofs": 0x59f0e0, "moon": 0x6fd8ff}[look]
+		c := map[string]Color{"garden": 0xffe28a, "oak": 0xc49aff, "roofs": 0x59f0e0, "moon": 0x6fd8ff, "kitchen": 0xffe26a, "laundry": 0x8fd8ff, "vet": 0x7fe8c8, "aquarium": 0x8ff0ff, "christmas": 0xffd84a}[look]
 		for i := range 3 {
 			k := math.Mod(t*0.9+float64(i)/3, 1)
 			q := p.Of(Lit)
@@ -396,6 +407,9 @@ const orbColor = Color(0x7dffb0)
 
 func (s *Scene) shot(p Pen, o *game.Shot, t float64) {
 	if o.Ring {
+		if o.R < 0.4 { // the second wave, which has yet to begin
+			return
+		}
 		k := math.Min(1, (o.Life-o.Age)*2)
 		p.Of(Lit).At(o.Pos.X, o.Pos.Y+0.22, o.Pos.Z).Ring(0, 0, 0, o.R, 0.16+0.5*k/math.Sqrt(o.R), 0xffb04a)
 		p.Of(Lit).At(o.Pos.X, o.Pos.Y+0.12, o.Pos.Z).Ring(0, 0, 0, o.R-0.35, 0.5*k/math.Sqrt(o.R), 0xff6a3a)
