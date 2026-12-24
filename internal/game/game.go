@@ -265,6 +265,7 @@ type Game struct {
 	N        int     // how many places there were before this one
 	Here     float64 // how long the cat has been in it
 	Ready    bool    // the flap is open
+	Out      int     // how many have been shooed out of this place
 	Boss     bool    // somebody big has yet to be beaten here
 	Who      FoeKind // and this is who
 	Dark     float64 // how far the owl has put out the light, up to 1
@@ -333,7 +334,7 @@ func (g *Game) someplace() *Arena {
 
 // Enter puts the cat into a place.
 func (g *Game) Enter(a *Arena) {
-	g.Arena, g.Here, g.Ready, g.budget, g.next = a, 0, false, 4, 1.5
+	g.Arena, g.Here, g.Ready, g.Out, g.budget, g.next = a, 0, false, 0, 4, 1.5
 	g.Boss, g.Who, g.Dark = Hides(g.N), BossIn(g.N, a.Look), 0
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
@@ -417,7 +418,7 @@ func (g *Game) Step(in Input) {
 	if g.ComboFor -= Tick; g.ComboFor <= 0 {
 		g.Combo = 0
 	}
-	if !g.Ready && !g.Boss && g.Here > flapAfter {
+	if !g.Ready && g.Left() == 0 {
 		g.Ready = true
 		g.say(Event{Kind: Open, At: g.Arena.Flap})
 	}
@@ -434,12 +435,23 @@ func (g *Game) Take() []Event {
 }
 
 const (
-	flapAfter = 45.0 // how long it takes for the flap to open
 	bossAfter = 12.0 // how long a boss waits before it shows itself
+	placeFor  = 50.0 // how long it takes to get through a place, more or less
 )
 
-// Opens is how long it still takes for the flap to open.
-func (g *Game) Opens() float64 { return flapAfter - g.Here }
+// Quota is how many have to be shooed out of the place after n others before its flap opens, if there is no boss.
+func Quota(n int) int { return min(15+5*n, 80) }
+
+// Left is how many still have to go before the flap opens. Where a boss hides, only the boss counts.
+func (g *Game) Left() int {
+	switch {
+	case g.Boss:
+		return 1
+	case Hides(g.N):
+		return 0
+	}
+	return max(0, Quota(g.N)-g.Out)
+}
 
 // Threat is how bad it is by now. It starts at 0, and goes up by one every 34 seconds.
 func (g *Game) Threat() float64 { return g.Time / threatFor }

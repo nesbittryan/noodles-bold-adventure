@@ -90,7 +90,7 @@ func (a *app) tools() {
 		return nil
 	})
 	add("mice", func(x []js.Value) any { a.g.P.Mice = x[0].Float(); return nil })
-	add("open", func([]js.Value) any { a.g.Here, a.g.Boss = 1000, false; return nil }) // the flap
+	add("open", func([]js.Value) any { a.g.Out, a.g.Boss = 1000, false; return nil }) // the flap
 	add("flap", func([]js.Value) any { f := a.g.Arena.Flap; return []any{f.X, f.Y, f.Z} })
 	add("nap", func([]js.Value) any { a.g.P.Hearts = 0; a.g.Nap(); return nil })
 	add("gun", func(x []js.Value) any { a.g.P.Gun = game.Gun(x[0].Int()); return nil })

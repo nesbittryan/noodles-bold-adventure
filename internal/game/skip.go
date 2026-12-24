@@ -12,7 +12,7 @@ type Skip struct {
 }
 
 // After is about how long it takes to get through so many places, for somebody who never hangs about.
-func After(n int) float64 { return float64(n) * (flapAfter + 5) }
+func After(n int) float64 { return float64(n) * placeFor }
 
 // LevelAt is about which level somebody has after so many seconds.
 func LevelAt(time float64) int { return 1 + int(0.13*math.Pow(time, 0.75)) }

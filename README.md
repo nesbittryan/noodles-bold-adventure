@@ -43,8 +43,8 @@ The same list is in the game, under Settings and in the pause menu.
 ## How it works
 
 - They keep coming, and more of them, and tougher ones, the longer you last. A run ends when the hearts run out.
-- Every place is made up on the spot. After 45 seconds its cat flap opens (blue on the radar). Going through brings you somewhere new, and you pick an upgrade on the way. Or stay a little longer.
-- A boss hides in every third place, and the flap only opens once it has been shooed out. Every kind of place has its own, and the Thief takes over every twelfth place, wherever that is.
+- Every place is made up on the spot. Its cat flap opens once you have shooed enough of them out: 15 on the first map, five more on every map after that, and never more than 80. The count is on the screen, and the open flap is blue on the radar. Going through brings you somewhere new, and you pick an upgrade on the way. Or stay a little longer.
+- A boss hides in every third place, and there the flap opens as soon as it has been shooed out, however many others there are. Every kind of place has its own, and the Thief takes over every twelfth place, wherever that is.
 - Everybody you shoo out leaves orbs of experience, which slowly drift to you from anywhere. Every level lets you pick one of three things: a new weapon, the next step for one you have, or something for Noodle. The game waits while you pick, and what is still on its way when you leave a place is not lost.
 - Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating a boss (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
 - **Start where?** Once you have reached map 5, 10, 15 and so on, a run can start there, with the level and upgrades that are usual by then. The upgrades are picked at random.

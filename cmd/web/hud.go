@@ -112,7 +112,7 @@ func (a *app) hud(dt float64) {
 	html("level", "Level "+strconv.Itoa(g.Level))
 	set("#xp b", "transform", "scaleX("+strconv.FormatFloat(float64(g.XP)/float64(g.Need()), 'f', 2, 64)+")")
 	html("money", treat+strconv.Itoa(int(g.Treats)))
-	left := "The flap opens in " + clock(math.Max(0, g.Opens()))
+	left := fmt.Sprintf("Shoo out %d more to open the flap", g.Left())
 	switch {
 	case g.Ready:
 		left = "The flap is open"
