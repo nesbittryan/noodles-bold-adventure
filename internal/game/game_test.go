@@ -980,3 +980,37 @@ func TestFallingCostsOneHeart(t *testing.T) {
 		t.Errorf("%d hearts of %d, at %v", g.P.Hearts, was, g.P.Pos)
 	}
 }
+
+// The flap opens for how many have been shooed out, and not for waiting.
+func TestFlap(t *testing.T) {
+	g := empty()
+	g.N, g.Boss = 1, false
+	g.P.Hearts = 1000
+	for range int(60 / Tick) {
+		g.Foes = nil
+		g.Step(Input{})
+	}
+	if g.Ready || g.Left() != 20 {
+		t.Fatalf("waiting opens the flap, with %d left", g.Left())
+	}
+	for i := range 20 {
+		if g.Ready {
+			t.Fatalf("it opens after %d", i)
+		}
+		g.addFoe(Squirrel, V{X: 15}).HP = 0
+		g.Step(Input{})
+	}
+	if !g.Ready {
+		t.Error("the flap stays shut")
+	}
+	g.N, g.Boss, g.Ready, g.Out = 2, true, false, 200
+	g.Step(Input{})
+	if g.Ready {
+		t.Error("it opens in spite of the boss")
+	}
+	g.Boss = false
+	g.Step(Input{})
+	if !g.Ready {
+		t.Error("it stays shut when the boss is gone")
+	}
+}

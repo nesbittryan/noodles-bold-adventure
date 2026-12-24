@@ -200,6 +200,7 @@ func (g *Game) tidy() {
 			g.say(Event{Kind: Beaten, At: f.Mid(), Foe: f.Kind})
 		}
 		g.Shooed++
+		g.Out++
 		g.Combo++
 		g.ComboFor = 3.2
 		g.Best = max(g.Best, g.Combo)
