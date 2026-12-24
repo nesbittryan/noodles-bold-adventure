@@ -90,7 +90,7 @@ func Foe(p Pen, f *game.Foe, look string, t float64) {
 	if f.Age < 0 {
 		return
 	}
-	space := look == "moon"
+	space := look == "moon" || look == "aquarium"
 	switch f.Kind {
 	case game.Squirrel:
 		squirrel(p, f, 0xa8713c, 0xd09a5e, 0x6b4526, false, t)
@@ -119,6 +119,18 @@ func Foe(p Pen, f *game.Foe, look string, t float64) {
 		mothership(p, f, t)
 	case game.Owl:
 		owl(p, f, t)
+	case game.Toaster:
+		toaster(p, f, t)
+	case game.SockMonster:
+		sockMonster(p, f, t)
+	case game.Collar:
+		collar(p, f, t)
+	case game.Octopus:
+		octopus(p, f, t)
+	case game.Nutcracker:
+		nutcracker(p, f, t)
+	case game.Sock:
+		stray(p, f, t)
 	}
 }
 

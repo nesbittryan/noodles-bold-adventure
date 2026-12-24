@@ -31,7 +31,7 @@ func newSpeaker() *speaker {
 
 // compose writes the music in the background, a piece at a time.
 func (s *speaker) compose() {
-	for _, name := range []string{"title", "garden", "roofs", "moon", "oak"} {
+	for _, name := range []string{"title", "garden", "roofs", "moon", "oak", "kitchen", "laundry", "vet", "aquarium", "christmas"} {
 		s.raw["song "+name] = synth.Song(name)
 		if name == s.song {
 			s.start()

@@ -125,3 +125,16 @@ func TestBossIn(t *testing.T) {
 		t.Error("the wrong ones are there")
 	}
 }
+
+// Nobody has to sit inside a boss.
+func TestShove(t *testing.T) {
+	g := empty()
+	f := g.addFoe(Toaster, g.P.Pos.Add(V{X: 0.1}))
+	f.Mode, f.For = Rest, 9
+	for range 120 {
+		g.Step(Input{})
+	}
+	if far := g.P.Pos.Sub(f.Pos).Flat().Len(); far < f.R {
+		t.Errorf("the cat is still %.2f from the middle of it", far)
+	}
+}

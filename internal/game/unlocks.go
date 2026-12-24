@@ -99,19 +99,26 @@ func FoeID(k FoeKind) string { return fmt.Sprintf("foe%d", k) }
 
 // habits is what is good to know about each of them.
 var habits = [...]struct{ Does, Tip string }{
-	Squirrel:   {"Lifts an acorn over its head, then throws it at where you are going.", "Change direction when the acorn goes up."},
-	Pigeon:     {"Hangs still in the air for a moment, then swoops down at you.", "Pounce aside when it stops moving."},
-	Hedgehog:   {"Curls up, then rolls at you. Curled up, it takes 65% less damage.", "Let it roll into something, and hit it while it rests."},
-	Vacuum:     {"Never stops, and pulls you in when you are close.", "Keep away, and use the big weapons."},
-	Thief:      {"Throws fans and rings of acorns, charges, and stomps on the ground.", "Jump over the wave of a stomp. When it charges into something it is stunned, and takes 60% more damage."},
-	Sprinkler:  {"Sweeps jets of water round itself, and rains on you from above. Then it goes under, and comes up somewhere else.", "Jump over the jets. When it has just come up it is dizzy, and takes 60% more damage. Do not stand where the ground shakes."},
-	Queen:      {"Circles above you, sends her pigeons in formation, and dives.", "Pounce aside when she dives. Her beak gets stuck, and then she takes 60% more damage."},
-	Mothership: {"Pulls you in, and swallows your shots. While it does, it takes 50% less damage. It also blows out balls of fluff.", "Run away from the pull. Feed it a yarn ball or a mouse while it sucks, and it chokes for four seconds and takes 60% more damage."},
-	Owl:        {"Puts out the light, so that you only see his eyes, and swoops down without a sound.", "Look for the eyes, and pounce aside. A burning chopstick dazzles him, and then he takes 60% more damage."},
+	Squirrel:    {"Lifts an acorn over its head, then throws it at where you are going.", "Change direction when the acorn goes up."},
+	Pigeon:      {"Hangs still in the air for a moment, then swoops down at you.", "Pounce aside when it stops moving."},
+	Hedgehog:    {"Curls up, then rolls at you. Curled up, it takes 65% less damage.", "Let it roll into something, and hit it while it rests."},
+	Vacuum:      {"Never stops, and pulls you in when you are close.", "Keep away, and use the big weapons."},
+	Thief:       {"Throws fans and rings of acorns, charges, and stomps on the ground.", "Jump over the wave of a stomp. When it charges into something it is stunned, and takes 60% more damage."},
+	Sprinkler:   {"Sweeps jets of water round itself, and rains on you from above. Then it goes under, and comes up somewhere else.", "Jump over the jets. When it has just come up it is dizzy, and takes 60% more damage. Do not stand where the ground shakes."},
+	Queen:       {"Circles above you, sends her pigeons in formation, and dives.", "Pounce aside when she dives. Her beak gets stuck, and then she takes 60% more damage."},
+	Mothership:  {"Pulls you in, and swallows your shots. While it does, it takes 50% less damage. It also blows out balls of fluff.", "Run away from the pull. Feed it a yarn ball or a mouse while it sucks, and it chokes for four seconds and takes 60% more damage."},
+	Owl:         {"Puts out the light, so that you only see his eyes, and swoops down without a sound.", "Look for the eyes, and pounce aside. A burning chopstick dazzles him, and then he takes 60% more damage."},
+	Toaster:     {"Hops about, and throws burning toast that goes on burning on the floor. Slams its lever, which sends a wave along the counter.", "Jump over the wave. After a slam its lever is stuck, and it takes 60% more damage."},
+	SockMonster: {"Rolls from wall to wall and throws socks. It loses a sock for every bit of health, and those hop after you.", "Pounce out of its way while it rolls. When it stops it is dizzy, and takes 60% more damage."},
+	Collar:      {"A dog in a plastic cone. Shots from the front bounce off, and some of them come back at you. Barks, and runs at you.", "Get behind it: it is slow to turn round. Or let it run into something, and hit it from any side while it is stuck."},
+	Octopus:     {"Slaps the ground with one arm after the other, and squirts ink that makes everything dark.", "Get out of the shadow before the arm comes down. After the last slap its arms are tired, and it takes 60% more damage. It loses all eight, one by one."},
+	Nutcracker:  {"Marches at you with its jaws going, and fires walnuts that crack when they hit something.", "Run while it marches. Then its jaw gets stuck, and it takes 60% more damage."},
+	Sock:        {"Hops after you, and jumps when it is close.", "One hit or two will do. The Sock Monster makes more of them."},
 }
 
 // places is where that is, in words.
-var places = map[string]string{"garden": "in a garden", "roofs": "on the rooftops", "moon": "on the moon", "oak": "in the woods"}
+var places = map[string]string{"garden": "in a garden", "roofs": "on the rooftops", "moon": "on the moon", "oak": "in the woods",
+	"kitchen": "in the kitchen", "laundry": "in the laundry room", "vet": "at the vet", "aquarium": "in the aquarium", "christmas": "in the living room"}
 
 // FoeFile is what the wiki has to say about an animal.
 type FoeFile struct {
@@ -128,7 +135,9 @@ func FoeFiles() (out []FoeFile) {
 		if look := Lair(k); look != "" {
 			from = "On every third map, " + places[look]
 		}
-		if !k.Boss() {
+		if k == Sock {
+			from = "With the Sock Monster"
+		} else if !k.Boss() {
 			from = "From the start"
 			if s := int(math.Round(comers[k].from * threatFor)); s > 0 {
 				from = fmt.Sprintf("After %d:%02d", s/60, s%60)

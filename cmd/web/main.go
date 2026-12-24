@@ -763,7 +763,10 @@ func (a *app) tell(e game.Event) {
 				a.banner(name+"!", [...]string{game.Pigeon: "It hangs still before it swoops. Pounce aside", game.Hedgehog: "It curls up before it rolls. Get out of the way",
 					game.Vacuum: "It never stops, and it pulls you in. Keep away", game.Thief: "When it runs into something, it needs a moment. So do not stand still",
 					game.Sprinkler: "Jump over the water, and hit him when he has just come up", game.Queen: "Pounce aside when she dives. Her beak gets stuck",
-					game.Mothership: "Run from the pull, or feed it some yarn", game.Owl: "Look for his eyes in the dark. A burning chopstick dazzles him"}[e.Foe], 3)
+					game.Mothership: "Run from the pull, or feed it some yarn", game.Owl: "Look for his eyes in the dark. A burning chopstick dazzles him",
+					game.Toaster: "Keep off the burning toast. After a slam its lever is stuck", game.SockMonster: "Get out of the way when it rolls. It loses socks, and those hop",
+					game.Collar: "Shots from the front bounce off. Get behind it", game.Octopus: "Get out of the shadow before the arm comes down",
+					game.Nutcracker: "Run when it marches. After that its jaw is stuck", game.Sock: "It is what the monster is made of. One hit will do"}[e.Foe], 3)
 			}
 		}
 	case game.Open:
@@ -800,6 +803,8 @@ func (a *app) tell(e game.Event) {
 		here("call")
 	case game.Stun:
 		there("stun")
+	case game.Limb:
+		there("limb")
 	case game.Squeak:
 		there("squeak")
 	case game.Zap:
@@ -844,7 +849,10 @@ func (a *app) welcome() {
 		return
 	}
 	line := map[string]string{"garden": "They are after the treats. Shoo them out!", "roofs": "Mind the gaps. Falling costs a heart",
-		"moon": "Everything falls slowly up here. Aim where they will be", "oak": "They all live here, and they do not like visitors"}[a.g.Arena.Look]
+		"moon": "Everything falls slowly up here. Aim where they will be", "oak": "They all live here, and they do not like visitors",
+		"kitchen": "Stay off the rings when they glow, and do not fall into the sink", "laundry": "Bubbles carry you up, socks are soft, and dryers blow",
+		"vet": "Every door opens by itself. You never know who is behind it", "aquarium": "Everything floats down here. Jump as high as you like",
+		"christmas": "Climb the tree for a snack, and keep off the tracks"}[a.g.Arena.Look]
 	if a.g.Boss {
 		line = "Somebody is hiding here. Shoo out " + bossName(a.g.Who) + " to open the flap"
 	}

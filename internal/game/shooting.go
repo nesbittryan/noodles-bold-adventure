@@ -338,6 +338,9 @@ func (g *Game) moveShots() {
 			}
 			continue
 		}
+		if s.Foe && g.special(s) {
+			continue
+		}
 		if s.Ring { // jump over it
 			s.R += 13 * Tick
 			if d := p.Pos.Sub(s.Pos).Flat().Len(); math.Abs(d-s.R) < 0.5 && p.Pos.Y-s.Pos.Y < 0.55 {
@@ -356,6 +359,9 @@ func (g *Game) moveShots() {
 			c := p.Pos.Up(0.65)
 			if k := cross(s.Pos, way, c, 0.52+s.R); k >= 0 && k <= far && k < t+0.01 {
 				s.dead = true
+				if s.What == Ink {
+					g.Dark = math.Max(g.Dark, 0.85)
+				}
 				g.hurt(s.Pos.Sub(way.Mul(4)))
 				g.say(Event{Kind: Puff, At: s.Pos, N: -1, Missile: s.What})
 				continue
@@ -365,6 +371,10 @@ func (g *Game) moveShots() {
 			if s.Toy && !(f.Kind == Mothership && f.Mode == Rush) {
 				s.Pos = spot
 				g.sit(s)
+				continue
+			}
+			if s.Gun != Yarn && f.shields(way) {
+				g.back(s, spot)
 				continue
 			}
 			s.dead = true
@@ -397,6 +407,12 @@ func (g *Game) moveShots() {
 				s.Vel = s.Vel.Sub(face.Mul(1.8 * s.Vel.Dot(face)))
 				continue
 			}
+			if s.Foe && s.What != Acorn {
+				s.Pos = s.Pos.Add(way.Mul(math.Max(0, t-0.05)))
+				if g.strikes(s, face) {
+					continue
+				}
+			}
 			s.dead = true
 			g.say(Event{Kind: Puff, At: s.Pos.Add(way.Mul(t)), N: puffOf(s), Missile: s.What})
 			continue
@@ -418,8 +434,20 @@ func puffOf(s *Shot) int {
 func (g *Game) first(o, d V, r, far float64, not *Foe) (*Foe, float64) {
 	var best *Foe
 	for _, f := range g.Foes {
-		if k := cross(o, d, f.Mid(), f.R+r); f != not && f.there() && k >= 0 && k <= far {
-			best, far = f, k
+		if f == not || !f.there() {
+			continue
+		}
+		for _, high := range [3]float64{f.H * 0.5, f.R, f.H - f.R*0.7} { // the big ones are taller than they are wide
+			mid := f.Mid()
+			if f.Kind.Boss() {
+				mid = f.Pos.Up(high)
+			}
+			if k := cross(o, d, mid, f.R+r); k >= 0 && k <= far {
+				best, far = f, k
+			}
+			if !f.Kind.Boss() {
+				break
+			}
 		}
 	}
 	return best, far

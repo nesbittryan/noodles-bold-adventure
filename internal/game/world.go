@@ -13,6 +13,7 @@ type Solid struct {
 	Kind     string // what it looks like, see art/arenas.go
 	Min, Max V
 	Round    bool
+	Moves    bool // it does not stay where it is, see zones.go
 }
 
 func (s Solid) Mid() V          { return s.Min.To(s.Max, 0.5) }
@@ -129,7 +130,10 @@ func (a *Arena) blocked(x, z, y, r, h float64) bool {
 
 const nowhere = -99 // the height of a hole
 
-// Height is the highest thing to stand on at a spot, or nowhere.
+// overhead is what somebody can walk under.
+const overhead = 2
+
+// Height is the highest thing to stand on at a spot, or nowhere. It leaves out what moves, and what is up in the air.
 func (a *Arena) Height(x, z float64) float64 {
 	h := 0.0
 	if a.Void {
@@ -137,7 +141,7 @@ func (a *Arena) Height(x, z float64) float64 {
 	}
 	for i := range a.Solids {
 		s := &a.Solids[i]
-		if s.Max.Y > h {
+		if s.Max.Y > h && !s.Moves && s.Min.Y <= overhead {
 			if gap, _ := s.apart(x, z, 0); gap < 0 {
 				h = s.Max.Y
 			}

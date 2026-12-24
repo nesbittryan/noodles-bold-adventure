@@ -243,5 +243,48 @@ func missile(p Pen, o *game.Shot) {
 		w.Ball(o.R*0.6, o.R*0.3, 0, o.R*0.6, o.R*0.6, o.R*0.6, 0xa9a4b8)
 		w.Ball(-o.R*0.5, -o.R*0.3, o.R*0.3, o.R*0.65, o.R*0.65, o.R*0.65, 0x76728a)
 		p.Light(o.Pos, 0.8, 0xd0c4ff, 0.3)
+	case game.Toast:
+		w := q.Yaw(o.Age * 5).Pitch(o.Age * 8).Of(Wood)
+		w.Soft(0, 0, 0, 0.34, 0.34, 0.1, 0xb06a30)
+		w.Ink = 0
+		w.Soft(0, 0, 0, 0.26, 0.26, 0.115, 0xf0c080)
+		p.Light(o.Pos, 1.1, 0xff7a2a, 0.55)
+	case game.Flame:
+		k := math.Min(1, (o.Life-o.Age)*2)
+		b := q.Of(Lit)
+		b.Ink = 0
+		q.Of(Wood).Soft(0, 0.02, 0, 0.34, 0.07, 0.34, 0x3a2018)
+		b.Ring(0, 0, 0, 1.0, 0.1, 0xff5a2a)
+		for i := range 9 {
+			s, c := math.Sincos(float64(i)*0.7 + o.Age*0.5)
+			r := 0.75 * math.Sqrt(float64(i%3+1)/3)
+			b.Thorn(v(s*r, 0, c*r), v(s*r*0.8, (0.55+0.25*math.Sin(o.Age*19+float64(i)*2))*k, c*r*0.8), 0.19, []Color{0xffd84a, 0xff7a2a}[i%2])
+		}
+		p.Light(o.Pos.Up(0.3), 1.6, 0xff7a2a, 0.5*k)
+	case game.Stinker:
+		sock(q.Yaw(o.Age*9).Pitch(o.Age*6), 0.6, sockColors[int(math.Abs(o.Vel.X)*3)%len(sockColors)])
+		p.Light(o.Pos, 0.9, 0xb8f06a, 0.4)
+	case game.Woof: // it can be heard, and seen
+		b := face.Of(Lit).Pitch(math.Pi / 2)
+		b.Ink = 0
+		for i := range 3 {
+			b.Ring(0, float64(i)*0.3, 0, o.R*(1.2-0.3*float64(i)), 0.3, []Color{0xffffff, 0xffe08a, 0xffb04a}[i])
+		}
+		p.Light(o.Pos, 1, 0xffd84a, 0.35)
+	case game.Returned:
+		q.Of(Wool).Ball(0, 0, 0, o.R, o.R, o.R, hairs[o.Gun])
+		p.Light(o.Pos, 0.9, 0xff5a4a, 0.55)
+	case game.Tentacle:
+		tentacle(p, o)
+	case game.Ink:
+		q.Of(Glass).Ball(0, 0, 0, o.R, o.R*0.85, o.R, 0x2a1a4a)
+		q.Of(Glass).Ball(0.1, 0.18, 0.05, o.R*0.6, o.R*0.5, o.R*0.6, 0x4a2f7a)
+		p.Light(o.Pos, 0.9, 0x9a6aff, 0.5)
+	case game.Nut:
+		q.Yaw(o.Age*9).Pitch(o.Age*7).Of(Bark).Ball(0, 0, 0, o.R, o.R, o.R*1.15, 0xb07a48)
+		p.Light(o.Pos, 0.9, 0xff8a3a, 0.5)
+	case game.Shell:
+		q.Yaw(o.Age*12).Pitch(o.Age*9).Of(Bark).Soft(0, 0, 0, 0.17, 0.06, 0.13, 0x8a5a32)
+		p.Light(o.Pos, 0.5, 0xff8a3a, 0.4)
 	}
 }

@@ -18,6 +18,12 @@ const (
 	Queen
 	Mothership
 	Owl
+	Toaster
+	SockMonster
+	Collar // the dog in the cone
+	Octopus
+	Nutcracker
+	Sock // one that the sock monster lost. This is not a boss
 )
 
 var facts = [...]struct {
@@ -35,6 +41,12 @@ var facts = [...]struct {
 	{"The Pigeon Queen", 620, 1.4, 2.2, 8.5, 2500},
 	{"The Mothership", 750, 2.0, 1.5, 6, 2500},
 	{"Grandfather Owl", 650, 1.4, 2.7, 7.5, 2500},
+	{"The Toaster", 620, 1.4, 2.2, 6.5, 2500},
+	{"The Sock Monster", 700, 1.6, 2.8, 5.4, 2500},
+	{"The Cone", 560, 1.4, 2.3, 6, 2500},
+	{"The Octopus", 760, 1.8, 2.6, 4.6, 2500},
+	{"The Nutcracker", 720, 1.2, 3.6, 4.8, 2500},
+	{"Stray sock", 26, 0.5, 0.9, 7.6, 60},
 }
 
 type Mode int
@@ -70,6 +82,7 @@ type Foe struct {
 	turn  float64
 	Part  int     // how cross a boss is: 0, 1 or 2
 	Plan  int     // what a boss will do next
+	Lost  int     // how many socks, or arms, are gone
 	Spin  float64 // where the jets of the sprinkler point
 	stuck float64
 	tries int
@@ -132,6 +145,14 @@ func (g *Game) hit(f *Foe, much float64, at, push V) {
 	}
 	if f.Kind.Boss() && f.Mode == Rest {
 		much *= 1.6
+	}
+	way := push // where it comes from
+	if way.Flat().Len() < 0.01 {
+		way = f.Pos.Sub(g.P.Pos)
+	}
+	if f.shields(way) {
+		much *= 0.15
+		g.say(Event{Kind: Block, At: at, Foe: f.Kind})
 	}
 	if f.Kind == Mothership && f.Mode == Rush { // it swallows most of it
 		much *= 0.5
@@ -394,6 +415,8 @@ func (g *Game) moveFoe(f *Foe) {
 			p.Vel = p.Vel.Sub(flat.Unit().Mul(14 * (1 - far/9) * Tick))
 			f.Threw = 0.1
 		}
+	case Sock:
+		g.stray(f, far, speed)
 	default:
 		if !kind.Boss() {
 			break

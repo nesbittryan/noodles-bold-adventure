@@ -127,6 +127,7 @@ func Sounds() map[string][]float32 {
 		"stamp":  mix(tone{sine, 130, 40, 0, 0.32, 0.9}, tone{noise, 700, 120, 0, 0.4, 0.7}),
 		"slam":   mix(tone{sine, 110, 32, 0, 0.6, 1.1}, tone{noise, 900, 80, 0, 0.5, 1.1}),
 		"call":   mix(tune(square, 0.17, 0.09, 0.1, 900, 700, 960, 720, 1000, 700)...),
+		"limb":   mix(tone{triangle, 300, 900, 0, 0.09, 0.4}, tone{noise, 900, 300, 0.06, 0.16, 0.5}, tone{sine, 500, 180, 0.05, 0.2, 0.4}),
 		"stun":   mix(tone{sine, 200, 70, 0, 0.3, 0.7}, tone{triangle, 1100, 900, 0.1, 0.12, 0.2}, tone{triangle, 1300, 1000, 0.22, 0.12, 0.2}, tone{triangle, 1100, 800, 0.34, 0.2, 0.2}),
 		"nap":    mix(tune(triangle, 0.36, 0.2, 0.4, 440, 392, 330, 262)...),
 		"win":    mix(append(tune(triangle, 0.36, 0.13, 0.26, 523, 659, 784, 1047, 784, 1047), tone{triangle, 1319, 1319, 0.78, 0.9, 0.36}, tone{triangle, 1047, 1047, 0.78, 0.9, 0.25})...),
@@ -146,11 +147,16 @@ var songs = map[string]struct {
 	lead  wave
 	drums float64
 }{
-	"title":  {104, "C:e.g.c5-b. Am:a.e.a-g. F:f.a.c5-a. G:g-d.g--. C:e.g.c5-d5. Am:e5.d5.c5-a. F:a.g.f-a. G:g--.b--.", 0.16, triangle, 0.5},
-	"garden": {132, "C:c5.g.e.g. F:a.c5.a-f. C:e.g.c5.e5. G:d5-b.g-.. Am:c5.b.a.e. F:f.a.c5-a. G:b.a.g.b. C:c5---.... Am:e5.e5.d5.c5. Em:b.g.e-g. F:a.a.g.f. G:g-a.b-.. Am:e5.d5.c5.a. Em:g.b.e5-.. F:f5.e5.d5.c5. G:b-d5.g-..", 0.1, square, 1},
-	"roofs":  {118, "Am:a--.c5--. F:a--.f--. C:g--.e--. G:d.e.g--. Am:a.c5.e5--. F:c5--.a--. Dm:f.a.d5-c5. E:b--.g#--. Dm:d5--.a--. Am:c5--.e--. Dm:f.g.a--. E:g#.b.e5--. F:c5.a.f-a. G:b.g.d-g. Am:a---e5--- Am:a---....", 0, saw, 1.1},
-	"moon":   {92, "Dm:d5---a--- A#:f---d5--- F:c5---a--- C:g---e--- Dm:f-a-d5-e5- A#:f5---d5--- Gm:a#-a-g-d- A:a---c#5---", 0, sine, 0.55},
-	"oak":    {150, "Dm:d.d.f.d. Dm:a-g.f-e. A#:d.d.f.a#. A:a-g.e-c#. Dm:d.d.f.a. Gm:a#-a.g-a#. A:a.c#5.e5.c#5. Dm:d5---.... Gm:g.a#.d5.a#. Dm:f.a.d5.a. A:e.a.c#5.e5. Dm:d5-a.f-.. Gm:d5.d5.a#.g. Dm:a.a.f.d. A:e5.c#5.a.g. A:e-g.a-..", 0, square, 1.35},
+	"title":     {104, "C:e.g.c5-b. Am:a.e.a-g. F:f.a.c5-a. G:g-d.g--. C:e.g.c5-d5. Am:e5.d5.c5-a. F:a.g.f-a. G:g--.b--.", 0.16, triangle, 0.5},
+	"garden":    {132, "C:c5.g.e.g. F:a.c5.a-f. C:e.g.c5.e5. G:d5-b.g-.. Am:c5.b.a.e. F:f.a.c5-a. G:b.a.g.b. C:c5---.... Am:e5.e5.d5.c5. Em:b.g.e-g. F:a.a.g.f. G:g-a.b-.. Am:e5.d5.c5.a. Em:g.b.e5-.. F:f5.e5.d5.c5. G:b-d5.g-..", 0.1, square, 1},
+	"roofs":     {118, "Am:a--.c5--. F:a--.f--. C:g--.e--. G:d.e.g--. Am:a.c5.e5--. F:c5--.a--. Dm:f.a.d5-c5. E:b--.g#--. Dm:d5--.a--. Am:c5--.e--. Dm:f.g.a--. E:g#.b.e5--. F:c5.a.f-a. G:b.g.d-g. Am:a---e5--- Am:a---....", 0, saw, 1.1},
+	"moon":      {92, "Dm:d5---a--- A#:f---d5--- F:c5---a--- C:g---e--- Dm:f-a-d5-e5- A#:f5---d5--- Gm:a#-a-g-d- A:a---c#5---", 0, sine, 0.55},
+	"kitchen":   {126, "F:a.c5.a.f. C7:g-e.g-.. F:f.a.c5.f5. C:e5-d5.c5-.. A#:d5.d5.c5.a#. F:a-c5.a-.. G:b.b.a.g. C:c5---.... F:f5.c5.a.c5. D:f#.a.d5-.. G:g.a#.d5.g. C:e.g.c5-.. F:a.a.a#.a. C:g.e.g.a#. F:a-f.a-.. F:f---....", 0.14, square, 1.05},
+	"laundry":   {112, "G:d.g.b.g. Em:e.g.b-.. C:e.g.c5.g. D:a-f#.d-.. G:b.d5.b.g. Em:g-b.e5-.. C:c5.b.a.g. D:a---.... C:e5.d5.c5.e5. G:d5-b.g-.. Am:a.c5.e5.c5. D:d5-a.f#-.. G:g.b.d5.g5. C:e5-c5.g-.. D:f#.a.d5.a. G:g---....", 0.12, triangle, 0.9},
+	"vet":       {120, "Em:e...g... Em:b..a#.b.. C:c5...g... B:f#..d#.b.. Em:e...g... Am:a..g#.a.. B:b.a.f#.d#. Em:e---.... Am:c5..b.a.. Em:b..a.g.. F:a..g.f.. B:f#.a.b.d#5. Em:e5...b... C:g..a.g.. B:f#.d#.f#.a. Em:g-e.....", 0, square, 0.9},
+	"aquarium":  {88, "A#:d5---f5--- F:c5---a--- Gm:a#-a.g--- D#:g---a#--- A#:f-a#-d5-f5- F:e5-d5.c5--- Gm:d5---a#--- F:a---c5---", 0, sine, 0.5},
+	"christmas": {138, "D:a.d5.a.f#. G:b.d5.b.g. A:c#5.e5.c#5.a. D:d5-a.f#-.. Bm:f#.b.d5.b. G:g.b.d5-.. A:e5.d5.c#5.b. A:a---.... D:d5.d5.e5.d5. G:b-d5.g-.. D:a.a.b.a. A:e-a.c#5-.. G:b.c#5.d5.b. D:a-f#.d-.. A:e.g.c#5.a. D:d5---....", 0.15, triangle, 1.1},
+	"oak":       {150, "Dm:d.d.f.d. Dm:a-g.f-e. A#:d.d.f.a#. A:a-g.e-c#. Dm:d.d.f.a. Gm:a#-a.g-a#. A:a.c#5.e5.c#5. Dm:d5---.... Gm:g.a#.d5.a#. Dm:f.a.d5.a. A:e.a.c#5.e5. Dm:d5-a.f-.. Gm:d5.d5.a#.g. Dm:a.a.f.d. A:e5.c#5.a.g. A:e-g.a-..", 0, square, 1.35},
 }
 
 var steps = map[string]int{"c": 0, "c#": 1, "d": 2, "d#": 3, "e": 4, "f": 5, "f#": 6, "g": 7, "g#": 8, "a": 9, "a#": 10, "b": 11}
