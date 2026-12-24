@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall/js"
@@ -323,18 +324,22 @@ func (a *app) play() {
 	a.begin(&skip, false)
 }
 
-// showStarts has a button for every map that a run can start at, and one for what comes next.
+// showStarts has a button for every map that a run can start at, which is where a world begins, and one for what comes next.
 func (a *app) showStarts() {
-	last := a.reached / game.StartEvery * game.StartEvery
-	if a.start > last || a.start%game.StartEvery != 0 {
+	all := game.Starts(a.reached)
+	if !slices.Contains(all, a.start) {
 		a.start = 1
 	}
-	list := fmt.Sprintf(`<button data-n="1" aria-pressed="%t">Map 1</button>`, a.start == 1)
-	for n := game.StartEvery; n <= last; n += game.StartEvery {
-		list += fmt.Sprintf(`<button data-n="%d" aria-pressed="%t">Map %d<small>Level %d</small></button>`, n, a.start == n, n, game.LevelAt(game.After(n-1)))
+	list := ""
+	for _, n := range all {
+		small := ""
+		if n > 1 {
+			small = fmt.Sprintf("<small>Level %d</small>", game.LevelAt(game.After(n-1)))
+		}
+		list += fmt.Sprintf(`<button data-n="%d" aria-pressed="%t">Map %d%s</button>`, n, a.start == n, n, small)
 	}
-	if last < 3*game.StartEvery { // after that there is no room for it
-		list += fmt.Sprintf(`<button disabled>Reach map %d for more</button>`, last+game.StartEvery)
+	if len(all) < 4 { // after that there is no room for it
+		list += fmt.Sprintf(`<button disabled>Beat the boss of map %d for more</button>`, all[len(all)-1]+game.WorldLong-1)
 	}
 	html("starts", list)
 }
@@ -351,6 +356,7 @@ func (a *app) reach() {
 func (a *app) begin(skip *game.Skip, cheated bool) {
 	a.sound.wake()
 	a.bank()
+	a.with = a.with.Fit(a.perks) // there may be something new since the last run
 	a.g, a.banked = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()), a.perks, a.with), 0
 	for _, id := range a.g.Known() {
 		a.learn(id)
@@ -793,7 +799,9 @@ func (a *app) tell(e game.Event) {
 		there("arrive")
 		if name := game.FoeName(e.Foe); !a.did[name] {
 			a.did[name] = !e.Foe.Boss()
-			if e.Foe != game.Squirrel {
+			if e.Foe > game.Sock {
+				a.banner(name+"!", game.TipFor(e.Foe), 2.6)
+			} else if e.Foe != game.Squirrel {
 				a.banner(name+"!", [...]string{game.Pigeon: "It hangs still before it swoops. Pounce aside", game.Hedgehog: "It curls up before it rolls. Get out of the way",
 					game.Vacuum: "It never stops, and it pulls you in. Keep away", game.Thief: "When it runs into something, it needs a moment. So do not stand still",
 					game.Sprinkler: "Jump over the water, and hit him when he has just come up", game.Queen: "Pounce aside when she dives. Her beak gets stuck",
@@ -809,7 +817,12 @@ func (a *app) tell(e game.Event) {
 	case game.Beaten:
 		here("win")
 		a.bank()
-		a.banner(game.FoeName(e.Foe)+" runs off!", "That left a lot of experience, and ten golden treats", 3.4)
+		a.banner(game.FoeName(e.Foe)+" runs off!", "It drops golden treats, and one of the toys it took", 3.4)
+	case game.Unwrap:
+		p := game.PerkList[e.N]
+		a.perks[e.N] = max(a.perks[e.N], g.Perks[e.N])
+		save("perk"+strconv.Itoa(game.Kept(e.N)), strconv.Itoa(a.perks[e.N]))
+		a.banner(p.Name+"!", "Yours to keep. "+unwrapped(e.N), 3.4)
 	case game.Again:
 		here("got")
 		a.banner("Spare life!", "", 2)
@@ -833,6 +846,13 @@ func (a *app) tell(e game.Event) {
 		a.lean = 0.14
 	case game.Slam:
 		there("slam")
+	case game.Crash:
+		a.sound.play("slam", 0.45*loud, side)
+	case game.Pop:
+		a.sound.play("boom", 0.6*loud, side)
+	case game.Leader:
+		here("call")
+		a.banner("A big one!", "It has a crown, and golden treats", 2.4)
 	case game.Call:
 		here("call")
 	case game.Stun:
@@ -886,6 +906,24 @@ func (a *app) tell(e game.Event) {
 	}
 }
 
+// unwrapped says when a new toy can be used.
+func unwrapped(perk int) string {
+	switch perk {
+	case game.PerkZoom:
+		return "Shoo them out to fill the meter, then press Q"
+	case game.PerkFeral:
+		return "Shoo them out to fill the meter, then press R"
+	case game.PerkCatnip, game.PerkKitten, game.PerkBlast:
+		return "It works from now on"
+	}
+	for w := range game.Guns {
+		if w != game.Hairball && w.Key() == perk {
+			return "Take it along in your loadout, from the next run on"
+		}
+	}
+	return "You can pick this path from now on"
+}
+
 // bossName is for in the middle of a sentence.
 func bossName(k game.FoeKind) string { return strings.Replace(game.FoeName(k), "The ", "the ", 1) }
 
@@ -899,10 +937,18 @@ func (a *app) welcome() {
 		"kitchen": "Stay off the rings when they glow, and do not fall into the sink", "laundry": "Bubbles carry you up, socks are soft, and dryers blow",
 		"vet": "Every door opens by itself. You never know who is behind it", "aquarium": "Everything floats down here. Jump as high as you like",
 		"christmas": "Climb the tree for a snack, and keep off the tracks"}[a.g.Arena.Look]
-	if a.g.Boss {
-		line = "Somebody is hiding here. Shoo out " + bossName(a.g.Who) + " to open the flap"
+	name, n := a.g.Arena.Name, a.g.N
+	switch {
+	case a.g.Boss && a.g.Who == game.Thief:
+		line = "The Thief is here. Shoo it out to open the flap"
+	case a.g.Boss:
+		line = "The last map of this world. Shoo out " + bossName(a.g.Who) + " to open the flap"
+	case game.Stage(n) == 0:
+		name = fmt.Sprintf("World %d: %s", game.World(n)+1, game.WorldName[a.g.Arena.Look])
+	default:
+		line = fmt.Sprintf("Map %d of %d in this world. %s waits in the last one", game.Stage(n)+1, game.WorldLong, game.FoeName(game.BossOf(a.g.Arena.Look)))
 	}
-	a.banner(a.g.Arena.Name, line, 3.6)
+	a.banner(name, line, 3.6)
 }
 
 // end shows how it went.

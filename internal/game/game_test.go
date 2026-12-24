@@ -31,7 +31,7 @@ func run(t *testing.T, mood int, seed uint64, perks Perks) *Game {
 			t.Fatalf("the cat is at %v", p)
 		}
 	}
-	t.Logf("%s: %.0f s, %d shooed, thief beaten %d times, score %d, %.0f treats, places from %v, weapons %v of %v, level %d, upgrades %v", g.Mood.Name, g.Time, g.Shooed, g.Beat, g.Score, g.Treats, places, g.P.Rank, with, g.Level, g.Has)
+	t.Logf("%s: %.0f s, %d shooed, %d bosses beaten, score %d, %.0f treats, places from %v, weapons %v of %v, level %d, upgrades %v", g.Mood.Name, g.Time, g.Shooed, g.Beat, g.Score, g.Treats, places, g.P.Rank, with, g.Level, g.Has)
 	return g
 }
 
@@ -209,11 +209,11 @@ func TestOffer(t *testing.T) {
 			}
 			forks++
 			w := Gun(c.N)
-			if g.pick(Choice{true, c.N, 2}); (g.Phase == Fight) != perks.OpenPath(w, 2) {
+			if g.pick(Choice{Weapon: true, N: c.N, Path: 2}); (g.Phase == Fight) != perks.OpenPath(w, 2) {
 				t.Errorf("second path of the %s: phase %d", Arms[w].Name, g.Phase)
 			}
 			if g.Phase == Choose {
-				g.pick(Choice{true, c.N, 1})
+				g.pick(Choice{Weapon: true, N: c.N, Path: 1})
 			}
 			if g.Phase != Fight || g.P.Path[w] == 0 || g.P.Rank[w] != len(Ranks[w])+1 {
 				t.Errorf("after the fork: phase %d, path %d, step %d", g.Phase, g.P.Path[w], g.P.Rank[w])
@@ -660,8 +660,8 @@ func TestToy(t *testing.T) {
 
 // A later start comes with the level that people have by then, and somebody can survive it for a while.
 func TestStartAt(t *testing.T) {
-	for _, place := range []int{5, 10, 15} {
-		g := New(1, uint64(place), Perks{PerkSpray: 1, PerkYarn: 1, PerkLaser: 1}, Loadout{[2]Gun{Hairball, Yarn}, Spray + Gun(place/5%2)})
+	for _, place := range []int{6, 11, 16} {
+		g := New(1, uint64(place), Perks{PerkSpray: 1, PerkYarn: 1, PerkLaser: 1}, Loadout{[2]Gun{Hairball, Yarn}, Spray + Gun(place%2)})
 		g.Skip(StartAt(place))
 		ups := 0
 		for _, n := range g.Has {
@@ -715,7 +715,7 @@ func TestSkip(t *testing.T) {
 		if want := min(n+LevelAt(After(n))-1, all-own); has-own != want || g.Level != LevelAt(After(n))+2 {
 			t.Errorf("%d: %d upgrades and not %d, level %d", n, has, want, g.Level)
 		}
-		if g.Arena.Look != looks[n%len(looks)] || g.N != n || g.Time != After(n) || g.Boss != (n%3 == 2) || g.P.Hearts != g.P.Most {
+		if g.Arena.Look != looks[n%len(looks)] || g.N != n || g.Time != After(n) || g.Boss != (n%5 == 4 || n%10 == 7) || g.P.Hearts != g.P.Most {
 			t.Errorf("%d: %s, %d hearts of %d", n, g.Arena.Look, g.P.Hearts, g.P.Most)
 		}
 	}
@@ -1043,10 +1043,10 @@ func TestFlap(t *testing.T) {
 		g.Foes = nil
 		g.Step(Input{})
 	}
-	if g.Ready || g.Left() != 20 {
+	if g.Ready || g.Left() != Quota(1) {
 		t.Fatalf("waiting opens the flap, with %d left", g.Left())
 	}
-	for i := range 20 {
+	for i := range Quota(1) {
 		if g.Ready {
 			t.Fatalf("it opens after %d", i)
 		}
@@ -1056,7 +1056,7 @@ func TestFlap(t *testing.T) {
 	if !g.Ready {
 		t.Error("the flap stays shut")
 	}
-	g.N, g.Boss, g.Ready, g.Out = 2, true, false, 200
+	g.N, g.Boss, g.Ready, g.Out = 4, true, false, 200
 	g.Step(Input{})
 	if g.Ready {
 		t.Error("it opens in spite of the boss")

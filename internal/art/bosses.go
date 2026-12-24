@@ -283,6 +283,32 @@ func missile(p Pen, o *game.Shot) {
 	case game.Nut:
 		q.Yaw(o.Age*9).Pitch(o.Age*7).Of(Bark).Ball(0, 0, 0, o.R, o.R, o.R*1.15, 0xb07a48)
 		p.Light(o.Pos, 0.9, 0xff8a3a, 0.5)
+	case game.Ember:
+		b := q.Of(Lit)
+		b.Ink = 0
+		b.Ball(0, 0, 0, o.R, o.R, o.R, 0xff7a2a)
+		b.Ball(0, 0, 0, o.R*0.6, o.R*1.3, o.R*0.6, 0xffd84a)
+		p.Light(o.Pos, 1.1, 0xff7a2a, 0.6)
+	case game.Rubbish:
+		tin(q.Yaw(o.Age*6).Pitch(o.Age*8), 0.24)
+		p.Light(o.Pos, 0.8, 0xff8a3a, 0.35)
+	case game.Bolt:
+		way := o.Vel.Unit()
+		p.Of(Lit).Inked(0).Rod(o.Pos.Sub(way.Mul(0.55)), o.Pos.Add(way.Mul(0.2)), 0.09, 0xff5a8a)
+		p.Of(Lit).Inked(0).Rod(o.Pos.Sub(way.Mul(0.4)), o.Pos.Add(way.Mul(0.25)), 0.045, 0xffffff)
+		p.Light(o.Pos, 0.9, 0xff5a8a, 0.55)
+	case game.Pill:
+		w := q.Yaw(o.Age * 9).Pitch(o.Age * 7)
+		w.Ball(0, 0.1, 0, 0.13, 0.18, 0.13, 0xffffff)
+		w.Ball(0, -0.1, 0, 0.13, 0.18, 0.13, 0xe8483f)
+		p.Light(o.Pos, 0.7, 0xff6a6a, 0.4)
+	case game.Spike:
+		way := o.Vel.Unit()
+		p.Inked(0.012).Thorn(o.Pos.Sub(way.Mul(0.35)), o.Pos.Add(way.Mul(0.35)), 0.09, 0xb0702a)
+		p.Light(o.Pos, 0.7, 0xffd84a, 0.4)
+	case game.Snowball:
+		q.Of(Stone).Ball(0, 0, 0, o.R, o.R, o.R, 0xf4f8ff)
+		p.Light(o.Pos, 0.9, 0x9fd8ff, 0.4)
 	case game.Shell:
 		q.Yaw(o.Age*12).Pitch(o.Age*9).Of(Bark).Soft(0, 0, 0, 0.17, 0.06, 0.13, 0x8a5a32)
 		p.Light(o.Pos, 0.5, 0xff8a3a, 0.4)

@@ -8,9 +8,9 @@ import (
 // Every boss should turn up where it lives, do everything it can, hurt somebody who is not careful, and be beaten in the end.
 func TestBosses(t *testing.T) {
 	for _, look := range append(looks, "") {
-		name, n := look, 5 // always as tough as it is on the sixth map
+		name, n := look, 4 // always as tough as it is at the end of the first world
 		if look == "" {    // the thief, who may be anywhere
-			name, n = "anywhere", 11
+			name, n = "anywhere", 7
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -18,7 +18,7 @@ func TestBosses(t *testing.T) {
 			const seeds = 4
 			for seed := range uint64(seeds) {
 				g := New(1, seed, Perks{PerkSpray: 1, PerkYarn: 1, PerkRifle: 1}, Loadout{[2]Gun{Hairball, Yarn + Gun(seed%2)}, Spray})
-				g.Skip(Skip{N: n, Time: After(5), Look: look, Ups: true})
+				g.Skip(Skip{N: n, Time: After(4), Look: look, Ups: true})
 				who, b := g.Who, &Bot{Shaky: 0.12, Slow: 3.5}
 				if look != "" && who != lairs[look] {
 					t.Fatalf("%s is in the %s", FoeName(who), look)
@@ -52,7 +52,10 @@ func TestBosses(t *testing.T) {
 				}
 				long += (g.Here - came) / seeds
 			}
-			t.Logf("takes %.0f s, and hurts %d times. Did %v", long, hurts/seeds, did)
+			t.Logf(name+" takes %.0f s, and hurts %d times. Did %v", long, hurts/seeds, did)
+			if long < 40 {
+				t.Errorf("it is over after %.0f s, which is no fight", long)
+			}
 			if len(did) < 2 {
 				t.Errorf("it only did %v", did)
 			}
@@ -121,7 +124,7 @@ func TestSprinklerJets(t *testing.T) {
 }
 
 func TestBossIn(t *testing.T) {
-	if BossIn(2, "roofs") != Queen || BossIn(11, "roofs") != Thief || BossIn(23, "moon") != Thief || BossIn(8, "moon") != Mothership {
+	if BossIn(4, "roofs") != Queen || BossIn(7, "roofs") != Thief || BossIn(17, "moon") != Thief || BossIn(9, "moon") != Mothership {
 		t.Error("the wrong ones are there")
 	}
 }

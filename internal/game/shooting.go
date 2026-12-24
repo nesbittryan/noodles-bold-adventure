@@ -437,7 +437,7 @@ func (g *Game) moveShots() {
 			}
 			continue
 		}
-		if s.Sits {
+		if s.Sits && !s.Foe {
 			if s.Life-s.Age < 0.5 && s.Drives <= 0 && g.Arm(Yarn).Has(MouseTrap) {
 				g.gather(s.Pos)
 			}
@@ -487,7 +487,7 @@ func (g *Game) moveShots() {
 				continue
 			}
 			if s.Gun != Yarn && f.shields(way) {
-				g.back(s, spot)
+				g.back(s, f, spot)
 				continue
 			}
 			s.dead = !s.Through

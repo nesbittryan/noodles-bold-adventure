@@ -73,6 +73,14 @@ func (a *app) tools() {
 		}
 		return nil
 	})
+	add("wear", func(x []js.Value) any { // the boss has only so much left, from 0 to 1
+		for _, f := range a.g.Foes {
+			if f.Kind.Boss() {
+				f.HP = f.Full * x[0].Float()
+			}
+		}
+		return nil
+	})
 	add("orb", func(x []js.Value) any { // some experience, so far ahead and to the side
 		at := a.g.P.Pos.Add(vec.Dir(a.yaw, 0).Mul(x[0].Float())).Add(vec.Dir(a.yaw+math.Pi/2, 0).Mul(x[1].Float()))
 		a.g.Pickups = append(a.g.Pickups, &game.Pickup{Kind: game.Orb, Pos: at.Up(0.6)})
@@ -88,6 +96,16 @@ func (a *app) tools() {
 	add("mice", func(x []js.Value) any { a.g.P.Mice = x[0].Float(); return nil })
 	add("open", func([]js.Value) any { a.g.Out, a.g.Boss = 1000, false; return nil }) // the flap
 	add("flap", func([]js.Value) any { f := a.g.Arena.Flap; return []any{f.X, f.Y, f.Z} })
+	add("lead", func([]js.Value) any { a.g.Out = game.Quota(a.g.N) - 1; return nil }) // the ringleader comes, where there is one
+	add("crown", func([]js.Value) any {                                               // and stands in front of the cat
+		for _, f := range a.g.Foes {
+			if f.Big {
+				f.Pos = a.g.P.Pos.Add(vec.Dir(a.yaw, 0).Mul(5))
+			}
+		}
+		return nil
+	})
+	add("heal", func(x []js.Value) any { a.g.P.Hearts = x[0].Int(); return nil })
 	add("nap", func([]js.Value) any { a.g.P.Hearts = 0; a.g.Nap(); return nil })
 	add("gun", func(x []js.Value) any { // puts a weapon in the paw or on the shoulder
 		p, w := &a.g.P, game.Gun(x[0].Int())

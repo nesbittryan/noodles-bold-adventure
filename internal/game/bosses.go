@@ -6,20 +6,9 @@ import (
 	"github.com/nesbittryan/noodles-bold-adventure/internal/vec"
 )
 
-// Every kind of place has a boss of its own. The thief goes wherever it likes, but does not turn up as often.
+// Every kind of place has a boss of its own. The thief has none, and raids the others, see Raided.
 var lairs = map[string]FoeKind{"garden": Sprinkler, "roofs": Queen, "moon": Mothership, "oak": Owl,
 	"kitchen": Toaster, "laundry": SockMonster, "vet": Collar, "aquarium": Octopus, "christmas": Nutcracker}
-
-// Hides says whether there is a boss in the place that comes after n others.
-func Hides(n int) bool { return n%3 == 2 }
-
-// BossIn is who that is.
-func BossIn(n int, look string) FoeKind {
-	if who, ok := lairs[look]; ok && n%12 != 11 {
-		return who
-	}
-	return Thief
-}
 
 // Lair is where a boss lives, or empty for the one that lives nowhere.
 func Lair(k FoeKind) string {
@@ -37,9 +26,9 @@ func (k FoeKind) Boss() bool { return k >= Thief && k < Sock }
 // flies says whether nothing pulls it down just now.
 func (f *Foe) flies() bool {
 	switch f.Kind {
-	case Pigeon, Mothership:
+	case Pigeon, Mothership, Wasp, Piranha, Puffer, Jellyfish:
 		return true
-	case Queen, Owl:
+	case Queen, Owl, Syringe:
 		return f.Mode != Rest
 	}
 	return false
@@ -75,18 +64,17 @@ const (
 	Quills
 )
 
-// helpers is who comes when a boss gets crosser, the first and the second time.
+// helpers is who comes when a boss gets crosser, the first and the second time. The thief takes whoever lives there.
 var helpers = map[FoeKind][2][]FoeKind{
-	Thief:       {{Squirrel, Squirrel, Hedgehog}, {Pigeon, Pigeon, Squirrel, Hedgehog}},
-	Sprinkler:   {{Hedgehog, Hedgehog}, {Hedgehog, Hedgehog, Squirrel, Squirrel}},
-	Queen:       {{Pigeon, Pigeon, Pigeon}, {Pigeon, Pigeon, Pigeon, Pigeon, Pigeon}},
-	Mothership:  {{Vacuum}, {Vacuum, Vacuum}},
-	Owl:         {{Squirrel, Squirrel, Pigeon}, {Squirrel, Squirrel, Hedgehog, Hedgehog}},
-	Toaster:     {{Squirrel, Hedgehog}, {Squirrel, Squirrel, Hedgehog, Hedgehog}},
-	SockMonster: {{Sock, Sock}, {Sock, Sock, Sock}},
-	Collar:      {{Squirrel, Squirrel}, {Pigeon, Pigeon, Hedgehog}},
-	Octopus:     {{Pigeon, Pigeon}, {Pigeon, Pigeon, Hedgehog, Hedgehog}},
-	Nutcracker:  {{Squirrel, Squirrel}, {Squirrel, Squirrel, Squirrel, Hedgehog}},
+	Sprinkler:   {{Wasp, Wasp, Wasp, Hedgehog}, {Mole, Mole, Hedgehog, Wasp, Wasp}},
+	Queen:       {{Pigeon, Pigeon, Pigeon}, {Pigeon, Pigeon, Pigeon, Rat, Rat, Rat}},
+	Mothership:  {{Vacuum, SpaceMouse}, {Vacuum, SpaceMouse, SpaceMouse, Toad}},
+	Owl:         {{Squirrel, Squirrel, Spider, Spider}, {Beetle, Spider, Spider, Spider, Squirrel}},
+	Toaster:     {{Ant, Ant, Ant, Ant, Chili}, {Popcorn, Popcorn, Popcorn, Chili, Chili}},
+	SockMonster: {{Sock, Sock, DustBunny}, {Sock, Sock, Sock, Iron}},
+	Collar:      {{Flea, Flea, Flea, Flea}, {Syringe, PillBottle, Flea, Flea, Flea}},
+	Octopus:     {{Piranha, Piranha, Piranha}, {Puffer, Jellyfish, Piranha, Piranha}},
+	Nutcracker:  {{Gingerbread, Gingerbread, Bauble}, {Snowman, Snowman, Gingerbread, Gingerbread}},
 }
 
 // boss decides what a big one does next. It says which way it looks, and how fast it turns.
@@ -101,11 +89,27 @@ func (g *Game) boss(f *Foe, flat V, far, speed, face float64) (float64, float64)
 	if part > f.Part { // it gets crosser, and calls for help
 		f.Part = part
 		g.say(Event{Kind: Call, At: f.Mid(), N: part, Foe: f.Kind})
-		for i, k := range helpers[f.Kind][part-1] {
+		come := helpers[f.Kind][part-1]
+		if all := g.guests(); f.Kind == Thief && len(all) > 0 {
+			come = []FoeKind{all[0].Kind, all[0].Kind, all[1].Kind, all[len(all)-1].Kind, all[0].Kind}[:3+part]
+		}
+		for i, k := range come {
 			g.addFoe(k, g.Arena.Spawns[(i+1)%len(g.Arena.Spawns)])
 		}
 		g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: g.Arena.Middle})
+		g.rage(f)
 	}
+	if f.Fury > 0 {
+		if f.Fury -= Tick; f.Fury > 0 {
+			if f.Vel = f.Vel.To(V{}, math.Min(1, 6*Tick)); !f.flies() {
+				f.Vel.Y = 0
+			}
+			return face, 0
+		}
+		f.Wait = 0.2
+	}
+	f.Wait -= Tick * 0.3 * float64(1+f.Part) // it gets less and less patient
+	g.signature(f, far)
 	if f.Pos.Y < -6 { // nobody gets rid of it like that
 		f.Pos, f.Vel, f.Mode, f.For = g.away(), V{}, Rest, 1
 		if f.flies() {
@@ -179,7 +183,7 @@ func (g *Game) plan(f *Foe, long float64, options ...int) {
 			break
 		}
 	}
-	f.Mode, f.For = Aim, long/math.Sqrt(g.Mood.Rate)
+	f.Mode, f.For = Aim, long*(1-0.1*float64(f.Part))/math.Sqrt(g.Mood.Rate)
 	g.say(Event{Kind: Warn, At: f.Mid(), Foe: f.Kind, N: f.Plan})
 }
 
@@ -627,4 +631,95 @@ func (g *Game) night() {
 		k = 1.3
 	}
 	g.Dark += (want - g.Dark) * math.Min(1, k*Tick)
+}
+
+// rage is what happens between two parts of a fight: for a moment nothing hurts it, and a wave goes out from it.
+func (g *Game) rage(f *Foe) {
+	f.Fury, f.Next = 1.5, 0.8
+	if f.Mode != Under {
+		f.Mode, f.Wait = Walk, 0
+	}
+	if floor := g.Arena.Height(f.Pos.X, f.Pos.Z); floor != nowhere {
+		g.wave(V{X: f.Pos.X, Y: floor, Z: f.Pos.Z})
+	}
+}
+
+// How the blows of a boss come down, see signature.
+type pattern int
+
+const (
+	scatter pattern = iota // all around the cat
+	chasing                // one after the other, wherever the cat is by then
+	row                    // from the boss to the cat, and on
+	circle                 // around the cat, with a way out
+)
+
+var signatures = map[FoeKind]pattern{Thief: scatter, Sprinkler: chasing, Queen: row, Mothership: circle, Owl: scatter,
+	Toaster: row, SockMonster: scatter, Collar: circle, Octopus: circle, Nutcracker: chasing}
+
+const (
+	BlowWait = 1.0 // how long there is between the ring on the floor and what comes down in it
+	blowWide = 1.7
+)
+
+// signature is what every boss does besides everything else, once it has been hurt enough: something comes down all over
+// the place. There is a ring on the floor where it will.
+func (g *Game) signature(f *Foe, far float64) {
+	if f.Part == 0 || f.Mode == Rest || far > 30 {
+		return
+	}
+	if f.Next -= Tick * g.Mood.Rate; f.Next > 0 {
+		return
+	}
+	f.Next = 8.5 - 2.5*float64(f.Part)
+	p := &g.P
+	g.say(Event{Kind: Warn, At: f.Mid(), Foe: f.Kind, N: -1})
+	switch n := 4 + 2*f.Part; signatures[f.Kind] {
+	case scatter:
+		for i := range n + 2 {
+			to := p.Pos.Add(p.Vel.Flat().Mul(0.5))
+			if i > 0 {
+				to = to.Add(vec.Dir(float64(i)*2.4+f.Age, 0).Mul(2.5 + 5*g.chance()))
+			}
+			g.blow(to, 0.08*float64(i), nil)
+		}
+	case chasing:
+		for i := range n {
+			g.blow(p.Pos, 0.4*float64(i), f)
+		}
+	case row:
+		way := p.Pos.Sub(f.Pos).Flat().Unit()
+		for i := range n + 3 {
+			g.blow(f.Pos.Add(way.Mul(2+2.7*float64(i))), 0.12*float64(i), nil)
+			if f.Part > 1 {
+				g.blow(f.Pos.Add(vec.Dir(vec.Yaw(way)+0.5, 0).Mul(2+2.7*float64(i))), 0.12*float64(i), nil)
+			}
+		}
+	case circle:
+		out := g.rnd.IntN(8)
+		for i := range 8 {
+			if i != out && i != (out+1)%8 {
+				g.blow(p.Pos.Add(vec.Dir(float64(i)*math.Pi/4, 0).Mul(3.4)), 0, nil)
+			}
+		}
+		g.blow(p.Pos, 0.35, nil)
+	}
+}
+
+// blow lets something come down at a spot after so long. With after, the spot is where the cat is when the ring appears.
+func (g *Game) blow(at V, later float64, after *Foe) {
+	g.Shots = append(g.Shots, &Shot{Foe: true, What: Blow, Pos: at, R: blowWide, Age: -later, Life: BlowWait + 0.4, Goal: after})
+}
+
+// settle puts a blow on the floor when its ring appears. It says whether there is a floor.
+func (g *Game) settle(s *Shot) bool {
+	if s.Goal != nil {
+		s.Pos = g.P.Pos.Add(g.P.Vel.Flat().Mul(0.45))
+	}
+	floor := g.Arena.Height(s.Pos.X, s.Pos.Z)
+	if floor == nowhere || floor < -6 || math.Abs(s.Pos.X) > g.Arena.Half || math.Abs(s.Pos.Z) > g.Arena.Half {
+		return false
+	}
+	s.Pos.Y = floor
+	return true
 }

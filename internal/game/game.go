@@ -181,6 +181,14 @@ const (
 	Ink
 	Nut
 	Shell
+	Ember // from a chili, which burns on the floor like toast does
+	Rubbish
+	Bolt
+	Pill
+	Spike
+	Snowball
+	Blow // whatever comes down from above in this world, see signature
+	Missiles
 )
 
 type PickKind int
@@ -251,8 +259,12 @@ const (
 	Reloaded // and that is done
 	Rebound  // a chopstick comes off a wall, and To is how far it goes from there
 	Freeze
-	Wave  // the last squirt of a bottle
-	Burst // a big hairball
+	Wave   // the last squirt of a bottle
+	Burst  // a big hairball
+	Pop    // popcorn, N tenths wide
+	Crash  // something came down from above, and Text is the look of the place
+	Leader // a big one with a crown
+	Unwrap // the toy that a boss has left was picked, and N is the perk
 )
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
@@ -301,9 +313,11 @@ type Game struct {
 	Events   []Event
 	Offer    []Choice
 	Level    int
-	XP       int  // towards the next level
-	due      int  // how many levels still bring a choice
-	gift     bool // a new place brings one too
+	XP       int     // towards the next level
+	due      int     // how many levels still bring a choice
+	gift     bool    // a new place brings one too
+	box      float64 // how long until the toy that a boss has left can be picked, or 0 for none
+	led      bool    // the ringleader has been here
 	Has      [len(Upgrades)]int
 	Score    int
 	Combo    int
@@ -339,8 +353,11 @@ func New(mood int, seed uint64, perks Perks, with Loadout) *Game {
 	return g
 }
 
-// someplace makes a new place. All of the looks come by before one of them comes back.
+// someplace makes the next place. A world lasts for five of them, and all of the worlds come by before one comes back.
 func (g *Game) someplace() *Arena {
+	if g.Arena != nil && g.Arena.Look != "" && Stage(g.N) != 0 {
+		return Make(g.Arena.Look, g.rnd)
+	}
 	if len(g.order) == 0 {
 		if g.order = g.rnd.Perm(len(looks)); g.Arena == nil || looks[g.order[0]] == g.Arena.Look {
 			g.order = append(g.order[1:], g.order[0])
@@ -355,6 +372,7 @@ func (g *Game) someplace() *Arena {
 func (g *Game) Enter(a *Arena) {
 	g.Arena, g.Here, g.Ready, g.Out, g.budget, g.next = a, 0, false, 0, 4, 1.5
 	g.Boss, g.Who, g.Dark = Hides(g.N), BossIn(g.N, a.Look), 0
+	g.led, a.Light = false, lights[Stage(g.N)]
 	g.walk, g.roll = newGrid(a), newGrid(a)
 	p := &g.P
 	p.Fuel, p.Jet = g.Tank(), false
@@ -379,7 +397,7 @@ func (g *Game) Enter(a *Arena) {
 func (g *Game) leave() {
 	g.sweep()
 	g.N++
-	g.earn(3)
+	g.earn(PlaceTreats)
 	g.Score += int(500 * g.Mood.Points)
 	g.Enter(g.someplace())
 	g.gift = true
@@ -404,6 +422,13 @@ func (g *Game) Step(in Input) {
 		return
 	case Lost:
 		return
+	}
+	if g.box > 0 {
+		if g.box -= Tick; g.box <= 0 {
+			g.box = 0
+			g.unpack()
+			return
+		}
 	}
 	if g.gift || g.due > 0 {
 		g.offer()
@@ -455,12 +480,17 @@ func (g *Game) Take() []Event {
 }
 
 const (
-	bossAfter = 12.0 // how long a boss waits before it shows itself
+	bossAfter = 5.0  // how long a boss waits before it shows itself
 	placeFor  = 50.0 // how long it takes to get through a place, more or less
 )
 
 // Quota is how many have to be shooed out of the place after n others before its flap opens, if there is no boss.
-func Quota(n int) int { return min(15+5*n, 80) }
+func Quota(n int) int {
+	if n < WorldLong { // the first world goes quickly
+		return 12 + 4*n
+	}
+	return min(5+7*n, 120)
+}
 
 // Left is how many still have to go before the flap opens. Where a boss hides, only the boss counts.
 func (g *Game) Left() int {
@@ -478,14 +508,10 @@ func (g *Game) Threat() float64 { return g.Time / threatFor }
 
 const threatFor = 34.0
 
-// comers says who may turn up, from what threat on, how much each of them counts, and how likely each is.
-var comers = [...]struct{ from, cost, often float64 }{
-	Squirrel: {0, 1, 5}, Pigeon: {0.6, 1.2, 5}, Hedgehog: {1.4, 2.2, 2.5}, Vacuum: {2.4, 3.5, 1.8},
-}
-
 // arrive lets them in, a few at a time, and more and more as time goes by.
 func (g *Game) arrive() {
 	threat := g.Threat()
+	g.ringleader()
 	if g.Boss && g.Here > bossAfter && !g.around(g.Who) {
 		at := g.away()
 		if g.Who == Sprinkler {
@@ -502,27 +528,29 @@ func (g *Game) arrive() {
 	if g.next -= Tick; g.next > 0 || len(g.Foes) >= min(5+int(1.5*threat), 34) {
 		return
 	}
-	total := 0.0
-	for _, c := range comers {
-		if threat >= c.from {
-			total += c.often
-		}
+	total, all := 0.0, g.guests()
+	for _, c := range all {
+		total += c.Often
 	}
 	pick := g.chance() * total
-	for kind, c := range comers {
-		if threat < c.from {
+	for _, c := range all {
+		if pick -= c.Often; pick > 0 {
 			continue
 		}
-		if pick -= c.often; pick > 0 {
-			continue
-		}
-		if g.budget >= c.cost {
-			g.budget -= c.cost
-			g.addFoe(FoeKind(kind), g.away())
-			g.next = 0.35 / (1 + 0.1*threat)
-		} else {
+		if g.budget < c.Cost {
 			g.next = 0.5 // save up for it
+			return
 		}
+		g.budget -= c.Cost
+		at := g.away()
+		for i := range c.Pack {
+			spot := at
+			if i > 0 { // close together, but not in the same spot
+				spot = at.Add(vec.Dir(float64(i)*2.4, 0).Mul(0.4))
+			}
+			g.addFoe(c.Kind, spot)
+		}
+		g.next = 0.35 / (1 + 0.1*threat)
 		return
 	}
 }
