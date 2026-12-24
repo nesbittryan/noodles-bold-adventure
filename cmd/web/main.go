@@ -228,15 +228,41 @@ func (a *app) press() {
 		list.Index(i).Call("setAttribute", "aria-pressed", i == a.mood)
 	}
 	a.showStarts()
-	best := ""
-	if x := loadNumber("long"+strconv.Itoa(a.mood), 0); x > 0 {
-		best = "Best: " + clock(x) + ", " + strconv.Itoa(int(loadNumber("run"+strconv.Itoa(a.mood), 0))) + " points"
-	}
 	n := strconv.Itoa(a.treats)
 	html("open", "Cat basket "+treat+n)
 	html("spend", "Cat basket "+treat+n)
 	html("unlocks", "Wiki "+strconv.Itoa(a.percent())+"%")
-	html("best", best)
+	a.showBest()
+}
+
+// showBest has the high scores for every difficulty, with the chosen one lit up.
+func (a *app) showBest() {
+	list := ""
+	for i, m := range game.Moods {
+		n, on := strconv.Itoa(i), ""
+		if i == a.mood {
+			on = ` class="on"`
+		}
+		long, points := "-:--", "No runs yet"
+		if x := loadNumber("long"+n, 0); x > 0 {
+			long, points = clock(x), thousands(int(loadNumber("run"+n, 0)))+" points"
+		}
+		list += fmt.Sprintf("<li%s><span>%s</span><b>%s</b>%s</li>", on, m.Name, long, points)
+	}
+	far := ""
+	if a.reached > 1 {
+		far = fmt.Sprintf("<span>Furthest: <b>map %d</b></span>", a.reached)
+	}
+	html("best", "<header><h2>High scores</h2>"+far+"</header><ol>"+list+"</ol>")
+}
+
+// thousands writes a big number with commas in it.
+func thousands(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 func (a *app) sheet(name string, inGame bool) {

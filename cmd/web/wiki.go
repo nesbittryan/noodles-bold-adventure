@@ -83,16 +83,20 @@ func (a *app) wiki() {
 			continue
 		}
 		if s.Page == game.Enemies {
-			b.WriteString(`<section class="shelf">`)
+			var common, bosses strings.Builder
 			for i, f := range game.FoeFiles() {
+				to := &common
+				if f.Kind.Boss() {
+					to = &bosses
+				}
 				picture := fmt.Sprintf(svg, "0 0 100 100", "3", animals[i])
 				if !s.All[i].Known(a.seen, a.perks) {
-					fmt.Fprintf(&b, `<div class="foe secret" aria-label="Not shooed out yet">%s<b>???</b></div>`, picture)
+					fmt.Fprintf(to, `<div class="foe secret" aria-label="Not shooed out yet">%s<b>???</b></div>`, picture)
 					continue
 				}
-				fmt.Fprintf(&b, `<div class="foe">%s<b>%s</b>%s<span><strong>What it does</strong>%s</span><span><strong>What helps</strong>%s</span></div>`, picture, f.Name, dl(f.Facts), f.Does, f.Tip)
+				fmt.Fprintf(to, `<div class="foe">%s<b>%s</b>%s<span><strong>What it does</strong>%s</span><span><strong>What helps</strong>%s</span></div>`, picture, f.Name, dl(f.Facts), f.Does, f.Tip)
 			}
-			b.WriteString("</section>")
+			fmt.Fprintf(&b, `<section class="shelf"><h3>Common enemies</h3>%s</section><section class="shelf"><h3>Bosses</h3>%s</section>`, common.String(), bosses.String())
 			continue
 		}
 		if s.Gun < game.Guns {
