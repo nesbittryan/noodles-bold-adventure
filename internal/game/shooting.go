@@ -33,16 +33,16 @@ func (g *Game) fire(in Input) {
 	p.Wait -= Tick
 	p.Wait2 -= Tick
 	g.spin(in)
-	if in.Swap == int(Held)+1 {
-		g.remount()
+	if p.cool -= Tick; p.cool <= 0 {
+		p.Warm = math.Max(0, p.Warm-0.7*Tick)
 	}
 	if p.Power == Feral {
 		in.Fire = in.Fire || in.Alt
 		g.swipe(in)
 		return
 	}
-	if in.Swap > 0 && Gun(in.Swap-1) < Held && p.Rank[in.Swap-1] > 0 && p.Gun != Gun(in.Swap-1) {
-		p.Gun = Gun(in.Swap - 1)
+	if in.Swap > 0 && in.Swap <= len(p.Paws) && p.Gun != p.Paws[in.Swap-1] {
+		p.Gun = p.Paws[in.Swap-1]
 		p.Wait = math.Max(p.Wait, 0.18)
 	}
 	if g.heat(in) {
@@ -55,15 +55,11 @@ func (g *Game) fire(in Input) {
 		return
 	}
 	w := g.Arm(p.Gun)
-	if p.Gun != Hairball && p.Ammo[p.Gun] < 1 {
-		g.say(Event{Kind: Dry})
-		if p.Wait = 0.25; !p.Loaded(p.Gun) {
-			p.Gun = g.nextGun()
-		}
+	if p.Gun != Hairball && p.Ammo[p.Gun] < 1 { // it reloads, see recharge
 		return
 	}
 	eye, way := p.Pos.Up(Eye), g.Sight(in.Kind)
-	p.Wait = w.Wait
+	p.Wait = w.Wait / g.warm(w)
 	if p.Gun == Tennis {
 		p.Wait += 0.1 * (1 - p.Spin)
 	}
@@ -75,19 +71,30 @@ func (g *Game) fire(in Input) {
 	switch p.Gun {
 	case Hairball:
 		g.shoot(eye, way, w)
+		if in.Alt && w.Has(HairStorm) {
+			s := g.shoot(eye, way, w)
+			s.Through, s.Off = true, g.paw(0)
+		}
 	case Rifle:
 		g.skewer(eye, way, w)
 	case Tennis:
 		k := 0.012 + 0.01*p.Spin
 		s := g.shoot(eye, way.Add(side.Mul(g.spread(k))).Up(g.spread(k)).Unit(), w)
 		s.Hops, s.Gain, s.Drop = 2, 0.8, 0.15
-		if w.More {
-			s.Hops, s.Gain = 5, 1.2
+		p.balls++
+		s.Splits = w.Has(MultiBall) && p.balls%10 == 0
+		switch {
+		case w.Has(MatchPoint):
+			s.Hops, s.Gain = 5, 1.25
+		case w.Has(MoreHops):
+			s.Hops = 4
+		case w.Has(Straight):
+			s.Hops, s.Drop, s.Vel = 0, 0, way.Mul(w.Speed)
 		}
 	case Yarn:
 		goal := g.Prey(eye, way, 0.45, nil)
 		way = way.Up(0.05)
-		if w.More {
+		if w.Has(TwoBalls) {
 			other := g.Prey(eye, way, 0.8, goal)
 			if other == nil {
 				other = goal
@@ -104,9 +111,11 @@ func (g *Game) HasAlt() bool {
 	w := g.Arm(g.P.Gun)
 	switch g.P.Gun {
 	case Hairball:
-		return w.More
+		return w.Has(TwoPaws)
 	case Yarn:
-		return w.Toy
+		return w.Has(Toys)
+	case Tennis:
+		return w.Has(Ace)
 	case Rifle: // see heat
 		return true
 	}
@@ -122,9 +131,13 @@ func (g *Game) alt(in Input) {
 	w := g.Arm(p.Gun)
 	eye, way := p.Pos.Up(Eye), g.Sight(in.Kind)
 	if p.Gun == Hairball {
-		p.Wait2 = w.Wait
+		p.Wait2 = w.Wait / g.warm(w)
 		g.say(Event{Kind: Shoot, N: int(Hairball), At: eye.Add(g.paw(-1)), To: way, Alt: true})
 		g.shoot(eye, way, w).Off = g.paw(-1)
+		return
+	}
+	if p.Gun == Tennis {
+		g.ace(eye, way, w)
 		return
 	}
 	if p.Mice < 1 {
@@ -141,18 +154,32 @@ func (g *Game) alt(in Input) {
 	s.Hurt *= 2.4
 }
 
-// nextGun is what to go on with when the weapon in the paw is empty: the next one along that has something in it, and
-// hairballs only when none of them do. One that has only just begun to fill up does not count, or it would go back and
-// forth for a single shot. The tennis ball machine does, since it does not fill up before it is empty.
-func (g *Game) nextGun() Gun {
+// aceCosts is how many tennis balls go into one huge serve.
+const aceCosts = 40
+
+func (g *Game) ace(eye, way V, w gunFacts) {
 	p := &g.P
-	for i := Gun(1); i < Held; i++ {
-		w := (p.Gun + i) % Held
-		if k := g.Arm(w); w != Hairball && p.Rank[w] > 0 && p.Loaded(w) && (k.Once || p.Ammo[w] >= k.Full/4) {
-			return w
+	if p.Ammo[Tennis] < aceCosts {
+		if p.Wait2 = 0.4; p.Ammo[Tennis] >= 1 {
+			g.say(Event{Kind: Dry})
 		}
+		return
 	}
-	return Hairball
+	p.Ammo[Tennis] -= aceCosts
+	p.Wait2 = 1
+	g.say(Event{Kind: Shoot, N: int(Tennis), At: eye.Add(g.paw(1)), To: way, Alt: true})
+	s := g.shoot(eye, way, w)
+	s.Ace, s.Through, s.R = true, true, 0.55
+	s.Hurt *= aceCosts * 0.9
+	p.Vel = p.Vel.Sub(way.Flat().Mul(4))
+}
+
+// warm is how much faster the hairballs come after hitting for a while.
+func (g *Game) warm(w gunFacts) float64 {
+	if g.P.Gun != Hairball || !w.Has(WarmedUp) {
+		return 1
+	}
+	return 1 + 0.5*g.P.Warm
 }
 
 // Loaded says whether a weapon has anything left to fire.
@@ -164,28 +191,11 @@ func (p *Player) Loaded(w Gun) bool {
 func (g *Game) Refill(w Gun) {
 	k := g.Arm(w)
 	g.P.Ammo[w], g.P.Load[w] = k.Full, 0
-	if k.Toy {
+	if k.Has(Toys) {
 		g.P.Mice = MostMice
 	}
 	if w == Spray {
 		g.P.Dry = false
-	}
-}
-
-// mount puts a weapon on the shoulder. The one that was there keeps what it has, and waits.
-func (g *Game) mount(w Gun) {
-	p := &g.P
-	p.Mount, p.Zapping, p.zap, p.Marks = w, 0, 0, [2]*Foe{}
-	g.say(Event{Kind: Mounted, N: int(w)})
-}
-
-// remount puts the other one on the shoulder, if there is another one.
-func (g *Game) remount() {
-	for w := Held; w < Guns; w++ {
-		if w != g.P.Mount && g.P.Rank[w] > 0 {
-			g.mount(w)
-			return
-		}
 	}
 }
 
@@ -208,20 +218,38 @@ func (g *Game) laser() {
 		if p.Charge = math.Min(1, p.Charge+Tick/w.Wait); p.Charge < 1 || g.closest(eye, nil) == nil {
 			return
 		}
+		if f := p.burnt; w.Has(HotDot) && f != nil && f.there() && g.facing(eye, f) { // on with the same one
+			p.Marks[0] = f
+		}
 		p.Charge, p.Zapping, p.zap = 0, zapTime, 0
 		g.say(Event{Kind: Shoot, N: int(Laser), At: eye})
 	}
 	p.Zapping -= Tick
 	p.zap -= Tick
 	for i := range p.Marks {
-		if i == 1 && !w.More {
+		if i == 1 && !w.Has(TwoDots) {
 			break
 		}
 		if f := p.Marks[i]; f == nil || f.HP <= 0 || !g.facing(eye, f) { // on to the next one
 			p.Marks[i] = g.closest(eye, p.Marks[1-i])
 		}
 		if f := p.Marks[i]; f != nil && p.zap <= 0 {
-			g.hit(f, w.Hurt, f.Mid(), f.Mid().Sub(eye).Flat().Unit().Mul(0.5))
+			hurt := w.Hurt
+			if w.Has(HotDot) {
+				if f != p.burnt && !w.Has(BurnThrough) {
+					p.hot = 0
+				}
+				p.burnt = f
+				hurt *= 1 + 2*p.hot
+				p.hot = math.Min(1, p.hot+0.09)
+			}
+			g.hit(f, hurt, f.Mid(), f.Mid().Sub(eye).Flat().Unit().Mul(0.5))
+			if w.Has(ChaseDot) && !f.Kind.Boss() {
+				f.Chase = 2
+			}
+			if w.Has(BurnThrough) && f.HP <= 0 {
+				p.Zapping = math.Min(zapTime, p.Zapping+0.18)
+			}
 		}
 	}
 	if p.zap <= 0 {
@@ -278,26 +306,42 @@ func (g *Game) squirt() {
 	}
 	p.Ammo[Spray]--
 	p.zap = w.Wait
+	last := w.Has(LastDrop) && p.Ammo[Spray] < 1
+	if last {
+		g.say(Event{Kind: Wave, At: p.Pos.Up(0.5), N: int(w.Wide * 10)})
+	}
 	from := eye.Add(vec.Dir(p.Yaw, p.Pitch)).Sub(vec.Dir(p.Yaw+math.Pi/2, 0).Mul(0.7))
 	g.say(Event{Kind: Shoot, N: int(Spray), At: from})
 	for _, f := range all {
 		to := f.Mid().Sub(eye)
 		g.say(Event{Kind: Drench, At: from, To: f.Mid()})
-		if w.More {
+		if w.Has(Soaking) {
 			f.Wet = 3
 		}
-		g.hit(f, w.Hurt*(1-0.4*math.Max(0, to.Len()-f.R)/w.Wide), f.Mid(), to.Flat().Unit().Up(0.2).Mul(3))
+		if w.Has(ColdSnap) {
+			g.chill(f)
+		}
+		far := math.Max(0, to.Len()-f.R)
+		hurt, push := w.Hurt*(1-0.4*far/w.Wide), 3.0
+		if w.Has(Nozzle) && far < 3 {
+			hurt, push = hurt*2, 11
+		}
+		if last {
+			hurt, push = hurt*3, math.Max(push, 8)
+		}
+		g.hit(f, hurt, f.Mid(), to.Flat().Unit().Up(0.2).Mul(push))
 	}
 }
 
 const (
-	toyStays = 2.6  // how long a toy sits there before it goes off
-	toyCalls = 15.0 // how far away they notice it
-	MostMice = 2    // how many toys the yarn launcher holds
-	zapTime  = 0.42 // how long the shoulder laser fires
-	zapEach  = 0.06 // between hits
-	zapFar   = 14.0
-	zapWide  = 0.55 // in radians, to each side
+	toyStays  = 2.6  // how long a toy sits there before it goes off
+	toyDrives = 1.3  // how long it goes on first, with the upgrade for that
+	toyCalls  = 15.0 // how far away they notice it
+	MostMice  = 2    // how many toys the yarn launcher holds
+	zapTime   = 0.42 // how long the shoulder laser fires
+	zapEach   = 0.06 // between hits
+	zapFar    = 14.0
+	zapWide   = 0.55 // in radians, to each side
 )
 
 // Prey is who a ball of yarn that flies this way would go after: the one that is the least out of the way.
@@ -336,13 +380,26 @@ func (g *Game) seek(s *Shot) {
 // sit is where a toy comes down and starts to squeak.
 func (g *Game) sit(s *Shot) {
 	s.Sits, s.Age, s.Life, s.Vel = true, 0, toyStays, V{}
+	if g.Arm(Yarn).Has(WindUp) {
+		s.Drives = toyDrives
+		return
+	}
 	g.say(Event{Kind: Squeak, At: s.Pos})
 }
 
 func (g *Game) shoot(eye, way V, w gunFacts) *Shot {
 	s := &Shot{Gun: g.P.Gun, Pos: eye, Vel: way.Mul(w.Speed), Life: 1.6, R: w.R, Hurt: w.Hurt, Off: g.paw(1)}
-	if s.Gun == Yarn {
+	switch {
+	case s.Gun == Yarn:
 		s.Life, s.Drop = 2.2, 0.6
+	case s.Gun == Hairball:
+		s.Paw, s.Sticks = true, w.Has(Sticky)
+		if w.Has(BigHair) {
+			s.R, s.Bursts = 0.36, 1
+		}
+		if w.Has(ChainHair) {
+			s.Bursts = 2
+		}
 	}
 	g.Shots = append(g.Shots, s)
 	return s
@@ -364,6 +421,9 @@ func cross(o, d, c V, r float64) float64 {
 func (g *Game) moveShots() {
 	p := &g.P
 	for _, s := range g.Shots {
+		if s.Drives > 0 {
+			g.drive(s)
+		}
 		s.Age += Tick
 		if s.Age > s.Life {
 			if s.Toy && !s.Sits {
@@ -371,11 +431,16 @@ func (g *Game) moveShots() {
 				continue
 			}
 			if s.dead = true; s.Gun == Yarn && !s.Foe {
-				g.boom(s.Pos, s.Hurt, g.Arm(Yarn).Wide)
+				g.unravel(s, s.Pos)
+			} else if !s.Foe {
+				g.burst(s, s.Pos, nil)
 			}
 			continue
 		}
 		if s.Sits {
+			if s.Life-s.Age < 0.5 && s.Drives <= 0 && g.Arm(Yarn).Has(MouseTrap) {
+				g.gather(s.Pos)
+			}
 			s.Vel.Y -= g.Arena.Gravity * Tick
 			fall := -s.Vel.Y * Tick
 			if t, _, floor := g.Arena.Ray(s.Pos, V{Y: -1}, fall+0.2); floor {
@@ -425,14 +490,19 @@ func (g *Game) moveShots() {
 				g.back(s, spot)
 				continue
 			}
-			s.dead = true
+			s.dead = !s.Through
 			switch s.Gun {
 			case Yarn:
 				g.swallow(f)
-				g.boom(spot, s.Hurt, g.Arm(Yarn).Wide)
+				g.unravel(s, spot)
 			default:
-				g.hit(f, s.Hurt, spot, way.Mul(2.2))
-				s.dead = !g.bounce(s, f, spot)
+				g.strike(s, f, spot, way)
+				g.burst(s, spot, f)
+				if s.Through {
+					s.Pos, s.last = spot, f
+				} else {
+					s.dead = !g.bounce(s, f, spot)
+				}
 			}
 			continue
 		}
@@ -462,6 +532,9 @@ func (g *Game) moveShots() {
 				}
 			}
 			s.dead = true
+			if !s.Foe {
+				g.burst(s, s.Pos.Add(way.Mul(math.Max(0, t-0.1))), nil)
+			}
 			g.say(Event{Kind: Puff, At: s.Pos.Add(way.Mul(t)), N: puffOf(s), Missile: s.What})
 			continue
 		}
@@ -520,5 +593,118 @@ func (g *Game) explode(at V, hurt, wide float64, fire bool) {
 	if d := to.Len(); d < wide {
 		p.Vel = p.Vel.Add(to.Unit().Up(0.4).Mul(11 * (1 - 0.6*d/wide)))
 		p.Ground, p.coyote = false, 0
+	}
+}
+
+// strike is a hairball or a tennis ball hitting somebody.
+func (g *Game) strike(s *Shot, f *Foe, at, way V) {
+	p, hurt := &g.P, s.Hurt
+	if s.Paw {
+		p.Warm, p.cool = math.Min(1, p.Warm+0.05), 1
+	}
+	if s.Gun == Tennis && g.Arm(Tennis).Has(Topspin) {
+		if f != p.topped {
+			p.topped, p.topspin = f, 0
+		}
+		hurt *= 1 + p.topspin
+		p.topspin = math.Min(1, p.topspin+0.025)
+	}
+	g.hit(f, hurt, at, way.Mul(2.2))
+	if s.Sticks && s.Bits {
+		f.Wet = math.Max(f.Wet, 2.5)
+	}
+	if s.Ace {
+		g.say(Event{Kind: Stun, At: at, Foe: f.Kind})
+		g.hold(f, 1.5)
+	}
+}
+
+// hold keeps somebody where they are for a while. Bosses only slow down.
+func (g *Game) hold(f *Foe, long float64) {
+	if f.Kind.Boss() {
+		f.Wet = math.Max(f.Wet, long)
+	} else {
+		f.Held = math.Max(f.Held, long)
+	}
+}
+
+// chill freezes whoever got three squirts in a row, and then not again for a few.
+func (g *Game) chill(f *Foe) {
+	if f.Dries = 1.5; f.Kind.Boss() || f.Held > 0 {
+		return
+	}
+	if f.Cold++; f.Cold >= 3 {
+		f.Cold, f.Icy = -4, 1.4
+		g.hold(f, f.Icy)
+		g.say(Event{Kind: Freeze, At: f.Mid()})
+	}
+}
+
+// unravel is a ball of yarn, or a mouse, going off. With the upgrade for that, whoever is near gets tangled up.
+func (g *Game) unravel(s *Shot, at V) {
+	w := g.Arm(Yarn)
+	if w.Has(Tangles) {
+		for _, f := range g.Foes {
+			if f.there() && f.Mid().Sub(at).Len()-f.R < w.Wide && g.Arena.Sees(at.Up(0.1), f.Mid()) {
+				g.hold(f, 2)
+				f.Tied = 2
+			}
+		}
+	}
+	g.boom(at, s.Hurt, w.Wide)
+}
+
+// drive takes a wind-up mouse to where most of them are, and then it squeaks.
+func (g *Game) drive(s *Shot) {
+	s.Drives -= Tick
+	s.Age = 0
+	var goal *Foe
+	best := 0.0
+	for _, f := range g.Foes {
+		d := f.Pos.Sub(s.Pos)
+		if f.Kind.Boss() || !f.there() || d.Len() > 14 || !g.Arena.Sees(s.Pos.Up(0.3), f.Mid()) {
+			continue
+		}
+		n := 1 - d.Len()*0.05
+		for _, o := range g.Foes {
+			if o != f && o.Pos.Sub(f.Pos).Len() < 5 {
+				n++
+			}
+		}
+		if n > best {
+			goal, best = f, n
+		}
+	}
+	if goal != nil {
+		to := goal.Pos.Sub(s.Pos).Flat()
+		step := to.Unit().Mul(9 * Tick)
+		next := s.Pos.Add(step)
+		_, _, wall := g.Arena.Ray(s.Pos.Up(0.25), to.Unit(), 0.4)
+		floor := g.Arena.Height(next.X, next.Z)
+		if to.Len() < 0.8 {
+			s.Drives = 0
+		} else if !wall && floor != nowhere && math.Abs(floor-s.Pos.Y) < 0.8 {
+			s.Pos = next
+		}
+	} else {
+		s.Drives = 0
+	}
+	if s.Drives <= 0 {
+		s.Drives = 0
+		g.say(Event{Kind: Squeak, At: s.Pos})
+	}
+}
+
+// gather pulls everybody near a mouse towards it.
+func (g *Game) gather(at V) {
+	for _, f := range g.Foes {
+		to := at.Sub(f.Pos)
+		if d := to.Len(); !f.Kind.Boss() && f.there() && d < 8 && d > 0.8 && g.Arena.Sees(at.Up(0.3), f.Mid()) {
+			way := to.Unit().Mul(13)
+			f.Vel.X, f.Vel.Z = way.X, way.Z
+			if f.flies() {
+				f.Vel.Y = way.Y
+			}
+		}
 	}
 }

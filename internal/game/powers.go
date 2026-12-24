@@ -157,6 +157,17 @@ func (g *Game) catnip() {
 	}
 }
 
+// dotted is running after a red dot, which goes away from the cat.
+func (g *Game) dotted(f *Foe, speed float64) V {
+	f.Mode, f.Wait = Walk, math.Max(f.Wait, 0.4)
+	way := f.Pos.Sub(g.P.Pos).Flat().Unit()
+	if g.brink(f, way) {
+		way = V{}
+	}
+	steer(f, way, speed, 9)
+	return f.Pos.Add(f.Pos.Sub(g.P.Pos).Flat())
+}
+
 // riot is what somebody does who has breathed catnip.
 func (g *Game) riot(f *Foe, speed float64) V {
 	f.Mode, f.stuck, f.turn = Walk, 0, 0

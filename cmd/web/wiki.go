@@ -104,21 +104,36 @@ func (a *app) wiki() {
 			fmt.Fprintf(&b, group, "Bosses", found[1], there[1], bosses.String())
 			continue
 		}
-		if s.Gun < game.Guns {
-			facts := ""
-			if s.All[0].Known(a.seen, a.perks) {
-				facts = dl(s.Gun.Facts())
-			}
-			fmt.Fprintf(&b, `<section class="shelf gun" style="--n:%d"><header class="file">%s<h3>%s</h3>%s</header>`, len(s.All), fmt.Sprintf(svg, "0 0 100 50", "4", weapons[s.Gun]), s.Name, facts)
-		} else {
-			fmt.Fprintf(&b, `<section class="shelf"><h3>%s</h3>`, s.Name)
-		}
-		for _, u := range s.All {
+		one := func(u game.Unlock) {
 			if u.Known(a.seen, a.perks) {
 				fmt.Fprintf(&b, "<div><b>%s</b>%s</div>", u.Name, u.About)
 			} else {
 				b.WriteString(secret)
 			}
+		}
+		if s.Gun < game.Guns {
+			facts := ""
+			if s.All[0].Known(a.seen, a.perks) {
+				facts = dl(s.Gun.Facts())
+			}
+			fmt.Fprintf(&b, `<section class="shelf gun"><header class="file">%s<h3>%s</h3>%s</header>`, fmt.Sprintf(svg, "0 0 100 50", "4", weapons[s.Gun]), s.Name, facts)
+			at := 0
+			for i, u := range s.All { // the basic steps, and then a row for each path
+				if u.Path != at {
+					at = u.Path
+					p := game.Paths[s.Gun][at-1]
+					fmt.Fprintf(&b, `<h4>%s<small>%s</small></h4>`, p.Name, p.About)
+				}
+				if one(u); u.Path > 0 && len(game.Paths[s.Gun][0].Steps) == 2 && (i == len(s.All)-1 || s.All[i+1].Path != at) {
+					b.WriteString("<i></i>")
+				}
+			}
+			b.WriteString("</section>")
+			continue
+		}
+		fmt.Fprintf(&b, `<section class="shelf"><h3>%s</h3>`, s.Name)
+		for _, u := range s.All {
+			one(u)
 		}
 		b.WriteString("</section>")
 	}

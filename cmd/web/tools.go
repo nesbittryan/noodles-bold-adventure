@@ -25,10 +25,6 @@ func (a *app) tools() {
 		}
 		a.g.N, a.g.Time = x[1].Int(), float64(x[2].Int())*60
 		a.g.Enter(game.Make(x[0].String(), rand.New(rand.NewPCG(uint64(x[3].Int()), 1))))
-		for w := range game.Guns {
-			a.g.P.Rank[w] = max(1, a.g.P.Rank[w])
-			a.g.Refill(w)
-		}
 		return nil
 	})
 	add("bot", func([]js.Value) any {
@@ -93,7 +89,25 @@ func (a *app) tools() {
 	add("open", func([]js.Value) any { a.g.Out, a.g.Boss = 1000, false; return nil }) // the flap
 	add("flap", func([]js.Value) any { f := a.g.Arena.Flap; return []any{f.X, f.Y, f.Z} })
 	add("nap", func([]js.Value) any { a.g.P.Hearts = 0; a.g.Nap(); return nil })
-	add("gun", func(x []js.Value) any { a.g.P.Gun = game.Gun(x[0].Int()); return nil })
+	add("gun", func(x []js.Value) any { // puts a weapon in the paw or on the shoulder
+		p, w := &a.g.P, game.Gun(x[0].Int())
+		if w >= game.Held {
+			p.Mount = w
+		} else {
+			if p.Slot(w) == 0 {
+				p.Paws[1] = w
+			}
+			p.Gun = w
+		}
+		p.Rank[w] = max(1, p.Rank[w])
+		a.g.Refill(w)
+		return nil
+	})
+	add("path", func(x []js.Value) any { // a weapon that has gone so many steps along one of its paths
+		w := x[0].Int()
+		a.g.P.Path[w], a.g.P.Rank[w] = x[1].Int(), len(game.Ranks[w])+x[2].Int()
+		return nil
+	})
 	add("rank", func(x []js.Value) any { a.g.P.Rank[x[0].Int()] = x[1].Int(); return nil }) // how far a weapon has come
 	add("perks", func(x []js.Value) any {                                                   // so many steps of every perk
 		for i := range a.g.Perks {
@@ -101,8 +115,7 @@ func (a *app) tools() {
 		}
 		return nil
 	})
-	add("mount", func(x []js.Value) any { a.g.P.Mount = game.Gun(x[0].Int()); return nil }) // what is on the shoulder
-	add("charge", func(x []js.Value) any {                                                  // how full that is, from 0 to 1
+	add("charge", func(x []js.Value) any { // how full that is, from 0 to 1
 		a.g.P.Charge, a.g.P.Ammo[game.Spray] = x[0].Float(), math.Round(x[0].Float()*a.g.Arm(game.Spray).Full)
 		return nil
 	})

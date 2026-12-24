@@ -61,15 +61,14 @@ type gunFacts struct {
 	Full  float64 // how much it can hold. The first one never runs out
 	Fill  float64 // how many seconds it takes to fill up again, while it is put away
 	Wide  float64 // how far a bang or a squirt reaches
-	More  bool    // it has its special upgrade
-	Toy   bool    // it launches toys as well, see alt
+	Can   Trait   // what is special about it, see ranks.go
 	Once  bool    // it only fills up when it is empty, and then all at once
 }
 
 var Arms = [Guns]gunFacts{
 	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
-	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 13.2, Wide: 4},
-	{Name: "Chopstick rail gun", Wait: 1.1, Hurt: 230, Full: 16, Fill: 12},
+	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 9, Wide: 4},
+	{Name: "Chopstick rail gun", Wait: 1.1, Hurt: 230, Full: 16, Fill: 8},
 	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 320, Fill: 48, Once: true},
 	{Name: "Spray bottle", Wait: 0.16, Hurt: 40, Full: 6, Fill: 7, Wide: 6.5},
 	{Name: "Shoulder laser", Wait: 6, Hurt: 15},
@@ -100,9 +99,11 @@ type Player struct {
 	dashHit    map[*Foe]bool
 	Slam       bool // the mighty pounce: a paw is up, and comes down where the cat lands
 	Gun        Gun
+	Paws       [2]Gun    // what the cat took along, see Loadout
 	Rank       [Guns]int // how far each weapon has come. 0 is not having it
+	Path       [Guns]int // which way it went after that, 1 or 2, or 0 when that is still open
 	Ammo       [Guns]float64
-	Load       [Guns]float64 // how far a weapon that fills up all at once has come, up to 1
+	Load       [Guns]float64 // how far a weapon that fills up all at once has come, up to 1, and any weapon that reloads in the paw
 	Mice       float64       // the toys of the yarn launcher, which are apart from its yarn
 	Wait       float64
 	Heat       float64 // how far the chopstick is that is being set on fire, up to 1
@@ -123,6 +124,13 @@ type Player struct {
 	cloud      float64 // until catnip can be left again
 	blast      float64
 	Spin       float64 // of the tennis machine
+	Warm       float64 // how much faster the hairballs come after so many hits, up to 1
+	cool       float64 // until that goes down again
+	balls      int     // how many tennis balls were fired, for every tenth
+	topspin    float64 // how much harder they hit whoever is hit all the time, up to 1
+	topped     *Foe    // and this is who
+	hot        float64 // the same for the laser
+	burnt      *Foe
 	Walked     float64
 }
 
@@ -143,7 +151,15 @@ type Shot struct {
 	last    *Foe
 	Toy     bool // it does not go off when it hits something, but sits down there first
 	Sits    bool
-	Off     V // where it seemed to come from, which is the paw and not the eye
+	Drives  float64 // how much longer a wind-up mouse goes on before it sits down
+	Paw     bool    // it is a hairball of the cat, and not of a kitten
+	Bursts  int     // how often it still bursts: 2 for a big hairball that does it twice
+	Bits    bool    // it is what is left after that
+	Sticks  bool    // it slows them down
+	Through bool    // it goes on through everybody
+	Splits  bool    // it becomes two when it bounces
+	Ace     bool    // the huge serve
+	Off     V       // where it seemed to come from, which is the paw and not the eye
 	dead    bool
 }
 
@@ -225,13 +241,18 @@ const (
 	Blast
 	Mew
 	Splinters
-	Warm   // a chopstick starts to burn
-	Hot    // it is ready to go
-	Stamp  // the paw comes down at the end of a mighty pounce
-	Limb   // an arm of the octopus is gone
-	Filled // a weapon that is put away has everything again
-	Drench // water goes from the shoulder to somebody
-	Mounted
+	Warm     // a chopstick starts to burn
+	Hot      // it is ready to go
+	Stamp    // the paw comes down at the end of a mighty pounce
+	Limb     // an arm of the octopus is gone
+	Filled   // a weapon that is put away has everything again
+	Drench   // water goes from the shoulder to somebody
+	Reload   // the weapon in the paw is empty, and is being filled
+	Reloaded // and that is done
+	Rebound  // a chopstick comes off a wall, and To is how far it goes from there
+	Freeze
+	Wave  // the last squirt of a bottle
+	Burst // a big hairball
 )
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
@@ -254,7 +275,7 @@ type Input struct {
 	Dash        bool // just pressed
 	Fire        bool
 	Alt         bool    // the other way to fire, which only some weapons have
-	Swap        int     // 1 to 4 for a weapon, 5 for the other one on the shoulder, 0 for none
+	Swap        int     // 1 or 2 for a weapon, 0 for none
 	Zoom, Feral bool    // just pressed
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
 	Pick        int     // 1 to 4, when choosing
@@ -293,6 +314,7 @@ type Game struct {
 	Perks    Perks
 	Clouds   []*Cloud
 	Kittens  []*Kitten
+	Fires    []*Fire
 	Treats   float64 // earned in this run, to keep
 	spare    int     // lives
 	budget   float64 // how much may still arrive, see arrive
@@ -305,15 +327,12 @@ type Game struct {
 	think    float64
 }
 
-// New starts a run. Every seed gives other places.
-func New(mood int, seed uint64, perks Perks) *Game {
+// New starts a run with what the cat takes along. Every seed gives other places.
+func New(mood int, seed uint64, perks Perks, with Loadout) *Game {
 	g := &Game{Level: 1, Mood: Moods[mood], Perks: perks, rnd: rand.New(rand.NewPCG(seed, 7))}
 	most := hearts + perks[PerkFur]
 	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hearts: most, Most: most}
-	g.P.Rank[Hairball] = 1
-	if perks[PerkToy] > 0 {
-		g.gain(Choice{true, int(Spray)})
-	}
+	g.equip(with)
 	g.Give(perks[PerkLunch])
 	g.spare = perks[PerkLives]
 	g.Enter(g.someplace())
@@ -347,8 +366,8 @@ func (g *Game) Enter(a *Arena) {
 			g.Refill(w)
 		}
 	}
-	g.Foes, g.Shots, g.Pickups, g.Clouds, g.Kittens = nil, nil, nil, nil, nil
-	p.Spin = 0
+	g.Foes, g.Shots, g.Pickups, g.Clouds, g.Kittens, g.Fires = nil, nil, nil, nil, nil, nil
+	p.Spin, p.Warm, p.topped, p.topspin, p.burnt, p.hot = 0, 0, nil, 0, nil, 0
 	if a.Treat != (V{}) { // it stays until it is eaten
 		g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: a.Treat, Age: math.Inf(-1)})
 	}
@@ -401,6 +420,7 @@ func (g *Game) Step(in Input) {
 	g.fire(in)
 	g.shoulder()
 	g.moveShots()
+	g.burnFires()
 	g.arrive()
 	g.think -= Tick
 	if g.think <= 0 {
