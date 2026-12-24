@@ -233,13 +233,13 @@ func (g *Game) collar(f *Foe, flat V, far, speed, face float64) (float64, float6
 
 // shields says whether the cone is in the way of something that comes along like this.
 func (f *Foe) shields(way V) bool {
-	return f.Kind == Collar && f.Mode != Rest && way.Flat().Unit().Dot(vec.Dir(f.Yaw, 0)) < -0.35
+	return (f.Kind == Collar || f.Kind == Beetle && f.Mad <= 0 && f.Held <= 0) && f.Mode != Rest && way.Flat().Unit().Dot(vec.Dir(f.Yaw, 0)) < -0.35
 }
 
 // back sends a shot back to where it came from. Most of them are lost on the way.
-func (g *Game) back(s *Shot, at V) {
-	g.say(Event{Kind: Block, At: at, Foe: Collar})
-	if s.dead = true; g.chance() > 0.25 {
+func (g *Game) back(s *Shot, f *Foe, at V) {
+	g.say(Event{Kind: Block, At: at, Foe: f.Kind})
+	if s.dead = true; f.Kind != Collar || g.chance() > 0.25 {
 		return
 	}
 	to := g.P.Pos.Up(0.7).Add(V{X: g.spread(1.2), Y: g.spread(0.6), Z: g.spread(1.2)}).Sub(at).Unit()
@@ -373,6 +373,22 @@ func (g *Game) special(s *Shot) bool {
 			g.hurt(s.Pos)
 		}
 		return true
+	case Blow:
+		if s.Age < 0 {
+			return true
+		}
+		if s.Sits = s.Sits || g.settle(s); !s.Sits {
+			s.dead = true
+			return true
+		}
+		if s.Age >= BlowWait && s.Hops == 0 {
+			s.Hops = 1
+			g.say(Event{Kind: Crash, At: s.Pos, Text: g.Arena.Look})
+			if d.Flat().Len() < s.R && d.Y > -0.8 && d.Y < 1.6 {
+				g.hurt(s.Pos)
+			}
+		}
+		return true
 	case Tentacle:
 		if s.Age >= SlapWait && s.Age < SlapWait+0.12 {
 			if s.Hops == 0 {
@@ -391,10 +407,10 @@ func (g *Game) special(s *Shot) bool {
 // strikes is what happens to something that was thrown when it hits a wall or the floor. It says whether anything is left.
 func (g *Game) strikes(s *Shot, face V) bool {
 	switch s.What {
-	case Toast:
+	case Toast, Ember:
 		if face.Y > 0.5 {
+			g.say(Event{Kind: Puff, At: s.Pos, N: -1, Missile: s.What})
 			s.What, s.Age, s.Life, s.Vel = Flame, 0, burns, V{}
-			g.say(Event{Kind: Puff, At: s.Pos, N: -1, Missile: Toast})
 			return true
 		}
 	case Nut: // it cracks

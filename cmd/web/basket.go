@@ -110,7 +110,7 @@ func (a *app) unlockAll() {
 		}
 	}
 	a.setPerks(game.AllPerks())
-	a.setReached(max(a.reached, 30))
+	a.setReached(max(a.reached, 31))
 	if a.g != nil {
 		a.g.Perks = a.perks
 		a.cheated = true

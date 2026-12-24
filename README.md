@@ -43,13 +43,16 @@ The same list is in the game, under Settings and in the pause menu.
 
 - **Your loadout**, on the first screen, is what you take along: two weapons for your paws, and one for your shoulder. It stays the same for the whole run. You start with the hairballs, and the others are unlocked with golden treats, either there or in the cat basket.
 - They keep coming, and more of them, and tougher ones, the longer you last. A run ends when the hearts run out.
-- Every place is made up on the spot. Its cat flap opens once you have shooed enough of them out: 15 on the first map, five more on every map after that, and never more than 80. The count is on the screen, and the open flap is blue on the radar. Going through brings you somewhere new, and you pick an upgrade on the way. Or stay a little longer.
-- A boss hides in every third place, and there the flap opens as soon as it has been shooed out, however many others there are. Every kind of place has its own, and the Thief takes over every twelfth place, wherever that is.
+- Every place is made up on the spot. Its cat flap opens once you have shooed enough of them out: 12 on the first map, four more on each of the next few, and later seven more on every map, but never more than 120. The count is on the screen, and the open flap is blue on the radar. Going through brings you somewhere new, and you pick an upgrade on the way. Or stay a little longer.
+- You stay in one **world** for five maps, and it gets later in the day on the way. Its boss hides on the fifth map, and there the flap opens as soon as the boss has been shooed out, however many others there are. Then the next world begins. The trail under the name of the map shows how far you are.
+- Every world has three kinds of animals that live nowhere else. On the second and the fourth map one of them is a ringleader: a big one with a crown, who is worth more treats and orbs.
+- A boss gets angry twice in a fight. For a moment nothing hurts it, then it is faster, and things come down all over the place: keep out of the rings on the floor. The Thief raids the third map of every second world.
 - Everybody you shoo out leaves orbs of experience, which slowly drift to you from anywhere. Every level lets you pick one of three things: the next step for one of your weapons, or something for Noodle.
 - Every weapon has two steps, and then it splits into two paths. You pick one, and the other one closes for that run. The first path comes with the weapon, and the second one is unlocked in the cat basket.
 - The game waits while you pick, and what is still on its way when you leave a place is not lost.
-- Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating a boss (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
-- **Start where?** Once you have reached map 5, 10, 15 and so on, a run can start there, with the level and upgrades that are usual by then. The upgrades are picked at random.
+- Golden treats are for keeps. You get one for every 20 seconds, four for every new place, three for a ringleader and twenty for beating a boss (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
+- **Every boss leaves a toy.** Pick one of three that you do not have yet: a weapon, a power or a second path for a weapon. It is yours for good, and costs nothing. Once you have them all, there are more golden treats instead.
+- **Start where?** Once you have reached map 6, 11, 16 and so on, where a new world begins, a run can start there, with the level and upgrades that are usual by then. The upgrades are picked at random.
 - A weapon that is empty reloads in your paw, and the circle around the crosshair shows how far it is. When it is put away it fills up by itself too, but that takes three times as long.
 - **Wiki**, on the first screen, has pages for the weapons, for Noodle and for the enemies, and shows how much of it you have found. Something stays secret until you pick it in a run, buy it or shoo it out.
 - **Cheats**, on the first screen and in the pause menu, gives you levels and golden treats, unlocks or locks everything, and starts a run at any map and any time. Such a run does not count as your best.
@@ -96,12 +99,40 @@ The cat basket has powers too, which get stronger with every step:
 | Kitten helper | Up to three kittens come along and shoot |
 | Combo blast | Every eighth one in a row sets off a shockwave |
 
+| World | Who | Does | So |
+| --- | --- | --- | --- |
+| The garden | Wasp | Buzzes around you, and darts in to sting | It stops in the air just before. Step aside, or swat it first |
+| | Mole | Digs towards you, and comes up right under your paws | Run from the heap of earth. Once it is up it cannot see, so hit it then |
+| | Hedgehog | Curls up, then rolls at you. Curled up, it takes 65% less damage | Let it roll into something, and hit it while it rests |
+| The rooftops | Alley rat | Runs at you with its friends, and lunges when it is close | Keep moving, and shoo them out before they are all around you |
+| | Pigeon | Hangs still in the air for a moment, then swoops down at you | Pounce aside when it stops moving |
+| | Raccoon | Lobs three bits of rubbish at once | Run in one direction. All of it comes down where you were going to be, or close to it |
+| The moon | Space mouse | Fires three quick bolts, straight at you | Strafe. They do not follow you |
+| | Moon toad | Jumps on you from far away, and shakes the ground where it lands | Keep away from where it comes down, or jump over the little wave. Then it has to rest |
+| | Robot vacuum | Never stops, and pulls you in when you are close | Keep away, and use the big weapons |
+| The old woods | Spider | Leaps at you from further away than you think | It crouches first. Pounce aside, and hit it while it gets up |
+| | Squirrel | Lifts an acorn over its head, then throws it at where you are going | Change direction when the acorn goes up |
+| | Stag beetle | Its horns stop 85% of the damage from the front. It charges | Get behind it, or let it run into something. A bang works from any side |
+| The kitchen | Ant | Marches at you, in a row of five | They are tiny. One shot each, or one bang for all of them |
+| | Chili | Spits two bits of fire that go on burning on the floor | Watch where you step |
+| | Popcorn | Runs up to you, swells up, and pops | Hit it in the middle of a crowd: the pop hurts the others |
+| The laundry room | Stray sock | Hops after you, and jumps when it is close | One hit or two will do. The Sock Monster makes more of them |
+| | Dust bunny | Hops after you. When it is hit enough, it falls apart into three small ones | Finish the small ones quickly |
+| | Iron | Slides at you, and leaves a burning trail | Step aside, and not on the trail. When it hits a wall it is stunned |
+| The vet | Flea | Comes in fours, and hops higher than you are tall | Hit them when they come down, or walk underneath |
+| | Pill bottle | Shoots three pills next to each other | Stand between two of them, or jump |
+| | Syringe | Takes aim from above, and flies in a straight line | Step aside at the last moment. It gets stuck in whatever it hits |
+| The aquarium | Piranha | Swims around you with two others, and snaps | It stops for a moment before it does. Do not let them get behind you |
+| | Pufferfish | Puffs itself up, and shoots spikes to all sides | Stay back, and slip between two spikes |
+| | Jellyfish | Drifts up to you, and stings everything close to it | Back off when it starts to glow |
+| Christmas | Gingerbread man | Runs, runs, as fast as it can, and jumps at you | It never comes in a straight line. Wait until it is close |
+| | Snowman | Throws two big snowballs, and aims ahead of you | Change direction after the first one |
+| | Bauble | Rolls at you, and comes back off the walls | Pounce past it. After the last wall it is dizzy |
+
+And the bosses:
+
 | Who | Does | So |
 | --- | --- | --- |
-| Squirrel | Lifts an acorn, then throws it where you are going | Change direction |
-| Pigeon | Hangs still for a moment, then swoops | Pounce aside |
-| Hedgehog | Curls up, then rolls. Hardly anything hurts it then | Let it roll into something |
-| Robot vacuum | Never stops, and pulls you in | Keep away, and use the big weapons |
 | The Thief | Throws fans and rings of acorns, charges, and stomps | Jump over the stomp. When it charges into something it is stunned, and hits do more |
 | The Sprinkler King (gardens) | Sweeps jets of water round itself, rains on you, and goes under to come up somewhere else | Jump over the jets. Just after it has come up it is dizzy |
 | The Pigeon Queen (rooftops) | Circles, sends pigeons in formation, and dives | Pounce aside when she dives: her beak gets stuck |
@@ -118,7 +149,9 @@ The cat basket has powers too, which get stronger with every step:
 - `internal/game/arenas.go`: how places are made up, and what has to be true of every one of them (`flaw`).
 - `internal/game/perks.go`: the cat basket.
 - `internal/game/guns.go` and `powers.go`: the weapons and powers that it unlocks.
-- `internal/game/game.go`: how the cat moves (the numbers at the top), who comes when and how fast it gets worse (`comers` and `arrive`), the difficulties, and the weapons with how much they hold and how fast that comes back.
+- `internal/game/game.go`: how the cat moves (the numbers at the top), how fast it gets worse (`arrive`), the difficulties, and the weapons with how much they hold and how fast that comes back.
+- `internal/game/worlds.go`: how long a world is, who lives where (`casts`), and when there is a boss or a ringleader.
+- `internal/game/critters.go` and `bosses.go`: what the small animals and the bosses do.
 - `internal/game/foes.go`: how tough and fast the animals are, and what they do.
 - `internal/game/ranks.go`: what every step does for each weapon, and the two paths.
 - `internal/game/loadout.go`: what the cat takes along.
@@ -138,6 +171,6 @@ The cat basket has powers too, which get stronger with every step:
 
 A bot plays runs on all three difficulties, with and without perks, to check how long they last. Hundreds of made-up places are checked for anything out of reach.
 
-To try something out, open the page with `#debug` on the end of the address and use the browser's console: `noodles.go("moon", 2, 5, 7)` jumps to the third place of a run, a moon, five minutes in, with your loadout (7 is its seed), `noodles.level(5)` gives five levels, `noodles.path(1, 1, 3)` takes the yarn launcher to the end of its first path, `noodles.shoo()` sends everybody home, `noodles.open()` opens the flap, and `noodles.bot()` lets it play itself.
+To try something out, open the page with `#debug` on the end of the address and use the browser's console: `noodles.go("moon", 2, 5, 7)` jumps to the third map of a run, on the moon, five minutes in, with your loadout (7 is its seed), `noodles.level(5)` gives five levels, `noodles.path(1, 1, 3)` takes the yarn launcher to the end of its first path, `noodles.shoo()` sends everybody home, `noodles.open()` opens the flap, and `noodles.bot()` lets it play itself.
 
 The font is Chakra Petch, under the SIL Open Font License (`web/chakra-petch-LICENSE.txt`).

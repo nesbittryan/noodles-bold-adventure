@@ -17,8 +17,13 @@ func After(n int) float64 { return float64(n) * placeFor }
 // LevelAt is about which level somebody has after so many seconds.
 func LevelAt(time float64) int { return 1 + int(0.13*math.Pow(time, 0.75)) }
 
-// StartEvery is how many maps lie between the ones that a run can start at.
-const StartEvery = 5
+// Starts is every map, counted from 1, that a run can start at for somebody who has reached so far: where a world begins.
+func Starts(reached int) (out []int) {
+	for n := 1; n <= max(1, reached); n += WorldLong {
+		out = append(out, n)
+	}
+	return
+}
 
 // StartAt is a start at a later map, counted from 1, with what somebody has on average when they get there.
 func StartAt(place int) Skip { return Skip{N: place - 1, Time: After(place - 1), Ups: true} }

@@ -111,8 +111,12 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #banner small { display: block; margin-top: 12px; font-size: clamp(17px, 2vw, 23px); font-weight: 500; color: var(--cream); text-shadow: 0 2px 0 var(--ink), 0 0 12px var(--ink); }
 #tip { left: 0; right: 0; bottom: 19%; text-align: center; font-size: 18px; }
 #tip span { background: #1b1a2ec0; padding: 8px 16px; }
-#boss { left: 50%; top: 20px; width: min(520px, 44vw); transform: translateX(-50%); text-align: center; font-weight: 700; font-size: 20px; }
+#boss { left: 50%; top: 20px; width: min(520px, 38vw); transform: translateX(-50%); text-align: center; font-weight: 700; font-size: 20px; }
 #boss i { display: block; height: 16px; margin-top: 4px; background: #1b1a2ec0; border: 3px solid var(--ink); overflow: hidden; }
+#boss i { position: relative; } #boss i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(33.3% - 2px), var(--ink) 0 calc(33.3% + 2px), transparent 0 calc(66.6% - 2px), var(--ink) 0 calc(66.6% + 2px), transparent 0); }
+#boss.fury b { background: #fff; } #boss.fury { color: #ff8a6a; }
+#where .trail { display: flex; gap: 5px; margin: 5px 0 4px; } #where .trail i { width: 22px; height: 7px; background: #1b1a2ea0; } #where .trail .on { background: var(--gold); } #where .trail .last { width: 13px; height: 13px; margin: -3px 0 0 2px; transform: rotate(45deg); box-shadow: 0 0 0 2px #ff5a4d; }
+#cards .toy small { background: var(--ink); color: var(--gold); padding: 1px 10px; opacity: 1; }
 #boss b { display: block; height: 100%; background: linear-gradient(#ff9a6a, #e8483f); transform-origin: left; }
 
 #offer { align-content: center; gap: 22px; background: #1412268c; }
@@ -168,10 +172,10 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #perks .pips { align-items: center; grid-column: 1; }
 #cheats { z-index: 8; background: #141226e0; } #cheats .card { width: min(600px, 100%); gap: 14px; } #cheats .slide { grid-template-columns: 6.5em 1fr 6em; } #cheats h3 { margin: 0; font-size: 20px; color: var(--gold); } #cheats .pick button { flex: 1 1 80px; } #cheats .pick [aria-pressed=true] { background: var(--gold); } #pause .card { width: min(980px, 100%); } #pause h3 { margin: 0 0 10px; font-size: 20px; line-height: 1.2; color: var(--gold); }
 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; align-items: start; } .slides { display: grid; gap: 14px; } #pause .slides h3 { margin: 0; } .slides .slide { grid-template-columns: 7em 1fr 3em; } #treatcount { font-size: 20px; }
-#xp { left: 24px; top: 116px; font-size: 20px; font-weight: 700; color: #a5ffc8; }
+#xp { left: 24px; top: 130px; font-size: 20px; font-weight: 700; color: #a5ffc8; }
 #xp i { display: block; width: 190px; height: 11px; margin-top: 3px; background: #1b1a2ea0; overflow: hidden; }
 #xp b { display: block; height: 100%; background: #7dffb0; transform-origin: left; }
-#money { left: 24px; top: 164px; font-size: 18px; font-weight: 700; color: var(--gold); }
+#money { left: 24px; top: 178px; font-size: 18px; font-weight: 700; color: var(--gold); }
 #offer p { text-shadow: 0 2px 0 var(--ink); }
 #load { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; text-align: center; background: var(--ink); font-size: 22px; padding: 24px; }
 @keyframes full { 0% { opacity: 0; transform: scale(1.7); } 12% { opacity: 1; transform: scale(1); } 24% { opacity: .45; } 36%, 75% { opacity: 1; } 100% { opacity: 0; } }
@@ -258,10 +262,10 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <div class="row"><button id="givetreats" class="small">+1000 golden treats</button><b id="treatcount"></b></div>
   <div class="row"><button id="givelevel" class="small">+1 level</button><b id="levelcount"></b></div>
   <div class="row"><button id="unlockall" class="small"></button><button id="forget" class="small"></button></div>
-  <p class="label">Every perk, every weapon, the whole wiki, and starts up to map 30. Locking also empties the run you are in.</p>
+  <p class="label">Every perk, every weapon, the whole wiki, and starts up to map 31. Locking also empties the run you are in.</p>
   <h3>Start in the middle of a run</h3>
-  <div class="slide"><label for="skipmap">Map</label><input id="skipmap" type="range" min="1" max="30" step="1" value="1"><output></output></div>
-  <div class="slide"><label for="skiptime">Time so far</label><input id="skiptime" type="range" min="0" max="1800" step="10" value="0"><output></output></div>
+  <div class="slide"><label for="skipmap">Map</label><input id="skipmap" type="range" min="1" max="50" step="1" value="1"><output></output></div>
+  <div class="slide"><label for="skiptime">Time so far</label><input id="skiptime" type="range" min="0" max="2700" step="10" value="0"><output></output></div>
   <div class="slide"><label for="skippicks">Extra levels</label><input id="skippicks" type="range" min="0" max="30" step="1" value="0"><output></output></div>
   <div><p class="label">Where?</p><div id="skiplook" class="pick"><button data-v="" aria-pressed="true">Any</button><button data-v="garden">Garden</button><button data-v="roofs">Roofs</button><button data-v="moon">Moon</button><button data-v="oak">Woods</button><button data-v="kitchen">Kitchen</button><button data-v="laundry">Laundry</button><button data-v="vet">Vet</button><button data-v="aquarium">Aquarium</button><button data-v="christmas">Christmas</button></div></div>
   <div><p class="label">Levels and upgrades from before?</p><div id="skipups" class="pick"><button data-v="yes" aria-pressed="true">Yes, random ones</button><button data-v="no">None</button></div></div>

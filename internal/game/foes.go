@@ -23,7 +23,30 @@ const (
 	Collar // the dog in the cone
 	Octopus
 	Nutcracker
-	Sock // one that the sock monster lost. This is not a boss
+	Sock // from here on they are small again, see critters.go. The order stays: the wiki remembers their numbers
+	Wasp
+	Mole
+	Rat
+	Raccoon
+	SpaceMouse
+	Toad
+	Spider
+	Beetle
+	Ant
+	Chili
+	Popcorn
+	DustBunny
+	Iron
+	Flea
+	PillBottle
+	Syringe
+	Piranha
+	Puffer
+	Jellyfish
+	Gingerbread
+	Snowman
+	Bauble
+	FoeKinds
 )
 
 var facts = [...]struct {
@@ -36,17 +59,39 @@ var facts = [...]struct {
 	{"Pigeon", 22, 0.6, 1.0, 8.6, 120},
 	{"Hedgehog", 75, 0.7, 1.1, 3.9, 180},
 	{"Robot vacuum", 150, 0.95, 0.8, 5.2, 250},
-	{"The Thief", 1000, 1.75, 3.2, 6.0, 3000},
-	{"The Sprinkler King", 580, 1.1, 2.7, 0, 2500},
-	{"The Pigeon Queen", 620, 1.4, 2.2, 8.5, 2500},
-	{"The Mothership", 750, 2.0, 1.5, 6, 2500},
-	{"Grandfather Owl", 650, 1.4, 2.7, 7.5, 2500},
-	{"The Toaster", 620, 1.4, 2.2, 6.5, 2500},
-	{"The Sock Monster", 700, 1.6, 2.8, 5.4, 2500},
-	{"The Cone", 560, 1.4, 2.3, 6, 2500},
-	{"The Octopus", 760, 1.8, 2.6, 4.6, 2500},
-	{"The Nutcracker", 720, 1.2, 3.6, 4.8, 2500},
+	{"The Thief", 2500, 1.75, 3.2, 6.0, 3000},
+	{"The Sprinkler King", 1350, 1.1, 2.7, 0, 2500},
+	{"The Pigeon Queen", 2000, 1.4, 2.2, 8.5, 2500},
+	{"The Mothership", 1700, 2.0, 1.5, 6, 2500},
+	{"Grandfather Owl", 1500, 1.4, 2.7, 7.5, 2500},
+	{"The Toaster", 2200, 1.4, 2.2, 6.5, 2500},
+	{"The Sock Monster", 1600, 1.6, 2.8, 5.4, 2500},
+	{"The Cone", 850, 1.4, 2.3, 6, 2500},
+	{"The Octopus", 1750, 1.8, 2.6, 4.6, 2500},
+	{"The Nutcracker", 1650, 1.2, 3.6, 4.8, 2500},
 	{"Stray sock", 26, 0.5, 0.9, 7.6, 60},
+	{"Wasp", 14, 0.42, 0.7, 8, 60},
+	{"Mole", 60, 0.65, 1.1, 6.5, 160},
+	{"Alley rat", 18, 0.45, 0.7, 8.4, 60},
+	{"Raccoon", 85, 0.75, 1.5, 5.4, 200},
+	{"Space mouse", 34, 0.55, 1.2, 6, 110},
+	{"Moon toad", 75, 0.8, 1.1, 4.5, 160},
+	{"Spider", 24, 0.55, 0.7, 7.2, 90},
+	{"Stag beetle", 85, 0.8, 1.1, 4.4, 200},
+	{"Ant", 10, 0.36, 0.5, 7, 40},
+	{"Chili", 38, 0.5, 1.3, 6.4, 130},
+	{"Popcorn", 26, 0.5, 0.9, 7.6, 100},
+	{"Dust bunny", 60, 0.75, 1.2, 7, 140},
+	{"Iron", 110, 0.8, 1.2, 4.6, 200},
+	{"Flea", 11, 0.36, 0.6, 7, 50},
+	{"Pill bottle", 48, 0.55, 1.4, 5.2, 130},
+	{"Syringe", 40, 0.45, 0.8, 7, 130},
+	{"Piranha", 18, 0.45, 0.7, 8.4, 60},
+	{"Pufferfish", 62, 0.65, 1.1, 5, 150},
+	{"Jellyfish", 55, 0.7, 1.4, 3.6, 150},
+	{"Gingerbread man", 30, 0.5, 1.2, 8.4, 80},
+	{"Snowman", 75, 0.7, 1.7, 3.8, 170},
+	{"Bauble", 50, 0.65, 1.3, 5, 150},
 }
 
 type Mode int
@@ -86,6 +131,10 @@ type Foe struct {
 	Way   V
 	side  float64
 	turn  float64
+	Big   bool    // a ringleader, see worlds.go
+	Bit   bool    // a small piece of somebody
+	Fury  float64 // a boss is changing for the worse for this much longer, and nothing hurts it
+	Next  float64 // until a boss does the thing that it only does when it is cross
 	Part  int     // how cross a boss is: 0, 1 or 2
 	Plan  int     // what a boss will do next
 	Lost  int     // how many socks, or arms, are gone
@@ -149,6 +198,10 @@ func (g *Game) hit(f *Foe, much float64, at, push V) {
 		much *= 0.35
 		g.say(Event{Kind: Block, At: at, Foe: f.Kind})
 	}
+	if f.Fury > 0 {
+		g.say(Event{Kind: Block, At: at, Foe: f.Kind})
+		return
+	}
 	if f.Kind.Boss() && f.Mode == Rest {
 		much *= 1.6
 	}
@@ -186,12 +239,18 @@ func (g *Game) hit(f *Foe, much float64, at, push V) {
 	}
 }
 func (g *Game) damage(f *Foe, much float64, at, push V) {
+	if f.Fury > 0 {
+		return
+	}
 	f.HP -= much
+	if f.Kind.Boss() && f.Part < 2 { // nobody skips a part of the fight
+		f.HP = math.Max(f.HP, f.Full*float64(2-f.Part)/3-1)
+	}
 	f.Hurt = math.Max(f.Hurt, math.Min(0.12, 0.015+much*0.01))
 	switch {
 	case f.Kind.Boss():
 		push = V{}
-	case f.Kind == Vacuum:
+	case f.Kind == Vacuum || f.Big:
 		push = push.Mul(0.3)
 	}
 	f.Vel = f.Vel.Add(push)
@@ -212,8 +271,12 @@ func (g *Game) tidy() {
 			boss = true
 			g.Boss = false
 			g.Beat++
-			g.earn(10)
+			g.box = boxAfter
+			g.earn(BossTreats)
 			g.say(Event{Kind: Beaten, At: f.Mid(), Foe: f.Kind})
+		}
+		if f.Big {
+			g.earn(bigTreats)
 		}
 		g.Shooed++
 		g.Out++
@@ -226,11 +289,12 @@ func (g *Game) tidy() {
 		g.Score += points
 		g.say(Event{Kind: Gone, At: f.Mid(), N: points, Foe: f.Kind})
 		g.drop(f)
+		g.falls(f)
 		if f.Pos.Y < -5 {
 			continue
 		}
 		// where there are more of them, each has less to spare, or a crowd would only make things easier
-		if g.chance() < (0.15+0.12*float64(g.Has[UpSnack])+0.1*(1-g.Mood.Rate))/(1+0.05*g.Threat()*g.Threat()) {
+		if g.chance() < crumbs(f.Kind)*(0.15+0.12*float64(g.Has[UpSnack])+0.1*(1-g.Mood.Rate))/(1+0.05*g.Threat()*g.Threat()) {
 			g.Pickups = append(g.Pickups, &Pickup{Kind: Fish, Pos: f.Pos.Up(0.8), Vel: 5})
 		}
 	}
@@ -245,7 +309,7 @@ func (g *Game) tidy() {
 		for _, f := range g.Foes {
 			g.drop(f)
 		}
-		g.Foes = nil
+		g.Foes, g.Shots = nil, keep(g.Shots, func(s *Shot) bool { return !s.Foe })
 	}
 }
 
@@ -446,10 +510,12 @@ func (g *Game) moveFoe(f *Foe) {
 	case Sock:
 		g.stray(f, far, speed)
 	default:
-		if !kind.Boss() {
-			break
+		switch {
+		case kind.Boss():
+			face, turnBy = g.boss(f, flat, far, speed, face)
+		case kind > Sock:
+			face, turnBy = g.critter(f, to, far, speed, face)
 		}
-		face, turnBy = g.boss(f, flat, far, speed, face)
 	}
 
 	f.Yaw += vec.Clamp(vec.Turn(f.Yaw, face), -turnBy*Tick, turnBy*Tick)
@@ -510,7 +576,7 @@ func (g *Game) play(f *Foe, toy *Shot, speed float64) {
 // run goes straight for something, a good deal faster than usual.
 func (g *Game) run(f *Foe, there V, speed float64) {
 	to := there.Sub(f.Pos)
-	if f.Kind == Pigeon {
+	if f.flies() {
 		f.Vel = f.Vel.To(to.Up(0.6).Unit().Mul(speed*1.6*math.Min(1, to.Len())), math.Min(1, 6*Tick))
 		return
 	}

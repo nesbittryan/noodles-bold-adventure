@@ -130,6 +130,28 @@ var habits = [...]struct{ Does, Tip string }{
 	Octopus:     {"Slaps the ground with one arm after the other, and squirts ink that makes everything dark.", "Get out of the shadow before the arm comes down. After the last slap its arms are tired, and it takes 60% more damage. It loses all eight, one by one."},
 	Nutcracker:  {"Marches at you with its jaws going, and fires walnuts that crack when they hit something.", "Run while it marches. Then its jaw gets stuck, and it takes 60% more damage."},
 	Sock:        {"Hops after you, and jumps when it is close.", "One hit or two will do. The Sock Monster makes more of them."},
+	Wasp:        {"Buzzes around you, and darts in to sting.", "It stops in the air just before. Step aside, or swat it first."},
+	Mole:        {"Digs towards you, and comes up right under your paws.", "Run from the heap of earth. Once it is up it cannot see, so hit it then."},
+	Rat:         {"Runs at you with its friends, and lunges when it is close.", "Keep moving, and shoo them out before they are all around you."},
+	Raccoon:     {"Lobs three bits of rubbish at once.", "Run in one direction. All of it comes down where you were going to be, or close to it."},
+	SpaceMouse:  {"Fires three quick bolts, straight at you.", "Strafe. They do not follow you."},
+	Toad:        {"Jumps on you from far away, and shakes the ground where it lands.", "Keep away from where it comes down, or jump over the little wave. Then it has to rest."},
+	Spider:      {"Leaps at you from further away than you think.", "It crouches first. Pounce aside, and hit it while it gets up."},
+	Beetle:      {"Its horns stop 85% of the damage from the front. It charges.", "Get behind it, or let it run into something. A bang works from any side."},
+	Ant:         {"Marches at you, in a row of five.", "They are tiny. One shot each, or one bang for all of them."},
+	Chili:       {"Spits two bits of fire that go on burning on the floor.", "Watch where you step."},
+	Popcorn:     {"Runs up to you, swells up, and pops.", "Hit it in the middle of a crowd: the pop hurts the others."},
+	DustBunny:   {"Hops after you. When it is hit enough, it falls apart into three small ones.", "Finish the small ones quickly."},
+	Iron:        {"Slides at you, and leaves a burning trail.", "Step aside, and not on the trail. When it hits a wall it is stunned."},
+	Flea:        {"Comes in fours, and hops higher than you are tall.", "Hit them when they come down, or walk underneath."},
+	PillBottle:  {"Shoots three pills next to each other.", "Stand between two of them, or jump."},
+	Syringe:     {"Takes aim from above, and flies in a straight line.", "Step aside at the last moment. It gets stuck in whatever it hits."},
+	Piranha:     {"Swims around you with two others, and snaps.", "It stops for a moment before it does. Do not let them get behind you."},
+	Puffer:      {"Puffs itself up, and shoots spikes to all sides.", "Stay back, and slip between two spikes."},
+	Jellyfish:   {"Drifts up to you, and stings everything close to it.", "Back off when it starts to glow."},
+	Gingerbread: {"Runs, runs, as fast as it can, and jumps at you.", "It never comes in a straight line. Wait until it is close."},
+	Snowman:     {"Throws two big snowballs, and aims ahead of you.", "Change direction after the first one."},
+	Bauble:      {"Rolls at you, and comes back off the walls.", "Pounce past it. After the last wall it is dizzy."},
 }
 
 // places is where that is, in words.
@@ -147,17 +169,11 @@ type FoeFile struct {
 func FoeFiles() (out []FoeFile) {
 	for i, f := range facts {
 		k := FoeKind(i)
-		from := "On every twelfth map, wherever that is"
-		if look := Lair(k); look != "" {
-			from = "On every third map, " + places[look]
-		}
-		if k == Sock {
-			from = "With the Sock Monster"
-		} else if !k.Boss() {
-			from = "From the start"
-			if s := int(math.Round(comers[k].from * threatFor)); s > 0 {
-				from = fmt.Sprintf("After %d:%02d", s/60, s%60)
-			}
+		from := "On the third map of every second world"
+		if look := Home(k); k.Boss() && look != "" {
+			from = fmt.Sprintf("On map %d of %d %s", WorldLong, WorldLong, places[look])
+		} else if look != "" {
+			from = "Only " + places[look]
 		}
 		out = append(out, FoeFile{k, f.Name, habits[i].Does, habits[i].Tip, [][2]string{
 			{"Health", fmt.Sprintf("%.0f, and more as time goes by", f.HP)}, {"Shows up", from},

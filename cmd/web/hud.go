@@ -15,6 +15,15 @@ import (
 const heart = `<svg viewBox="0 0 32 30"><path d="M16 28 2 13 5 4l7-2 4 5 4-5 7 2 3 9Z" fill="%s" stroke="#1b1a2e" stroke-width="3"/>%s</svg>`
 
 // Small pictures for the upgrades.
+// powers has a picture for every power of the cat basket.
+var powers = map[int]string{
+	game.PerkZoom:   `<path d="M58 6 22 56h22l-8 38 42-54H54z" fill="#ffd84a"/><path d="M6 30h20M2 48h14M8 70h18" fill="none"/>`,
+	game.PerkFeral:  `<path d="M18 10c16 22 20 48 14 80-10-24-16-50-14-80zM44 6c16 24 20 54 12 88-10-28-16-56-12-88zM72 10c14 22 16 48 8 80-8-24-12-50-8-80z" fill="#ff5a3a"/>`,
+	game.PerkCatnip: `<path d="M20 70c-16-4-14-26 4-26 0-20 28-26 36-10 18-6 32 12 20 26 6 14-10 22-22 16-10 10-30 8-38-6z" fill="#b8f0a0"/><path d="M50 82V46M50 62c-14 0-18-8-18-16 12 0 18 6 18 16zm0-6c0-12 8-18 18-18 0 12-6 18-18 18z" fill="#5fae57"/>`,
+	game.PerkKitten: `<path d="M22 40 18 10l20 14h24l20-14-4 30-10 18H32z" fill="#ffb870"/><path d="M32 58h36l8 34H24z" fill="#ffb870"/><path d="M42 66h16l4 26H38z" fill="#fff"/><path d="M32 34h12v10H32zM56 34h12v10H56z" fill="#fff"/><path d="M37 37h5v7h-5zM58 37h5v7h-5z" fill="#1b1a2e"/><path d="M45 48h10l-5 6z" fill="#ff8fa0"/>`,
+	game.PerkBlast:  `<path d="M50 4l10 22 22-12-8 24 24 10-24 10 10 24-24-8-10 22-10-22-24 8 10-24L2 48l24-10-8-24 22 12z" fill="#ff9ac0"/><path d="M50 32l16 8 4 14-20 16-20-16 4-14z" fill="#fff6e6"/>`,
+}
+
 var pictures = map[string]string{
 	"catnip": `<path d="M50 86V44" fill="none"/><path d="M50 60C26 62 20 44 22 32c18 0 28 10 28 28Zm0-10c0-20 12-28 28-30 2 18-8 30-28 30Z" fill="#7cc465"/>`,
 	"hop":    `<path d="M50 14 72 38H60v14H40V38H28z" fill="#8fe0ff"/><path d="M30 64h40M36 78h28" fill="none"/>`,
@@ -117,7 +126,18 @@ func (a *app) hud(dt float64) {
 	case g.Boss:
 		left = "Shoo out " + bossName(g.Who)
 	}
-	html("where", fmt.Sprintf(`<b>%s</b>Map %d: %s<small>%s</small>`, clock(g.Time), g.N+1, g.Arena.Name, left))
+	trail := "" // how far through this world, with the boss at the end
+	for i := range game.WorldLong {
+		on := ""
+		if i <= game.Stage(g.N) {
+			on = "on"
+		}
+		if i == game.WorldLong-1 {
+			on += " last"
+		}
+		trail += fmt.Sprintf(`<i class="%s"></i>`, on)
+	}
+	html("where", fmt.Sprintf(`<b>%s</b>Map %d: %s<div class="trail">%s</div><small>%s</small>`, clock(g.Time), g.N+1, g.Arena.Name, trail, left))
 	a.points += (float64(g.Score) - a.points) * math.Min(1, dt*9)
 	html("points", strconv.Itoa(int(math.Round(a.points))))
 	combo := ""
@@ -140,6 +160,7 @@ func (a *app) hud(dt float64) {
 	if boss != nil {
 		html("bossname", game.FoeName(boss.Kind))
 		set("#boss b", "transform", "scaleX("+num(boss.HP/boss.Full)+")")
+		class("boss", "fury", boss.Fury > 0)
 	}
 
 	// the crosshair opens up with every shot
@@ -325,7 +346,22 @@ func (a *app) offer(level int) {
 	var b strings.Builder
 	for i, c := range g.Offer {
 		tag, kind, name, about, box, picture, has, most := "Noodle", "", "", "", "0 0 100 100", "", 0, 0
-		if c.Weapon {
+		if c.Toy {
+			tag, kind = "New toy", "toy"
+			name, about = game.PerkList[c.N].Name, game.PerkList[c.N].About
+			if box, picture = "0 0 100 100", powers[c.N]; picture == "" {
+				box = "0 0 100 50"
+				for w := range game.Guns {
+					if w != game.Hairball && w.Key() == c.N {
+						tag, picture = "New weapon", weapons[w]
+					} else if w.Wider() == c.N {
+						tag, picture = "New path", weapons[w]
+					}
+				}
+			} else {
+				tag = "New power"
+			}
+		} else if c.Weapon {
 			w := game.Gun(c.N)
 			tag, box, picture = game.Arms[w].Name, "0 0 100 50", weapons[w]
 			has, most = g.P.Rank[w]-1, w.Steps()-1
@@ -368,8 +404,11 @@ func (a *app) offer(level int) {
 	if level > 0 {
 		title = "Level " + strconv.Itoa(level) + "! Pick an upgrade"
 	}
-	class("cards", "two", level < 0)
-	if level < 0 {
+	class("cards", "two", level == game.PathOffer)
+	if level == game.BoxOffer {
+		title = "It dropped a toy! Pick one to keep"
+	}
+	if level == game.PathOffer {
 		title = game.Arms[g.Offer[0].N].Name + ": choose a path"
 	}
 	html("offername", title)
@@ -378,7 +417,7 @@ func (a *app) offer(level int) {
 	}
 	html("offerkeys", "Move the mouse and click, or press"+keys)
 	a.chosen, a.slid = len(g.Offer)/2, 0
-	if level < 0 {
+	if level == game.PathOffer {
 		a.chosen = 0
 	}
 	a.point("cards")

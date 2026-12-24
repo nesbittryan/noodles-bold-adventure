@@ -90,6 +90,18 @@ func Foe(p Pen, f *game.Foe, look string, t float64) {
 	if f.Age < 0 {
 		return
 	}
+	if f.Size() != 1 {
+		p = p.Size(f.Size())
+	}
+	if f.Big && f.Mode != game.Under { // a ringleader
+		h := f.H / f.Size()
+		crown(p.At(0, h+0.12+0.04*math.Sin(t*3), 0), 0.24)
+		p.Light(v(0, h*0.6, 0), 1.6, 0xffd84a, 0.3)
+	}
+	if f.Fury > 0 { // nothing hurts it now
+		p = p.At(math.Sin(t*47)*0.07, 0, math.Cos(t*53)*0.07)
+		p.Light(v(0, f.H*0.5, 0), f.R*2.4, 0xff4a2a, 0.55+0.25*math.Sin(t*25))
+	}
 	space := look == "moon" || look == "aquarium"
 	switch f.Kind {
 	case game.Squirrel:
@@ -131,6 +143,8 @@ func Foe(p Pen, f *game.Foe, look string, t float64) {
 		nutcracker(p, f, t)
 	case game.Sock:
 		stray(p, f, t)
+	default:
+		critter(p, f, t)
 	}
 }
 

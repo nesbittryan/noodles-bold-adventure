@@ -32,6 +32,7 @@ type spark struct {
 
 // Scene is everything that moves, and what is left of what just happened.
 type Scene struct {
+	look    string // of the place that is being drawn
 	bits    []bit
 	flashes []flash
 	sparks  []spark
@@ -123,7 +124,8 @@ func (s *Scene) Tell(e game.Event) {
 	case game.Puff:
 		if e.N < 0 && e.Missile > game.Acorn {
 			c := [...]Color{game.Water: 0x8fdcff, game.Bird: 0xd4cff0, game.Feather: 0xf0e4c4, game.Fluff: 0xa9a4b8, game.Toast: 0xff7a2a, game.Flame: 0xff7a2a, game.Stinker: 0xb8f06a, game.Woof: 0xffe08a, game.Returned: 0xffffff,
-				game.Tentacle: 0xffa8c4, game.Ink: 0x4a2f7a, game.Nut: 0xb07a48, game.Shell: 0x8a5a32}[e.Missile]
+				game.Tentacle: 0xffa8c4, game.Ink: 0x4a2f7a, game.Nut: 0xb07a48, game.Shell: 0x8a5a32,
+				game.Ember: 0xff7a2a, game.Rubbish: 0xc4ccd8, game.Bolt: 0xff5a8a, game.Pill: 0xffffff, game.Spike: 0xb0702a, game.Snowball: 0xf4f8ff, game.Blow: 0xffffff}[e.Missile]
 			s.burst(at, 7, 4, 0.08, 0.4, 6, Cloth, Ball, c, 0xffffff)
 		} else if e.N < 0 {
 			s.burst(at, 6, 4, 0.07, 0.4, 12, Bark, Ball, 0xd99a4a, 0x6f4526)
@@ -196,6 +198,17 @@ func (s *Scene) Tell(e game.Event) {
 		s.flashes = append(s.flashes, flash{at: at, r: 2.5, color: 0xffe26a, end: 0.4, ring: true})
 	case game.Zap:
 		s.sparks = append(s.sparks, spark{a: at, b: e.To})
+	case game.Pop:
+		r := float64(e.N) / 10
+		s.burst(at, 22, 9, 0.17, 0.6, 9, Wool, Ball, 0xfffaf0, 0xffe26a)
+		s.flashes = append(s.flashes, flash{at: at, r: r, color: 0xffd84a, end: 0.25}, flash{at: at, r: r, color: 0xffffff, end: 0.3, ring: true})
+	case game.Crash:
+		c := blowColor[e.Text]
+		s.burst(at.Up(0.3), 14, 7, 0.13, 0.5, 11, Lit, Ball, c, 0xffffff)
+		s.flashes = append(s.flashes, flash{at: at.Up(0.15), r: 2.4, color: c, end: 0.3, ring: true})
+		s.Shake = math.Max(s.Shake, 0.3)
+	case game.Leader:
+		s.flashes = append(s.flashes, flash{at: at, r: 3.2, color: 0xffd84a, end: 0.45, ring: true})
 	case game.Beaten:
 		for i := range 8 {
 			s.burst(at.Add(v(float64(i%3)*3-3, 2, float64(i/3)*3-3)), 40, 9, 0.12, 2.6, 5, Lit, Box, 0xff6f91, 0xffd84a, 0x5fc4e8, 0x8fd06a, 0xb39cf0)
@@ -203,7 +216,10 @@ func (s *Scene) Tell(e game.Event) {
 	}
 }
 
-var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a, 0x3fa35a, 0x8b93b8, 0x545b75, 0x7a5a3e, 0xd8e0ec, 0x7a6aa8, 0xc98a4a, 0xc4508a, 0xc92f3a, 0xe8483f}
+var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a, 0x3fa35a, 0x8b93b8, 0x545b75, 0x7a5a3e, 0xd8e0ec, 0x7a6aa8, 0xc98a4a, 0xc4508a, 0xc92f3a, 0xe8483f,
+	game.Wasp: 0xffc832, game.Mole: 0x4a4258, game.Rat: 0x6a6474, game.Raccoon: 0x7c7a8c, game.SpaceMouse: 0xe8ebf4, game.Toad: 0x7a8fc8, game.Spider: 0x4a3a5c, game.Beetle: 0x2f6a5a,
+	game.Ant: 0x8a2f1c, game.Chili: 0xe03a2a, game.Popcorn: 0xfffaf0, game.DustBunny: 0xb4aec2, game.Iron: 0x3f7fd8, game.Flea: 0x5a2a1c, game.PillBottle: 0xf08a2a, game.Syringe: 0x6fe88a,
+	game.Piranha: 0x3f8a9a, game.Puffer: 0xf7c23e, game.Jellyfish: 0xc88af0, game.Gingerbread: 0xb0702f, game.Snowman: 0xf4f8ff, game.Bauble: 0xe8483f}
 
 // jet is the water that goes from the spray bottle to somebody.
 func (s *Scene) jet(at, to V) {
@@ -290,6 +306,7 @@ func (s *Scene) Pass(dt float64) {
 func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 	p := NewPen(b)
 	look := g.Arena.Look
+	s.look = look
 	for _, f := range g.Foes {
 		Foe(p, f, look, t)
 		jets(p, g, f, t)
@@ -437,7 +454,11 @@ func (s *Scene) shot(p Pen, o *game.Shot, t float64) {
 	way := o.Vel.Unit()
 	if o.Foe {
 		if o.What != game.Acorn {
-			missile(p, o)
+			if o.What == game.Blow {
+				blow(p, o, s.look)
+			} else {
+				missile(p, o)
+			}
 			return
 		}
 		Acorn(q.Yaw(o.Age*9).Pitch(o.Age*12).Inked(ink), 0.24)
