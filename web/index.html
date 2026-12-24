@@ -143,6 +143,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 .shelf dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0 8px; font-size: 13px; line-height: 1.3; text-align: left; } .shelf dt { opacity: .7; } .shelf dd { margin: 0; font-weight: 600; }
 .shelf > div { background: var(--cream); color: var(--ink); padding: 6px 10px 7px; font-size: 13px; line-height: 1.25; min-height: 62px; } .shelf > div b { display: block; font-size: 15.5px; line-height: 1.2; }
 .shelf > .foe { padding: 12px 14px 16px; font-size: 14.5px; line-height: 1.3; text-align: left; display: grid; gap: 8px; align-content: start; } .shelf > .foe svg { width: 100%; height: 130px; } .shelf > .foe b { font-size: 21px; } .foe strong { display: block; font-size: 13px; opacity: .7; }
+.shelf.foes h3 { margin: 10px 0 2px; font-size: 26px; } .shelf.foes h3 small { margin-left: .5em; font-size: 15px; font-weight: 500; color: var(--cream); }
 .foe.secret svg { filter: brightness(0); opacity: .55; } .shelf > .foe.secret { place-content: stretch; text-align: center; }
 .shelf > .secret { background: #fff6e612; color: #fff6e68c; display: grid; place-content: center; } .shelf .secret b { font-size: 20px; }
 #saved { font-size: 24px; line-height: 1.2; font-weight: 700; }
@@ -154,7 +155,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
 #perks b { font-size: 17px; white-space: nowrap; } #perks span { grid-column: 1 / -1; font-size: 13.5px; min-height: 2.7em; line-height: 1.28; } #perks em { font-style: normal; font-weight: 700; grid-column: 2; }
 #perks .pips { align-items: center; grid-column: 1; }
 #cheats { z-index: 8; background: #141226e0; } #cheats .card { width: min(600px, 100%); gap: 14px; } #cheats .slide { grid-template-columns: 6.5em 1fr 6em; } #cheats h3 { margin: 0; font-size: 20px; color: var(--gold); } #cheats .pick button { flex: 1 1 80px; } #cheats .pick [aria-pressed=true] { background: var(--gold); } #pause .card { width: min(980px, 100%); } #pause h3 { margin: 0 0 10px; font-size: 20px; line-height: 1.2; color: var(--gold); }
-.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; align-items: start; } .slides { display: grid; gap: 14px; } .slides .slide { grid-template-columns: 7em 1fr 3em; } #treatcount { font-size: 20px; }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; align-items: start; } .slides { display: grid; gap: 14px; } #pause .slides h3 { margin: 0; } .slides .slide { grid-template-columns: 7em 1fr 3em; } #treatcount { font-size: 20px; }
 #xp { left: 24px; top: 116px; font-size: 20px; font-weight: 700; color: #a5ffc8; }
 #xp i { display: block; width: 190px; height: 11px; margin-top: 3px; background: #1b1a2ea0; overflow: hidden; }
 #xp b { display: block; height: 100%; background: #7dffb0; transform-origin: left; }
@@ -213,7 +214,7 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
   <h2 id="pausename">Paused</h2>
   <div class="halves">
     <div class="slides">
-      <h3 style="margin: 0">Settings</h3>
+      <h3>Mouse, picture and sound</h3>
       <div class="slide"><label for="turn">Mouse speed</label><input id="turn" type="range" min="10" max="300" step="5"><output></output></div>
       <div class="slide"><label for="wide">Field of view</label><input id="wide" type="range" min="65" max="110" step="1"><output></output></div>
       <div class="slide"><label for="loud">Sounds</label><input id="loud" type="range" min="0" max="100" step="5"><output></output></div>
@@ -227,7 +228,8 @@ input[type=range] { accent-color: var(--gold); width: 100%; height: 26px; }
       <span>Right click, or <kbd>G</kbd></span><span>Alternate fire, once a weapon has it</span>
       <span><kbd>Space</kbd></span><span>Jump, and again in the air</span>
       <span><kbd>E</kbd></span><span>Pounce, and nothing can hurt you</span>
-      <span>Numbers, or wheel</span><span>Swap weapon</span>
+      <span><kbd>1</kbd> to <kbd>4</kbd>, or wheel</span><span>Swap weapon</span>
+      <span><kbd>5</kbd></span><span>Swap what is on your shoulder</span>
       <span><kbd>Q</kbd>, <kbd>R</kbd></span><span>Zoomies and Feral, from the cat basket</span>
       <span><kbd>Esc</kbd> or <kbd>P</kbd></span><span>Pause, and these settings</span>
       <span><kbd>M</kbd></span><span>Sound on or off</span>

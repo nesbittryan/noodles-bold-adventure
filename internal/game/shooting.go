@@ -33,6 +33,9 @@ func (g *Game) fire(in Input) {
 	p.Wait -= Tick
 	p.Wait2 -= Tick
 	g.spin(in)
+	if in.Swap == int(Held)+1 {
+		g.remount()
+	}
 	if p.Power == Feral {
 		in.Fire = in.Fire || in.Alt
 		g.swipe(in)
@@ -72,8 +75,6 @@ func (g *Game) fire(in Input) {
 	switch p.Gun {
 	case Hairball:
 		g.shoot(eye, way, w)
-	case Spray:
-		g.squirt(eye, way, w)
 	case Rifle:
 		g.skewer(eye, way, w)
 	case Tennis:
@@ -102,7 +103,7 @@ func (g *Game) fire(in Input) {
 func (g *Game) HasAlt() bool {
 	w := g.Arm(g.P.Gun)
 	switch g.P.Gun {
-	case Hairball, Spray:
+	case Hairball:
 		return w.More
 	case Yarn:
 		return w.Toy
@@ -112,8 +113,7 @@ func (g *Game) HasAlt() bool {
 	return false
 }
 
-// alt fires the other way: hairballs from the left paw, a toy from the yarn launcher, or all
-// of the water at once. It does not wait for the first way.
+// alt fires the other way: hairballs from the left paw, or a toy from the yarn launcher. It does not wait for the first way.
 func (g *Game) alt(in Input) {
 	p := &g.P
 	if p.Wait2 > 0 || p.Gun == Rifle || !g.HasAlt() {
@@ -127,14 +127,9 @@ func (g *Game) alt(in Input) {
 		g.shoot(eye, way, w).Off = g.paw(-1)
 		return
 	}
-	if p.Gun == Yarn && p.Mice < 1 || p.Gun == Spray && p.Ammo[Spray] < 1 {
+	if p.Mice < 1 {
 		p.Wait2 = 0.4
 		g.say(Event{Kind: Dry})
-		return
-	}
-	if p.Gun == Spray {
-		p.Wait, p.Wait2 = 0.6, 0.6
-		g.soak()
 		return
 	}
 	p.Mice--
@@ -172,15 +167,41 @@ func (g *Game) Refill(w Gun) {
 	if k.Toy {
 		g.P.Mice = MostMice
 	}
+	if w == Spray {
+		g.P.Dry = false
+	}
 }
 
-// shoulder is the laser that fires by itself, at whoever is closest in front of the cat.
-func (g *Game) shoulder() {
+// mount puts a weapon on the shoulder. The one that was there keeps what it has, and waits.
+func (g *Game) mount(w Gun) {
 	p := &g.P
-	if p.Rank[Shoulder] == 0 {
-		return
+	p.Mount, p.Zapping, p.zap, p.Marks = w, 0, 0, [2]*Foe{}
+	g.say(Event{Kind: Mounted, N: int(w)})
+}
+
+// remount puts the other one on the shoulder, if there is another one.
+func (g *Game) remount() {
+	for w := Held; w < Guns; w++ {
+		if w != g.P.Mount && g.P.Rank[w] > 0 {
+			g.mount(w)
+			return
+		}
 	}
-	w := g.Arm(Shoulder)
+}
+
+// shoulder is whatever sits there. It fires by itself.
+func (g *Game) shoulder() {
+	switch g.P.Mount {
+	case Spray:
+		g.squirt()
+	case Laser:
+		g.laser()
+	}
+}
+
+// laser burns whoever is closest in front of the cat, and then has to charge.
+func (g *Game) laser() {
+	p, w := &g.P, g.Arm(Laser)
 	eye := p.Pos.Up(Eye)
 	if p.Zapping <= 0 {
 		p.Marks = [2]*Foe{}
@@ -188,7 +209,7 @@ func (g *Game) shoulder() {
 			return
 		}
 		p.Charge, p.Zapping, p.zap = 0, zapTime, 0
-		g.say(Event{Kind: Shoot, N: int(Shoulder), At: eye})
+		g.say(Event{Kind: Shoot, N: int(Laser), At: eye})
 	}
 	p.Zapping -= Tick
 	p.zap -= Tick
@@ -225,31 +246,58 @@ func (g *Game) facing(eye V, f *Foe) bool {
 	return to.Len()-f.R < zapFar && to.Unit().Dot(vec.Dir(g.P.Yaw, g.P.Pitch)) > math.Cos(zapWide) && g.Arena.Sees(eye, f.Mid())
 }
 
-// squirt hits everyone in front, as long as they are close.
-func (g *Game) squirt(eye, way V, w gunFacts) {
+// squirt soaks everybody who is close, on all sides, one squirt right after the other until the bottle is empty. Then it
+// has to fill up all the way. While nobody is near it fills up as well.
+func (g *Game) squirt() {
+	p, w := &g.P, g.Arm(Spray)
+	eye := p.Pos.Up(Eye)
+	var all []*Foe
+	p.Marks[0] = nil
+	near := math.Inf(1)
 	for _, f := range g.Foes {
-		to := f.Mid().Sub(eye)
-		d := math.Max(0, to.Len()-f.R)
-		off := math.Acos(vec.Clamp(to.Unit().Dot(way), -1, 1)) - math.Atan2(f.R, to.Len())
-		if d > w.Wide || off > sprayWide || !g.Arena.Sees(eye, f.Mid()) {
+		d := f.Mid().Sub(eye).Len() - f.R
+		if d > w.Wide || !f.there() || !g.Arena.Sees(eye, f.Mid()) {
 			continue
 		}
+		if all = append(all, f); d < near {
+			near, p.Marks[0] = d, f
+		}
+	}
+	p.zap = math.Max(0, p.zap-Tick)
+	if p.Ammo[Spray] < 1 {
+		p.Dry = true
+	}
+	if p.Dry || len(all) == 0 {
+		if p.Ammo[Spray] = math.Min(w.Full, p.Ammo[Spray]+w.Full/w.Fill*Tick); p.Ammo[Spray] >= w.Full {
+			p.Dry = false
+		}
+		return
+	}
+	if p.zap > 0 {
+		return
+	}
+	p.Ammo[Spray]--
+	p.zap = w.Wait
+	from := eye.Add(vec.Dir(p.Yaw, p.Pitch)).Sub(vec.Dir(p.Yaw+math.Pi/2, 0).Mul(0.7))
+	g.say(Event{Kind: Shoot, N: int(Spray), At: from})
+	for _, f := range all {
+		to := f.Mid().Sub(eye)
+		g.say(Event{Kind: Drench, At: from, To: f.Mid()})
 		if w.More {
 			f.Wet = 3
 		}
-		g.hit(f, w.Hurt*(1-0.4*d/w.Wide), f.Mid(), way.Flat().Unit().Up(0.3).Mul(9))
+		g.hit(f, w.Hurt*(1-0.4*math.Max(0, to.Len()-f.R)/w.Wide), f.Mid(), to.Flat().Unit().Up(0.2).Mul(3))
 	}
 }
 
 const (
-	sprayWide = 0.25 // in radians, to each side
-	toyStays  = 2.6  // how long a toy sits there before it goes off
-	toyCalls  = 15.0 // how far away they notice it
-	MostMice  = 2    // how many toys the yarn launcher holds
-	zapTime   = 0.42 // how long the shoulder laser fires
-	zapEach   = 0.06 // between hits
-	zapFar    = 14.0
-	zapWide   = 0.55 // in radians, to each side
+	toyStays = 2.6  // how long a toy sits there before it goes off
+	toyCalls = 15.0 // how far away they notice it
+	MostMice = 2    // how many toys the yarn launcher holds
+	zapTime  = 0.42 // how long the shoulder laser fires
+	zapEach  = 0.06 // between hits
+	zapFar   = 14.0
+	zapWide  = 0.55 // in radians, to each side
 )
 
 // Prey is who a ball of yarn that flies this way would go after: the one that is the least out of the way.

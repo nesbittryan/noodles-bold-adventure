@@ -86,6 +86,7 @@ type app struct {
 	sure           bool               // the button to reset everything was clicked once
 	seen           map[string]bool    // what was picked in any run, see game.Unlock
 	altFor         [game.Guns]float64 // how long the tip for the right mouse button was there
+	mountFor       float64            // the same for the key that changes what is on the shoulder
 	cheated        bool               // this run does not count as a best
 	wheeled        float64
 }
@@ -351,7 +352,7 @@ func (a *app) begin(skip *game.Skip, cheated bool) {
 	}
 	a.began = a.g.Time
 	a.points = 0
-	a.did, a.altFor = map[string]bool{}, [game.Guns]float64{}
+	a.did, a.altFor, a.mountFor = map[string]bool{}, [game.Guns]float64{}, 0
 	a.arrive()
 	a.resume()
 }
@@ -466,6 +467,9 @@ func (a *app) controls() {
 			a.did["pounce"] = true
 		case "Digit1", "Digit2", "Digit3", "Digit4", "Digit5":
 			a.in.Swap = int(code[5] - '0')
+			if a.in.Swap > int(game.Held) {
+				a.did["mount"] = true
+			}
 		case "KeyQ":
 			a.in.Zoom = true
 		case "KeyR":
@@ -720,11 +724,11 @@ func (a *app) tell(e game.Event) {
 	here := func(name string) { a.sound.play(name, 1, 0) }
 	switch e.Kind {
 	case game.Shoot:
-		if name := map[int]string{int(game.Spray): "soak", int(game.Rifle): "fire3"}[e.N]; e.Alt && name != "" {
-			here(name)
+		if e.Alt && e.N == int(game.Rifle) {
+			here("burn")
 			break
 		}
-		a.sound.play("shoot"+strconv.Itoa(e.N), []float64{0.5, 0.9, 0.9, 1, 0.45, 0.6}[e.N], 0)
+		a.sound.play("shoot"+strconv.Itoa(e.N), []float64{0.5, 0.9, 1, 0.45, 0.45, 0.6}[e.N], 0)
 	case game.Warm:
 		a.sound.play("warm", 0.7, 0)
 	case game.Hot:
@@ -855,6 +859,8 @@ func (a *app) tell(e game.Event) {
 		here("blast")
 	case game.Mew:
 		a.sound.play("mew", 0.35, side)
+	case game.Mounted:
+		here("swap")
 	case game.Filled:
 		a.full[e.N] = 1.6
 		a.sound.play("full", 0.6, 0)
@@ -944,7 +950,7 @@ func (a *app) drawGame(dt float64) {
 	a.paws.Clear()
 	a.world.Lights = append(a.world.Lights, a.lamps...)
 	a.scene.Draw(&a.world, g, a.t)
-	a.scene.Beam(&a.world, g, cam)
+	a.scene.Beam(&a.world, g, cam, a.t)
 	a.scene.Paws(&a.paws, g, cam, a.t)
 	a.screen.Draw(gl.View{At: cam, Tall: a.tall(), Time: a.t, Dark: g.Dark, World: &a.world, Paws: &a.paws})
 }
