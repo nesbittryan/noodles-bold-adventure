@@ -42,14 +42,14 @@ type Gun int
 
 const (
 	Hairball Gun = iota
-	Spray
 	Yarn
 	Rifle
 	Tennis
-	Shoulder // this one fires by itself
+	Spray // from here on they sit on the shoulder, one at a time, and fire by themselves
+	Laser
 	Guns
 
-	Held = Shoulder // how many of them go in the paw
+	Held = Spray // how many of them go in the paw
 )
 
 type gunFacts struct {
@@ -68,10 +68,10 @@ type gunFacts struct {
 
 var Arms = [Guns]gunFacts{
 	{Name: "Hairballs", Wait: 0.12, Hurt: 10, Speed: 72, R: 0.16},
-	{Name: "Spray bottle", Wait: 0.38, Hurt: 120, Full: 12, Fill: 7, Wide: 6.5},
 	{Name: "Yarn launcher", Wait: 0.7, Hurt: 75, Speed: 34, R: 0.3, Full: 8, Fill: 13.2, Wide: 4},
 	{Name: "Chopstick rail gun", Wait: 1.1, Hurt: 230, Full: 16, Fill: 12},
 	{Name: "Tennis ball machine", Wait: 0.06, Hurt: 16, Speed: 66, R: 0.17, Full: 320, Fill: 48, Once: true},
+	{Name: "Spray bottle", Wait: 0.16, Hurt: 40, Full: 6, Fill: 7, Wide: 6.5},
 	{Name: "Shoulder laser", Wait: 6, Hurt: 15},
 }
 
@@ -109,9 +109,11 @@ type Player struct {
 	Wait2      float64 // the same for the other way to fire
 	safe       V
 	slick      bool    // on something slippery
+	Mount      Gun     // what is on the shoulder, or Hairball for nothing
+	Dry        bool    // the spray bottle is empty, and has to fill up all the way first
 	Charge     float64 // of the shoulder laser, up to 1
 	Zapping    float64 // how much longer it fires
-	Marks      [2]*Foe // who it fires at. The second one is for the upgrade
+	Marks      [2]*Foe // who the one on the shoulder fires at. The second one is for the upgrade of the laser
 	zap        float64
 	Wild       float64 // the meter for the powers, up to 1
 	Power      Power
@@ -228,6 +230,8 @@ const (
 	Stamp  // the paw comes down at the end of a mighty pounce
 	Limb   // an arm of the octopus is gone
 	Filled // a weapon that is put away has everything again
+	Drench // water goes from the shoulder to somebody
+	Mounted
 )
 
 // Event is something that just happened, for whoever draws it and plays the sounds.
@@ -250,7 +254,7 @@ type Input struct {
 	Dash        bool // just pressed
 	Fire        bool
 	Alt         bool    // the other way to fire, which only some weapons have
-	Swap        int     // 1 to 5 for a weapon, 0 for none
+	Swap        int     // 1 to 4 for a weapon, 5 for the other one on the shoulder, 0 for none
 	Zoom, Feral bool    // just pressed
 	Kind        float64 // how far off a shot may be and still go where it was meant to, in radians
 	Pick        int     // 1 to 4, when choosing
@@ -306,7 +310,9 @@ func New(mood int, seed uint64, perks Perks) *Game {
 	most := hearts + perks[PerkFur]
 	g.P = Player{Body: Body{R: 0.38, H: 1.2, Step: 0.45}, Hearts: most, Most: most}
 	g.P.Rank[Hairball] = 1
-	g.P.Rank[Spray] = perks[PerkToy]
+	if perks[PerkToy] > 0 {
+		g.gain(Choice{true, int(Spray)})
+	}
 	g.Give(perks[PerkLunch])
 	g.spare = perks[PerkLives]
 	g.Enter(g.someplace())
@@ -335,7 +341,7 @@ func (g *Game) Enter(a *Arena) {
 	p.Pos, p.Vel, p.Yaw, p.Pitch, p.safe = a.Start, V{}, a.Yaw, 0, a.Start
 	p.Daze, p.Dash, p.DashRest, p.Wait, p.Wait2, p.Heat, p.Slam = 0, 0, 0, 0, 0, 0, false
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
-	for w := Spray; w < Held; w++ {
+	for w := Yarn; w <= Spray; w++ {
 		if !Arms[w].Once { // that one goes on with what it has
 			g.Refill(w)
 		}

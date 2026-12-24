@@ -101,6 +101,11 @@ func (a *app) tools() {
 		}
 		return nil
 	})
+	add("mount", func(x []js.Value) any { a.g.P.Mount = game.Gun(x[0].Int()); return nil }) // what is on the shoulder
+	add("charge", func(x []js.Value) any {                                                  // how full that is, from 0 to 1
+		a.g.P.Charge, a.g.P.Ammo[game.Spray] = x[0].Float(), math.Round(x[0].Float()*a.g.Arm(game.Spray).Full)
+		return nil
+	})
 	add("wild", func([]js.Value) any { a.g.P.Wild = 1; return nil })
 	add("hold", func([]js.Value) any { a.hold = true; return nil })
 	add("pass", func(x []js.Value) any { // move on by so many seconds, and draw once

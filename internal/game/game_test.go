@@ -141,17 +141,17 @@ func TestLocked(t *testing.T) {
 			t.Errorf("%s: locked is %v", Ranks[w][0].Name, g.Locked(w))
 		}
 	}
-	for w := Spray; w < Guns; w++ {
+	for w := Yarn; w < Guns; w++ {
 		one := Perks{}
 		one[keys[w]] = 1
 		g := New(1, 1, one)
-		for o := Spray; o < Guns; o++ {
+		for o := Yarn; o < Guns; o++ {
 			if g.Locked(o) != (o != w) {
 				t.Errorf("with the %s, the %s: locked is %v", PerkList[keys[w]].Name, Ranks[o][0].Name, g.Locked(o))
 			}
 		}
 	}
-	if g := New(1, 1, Perks{PerkToy: 1}); g.Locked(Spray) || g.P.Rank[Spray] != 1 {
+	if g := New(1, 1, Perks{PerkToy: 1}); g.Locked(Spray) || g.P.Rank[Spray] != 1 || g.P.Mount != Spray {
 		t.Error("the favourite toy does not bring the spray bottle")
 	}
 }
@@ -185,7 +185,7 @@ func TestOffer(t *testing.T) {
 }
 
 func TestRecharge(t *testing.T) {
-	for w := Spray; w < Held; w++ {
+	for w := Yarn; w < Held; w++ {
 		g := empty()
 		g.P.Rank[w], g.P.Gun, g.P.Ammo[w] = 1, w, 0
 		g.wait(2, Input{})
@@ -275,19 +275,79 @@ func TestStamp(t *testing.T) {
 	}
 }
 
-// The spray bottle is for up close, and only for that.
+// The spray bottle soaks everybody close by, on all sides, until it is empty. Then it fills up before it goes on.
 func TestSpray(t *testing.T) {
-	for _, c := range []struct {
-		at   V
-		hits bool
-	}{{V{Z: -4}, true}, {V{Z: -9}, false}, {V{X: 4}, false}, {V{Z: 4}, false}} {
-		g := empty()
-		g.P.Rank[Spray], g.P.Gun, g.P.Ammo[Spray] = 1, Spray, 5
-		f := g.addFoe(Squirrel, c.at)
-		g.fire(Input{Fire: true})
-		if (f.HP <= 0) != c.hits {
-			t.Errorf("the one at %v has %.0f left", c.at, f.HP)
+	g := empty()
+	g.gain(Choice{true, int(Spray)})
+	full := g.P.Ammo[Spray]
+	near := []*Foe{g.addFoe(Vacuum, V{Z: -4}), g.addFoe(Vacuum, V{X: 4}), g.addFoe(Vacuum, V{Z: 5})}
+	far, hid := g.addFoe(Vacuum, V{Z: -10}), g.addFoe(Vacuum, V{X: -5})
+	g.Arena.Solids = []Solid{box("wall", -4, 0, -3, -3, 4, 3)}
+	for _, f := range g.Foes {
+		f.HP, f.Full = 1e6, 1e6
+	}
+	pass := func(s float64) (n int) {
+		g.Take()
+		for range int(s / Tick) {
+			g.shoulder()
 		}
+		for _, e := range g.Take() {
+			if e.Kind == Shoot {
+				n++
+			}
+		}
+		return
+	}
+	if n := pass(1.5); float64(n) != full {
+		t.Errorf("%d squirts, and not %.0f", n, full)
+	}
+	for _, f := range near {
+		if f.HP == f.Full {
+			t.Errorf("the one at %v is dry", f.Pos)
+		}
+	}
+	if far.HP != far.Full || hid.HP != hid.Full {
+		t.Error("it reached too far, or through a wall")
+	}
+	if n := pass(Arms[Spray].Fill * 0.7); n != 0 {
+		t.Errorf("%d squirts before it was full", n)
+	}
+	if n := pass(Arms[Spray].Fill * 0.4); float64(n) != full {
+		t.Errorf("%d squirts after it was full", n)
+	}
+	g.Foes = nil
+	g.P.Ammo[Spray], g.P.Dry = 3, false
+	if pass(Arms[Spray].Fill); g.P.Ammo[Spray] != full {
+		t.Errorf("with nobody around it went from 3 to %.1f", g.P.Ammo[Spray])
+	}
+}
+
+// Only one of them is on the shoulder. What is picked last goes there, and a key changes it.
+func TestMount(t *testing.T) {
+	g := empty()
+	swap := Input{Swap: int(Held) + 1}
+	if g.fire(swap); g.P.Mount != Hairball {
+		t.Error("there is something on the shoulder, out of nowhere")
+	}
+	g.gain(Choice{true, int(Spray)})
+	if g.fire(swap); g.P.Mount != Spray || g.P.Gun != Hairball {
+		t.Errorf("mounted %d, holding %d", g.P.Mount, g.P.Gun)
+	}
+	g.gain(Choice{true, int(Laser)})
+	if g.P.Mount != Laser {
+		t.Error("the new one is not on the shoulder")
+	}
+	g.P.Ammo[Spray], g.P.Charge = 2, 0
+	g.wait(2, Input{})
+	if g.P.Ammo[Spray] != 2 || g.P.Charge == 0 {
+		t.Errorf("%.1f in the bottle, laser at %.1f", g.P.Ammo[Spray], g.P.Charge)
+	}
+	if g.fire(swap); g.P.Mount != Spray {
+		t.Error("it did not change back")
+	}
+	g.gain(Choice{true, int(Laser)})
+	if g.P.Mount != Spray {
+		t.Error("an upgrade for the other one changed it")
 	}
 }
 
@@ -317,10 +377,10 @@ func TestYarnSeeks(t *testing.T) {
 	}
 }
 
-// The shoulder laser takes the closest one in front, not too far away, and then has to charge.
-func TestShoulder(t *testing.T) {
+// The laser takes the closest one in front, not too far away, and then has to charge.
+func TestLaser(t *testing.T) {
 	g := empty()
-	g.P.Rank[Shoulder] = 1
+	g.gain(Choice{true, int(Laser)})
 	near, far := g.addFoe(Vacuum, V{Z: -6}), g.addFoe(Vacuum, V{X: 3, Z: -12})
 	others := []*Foe{g.addFoe(Vacuum, V{Z: 5}), g.addFoe(Vacuum, V{X: 5}), g.addFoe(Vacuum, V{X: -4, Z: -18})}
 	for _, f := range g.Foes {
@@ -340,7 +400,7 @@ func TestShoulder(t *testing.T) {
 	if near.HP != was {
 		t.Error("it did not stop to charge")
 	}
-	g.P.Rank[Shoulder] = len(Ranks[Shoulder])
+	g.P.Rank[Laser] = len(Ranks[Laser])
 	pass(4)
 	if far.HP == far.Full {
 		t.Error("the second dot did nothing")
@@ -361,12 +421,12 @@ func TestNextGun(t *testing.T) {
 		without    Gun // not picked in this run
 		ammo       ammo
 	}{
-		{"the next one", Spray, Yarn, Hairball, ammo{Yarn: 8, Rifle: 16, Tennis: 320}},
-		{"past an empty one", Spray, Rifle, Hairball, ammo{Rifle: 16, Tennis: 320}},
-		{"past one that is hardly filled", Spray, Rifle, Hairball, ammo{Yarn: 1, Rifle: 16}},
-		{"past one that is not there", Spray, Rifle, Yarn, ammo{Yarn: 8, Rifle: 16}},
-		{"round to the start, past the hairballs", Tennis, Spray, Hairball, ammo{Spray: 12, Yarn: 8}},
-		{"what is left of the tennis balls", Rifle, Tennis, Hairball, ammo{Tennis: 5, Spray: 12}},
+		{"the next one", Yarn, Rifle, Hairball, ammo{Rifle: 16, Tennis: 320}},
+		{"past an empty one", Yarn, Tennis, Hairball, ammo{Tennis: 320}},
+		{"past one that is hardly filled", Yarn, Tennis, Hairball, ammo{Rifle: 1, Tennis: 320}},
+		{"past one that is not there", Yarn, Tennis, Rifle, ammo{Rifle: 16, Tennis: 320}},
+		{"round to the start, past the hairballs", Tennis, Yarn, Hairball, ammo{Yarn: 8, Rifle: 16}},
+		{"what is left of the tennis balls", Rifle, Tennis, Hairball, ammo{Tennis: 5, Yarn: 8}},
 		{"nothing left", Yarn, Hairball, Hairball, ammo{}},
 	} {
 		g := empty()
@@ -619,7 +679,7 @@ func wild() *Game {
 		g.P.Rank[w] = 1
 		g.P.Ammo[w] = g.Arm(w).Full
 	}
-	g.P.Rank[Shoulder], g.Perks[PerkKitten] = 0, 0
+	g.Perks[PerkKitten] = 0
 	return g
 }
 
@@ -766,31 +826,6 @@ func TestBurningChopstick(t *testing.T) {
 	hold(g, 0.1, Input{})
 	if booms(g) != 1 || all[0].HP == all[0].Full {
 		t.Errorf("at the wall: %.0f left", all[0].HP)
-	}
-}
-
-// The last upgrade of the spray bottle empties it on everyone around, once.
-func TestSoak(t *testing.T) {
-	for _, rank := range []int{len(Ranks[Spray]) - 1, len(Ranks[Spray])} {
-		g := empty()
-		g.P.Rank[Spray], g.P.Gun = rank, Spray
-		g.Refill(Spray)
-		full := g.P.Ammo[Spray]
-		var near []*Foe
-		for _, p := range []V{{Z: -5}, {Z: 5}, {X: 5}, {X: -5}} {
-			near = append(near, g.addFoe(Vacuum, p))
-		}
-		far := g.addFoe(Vacuum, V{X: 12})
-		g.fire(Input{Alt: true})
-		on := rank == len(Ranks[Spray])
-		for _, f := range near {
-			if (f.HP < f.Full) != on {
-				t.Errorf("rank %d: the one at %v has %.0f of %.0f", rank, f.Pos, f.HP, f.Full)
-			}
-		}
-		if far.HP != far.Full || (g.P.Ammo[Spray] == 0) != on || !on && g.P.Ammo[Spray] != full {
-			t.Errorf("rank %d: %.0f of %.0f left", rank, g.P.Ammo[Spray], full)
-		}
 	}
 }
 

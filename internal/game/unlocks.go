@@ -29,7 +29,10 @@ type Shelf struct {
 	All  []Unlock
 }
 
-func rankID(w Gun, n int) string { return fmt.Sprintf("gun%d.%d", w, n) }
+// kept is the number that each weapon is remembered under. It stays the same when they are put in another order.
+var kept = [Guns]int{Hairball: 0, Spray: 1, Yarn: 2, Rifle: 3, Tennis: 4, Laser: 5}
+
+func rankID(w Gun, n int) string { return fmt.Sprintf("gun%d.%d", kept[w], n) }
 
 func catID(i, has int) string {
 	if i == UpJet && has > 0 {
@@ -154,7 +157,10 @@ func FoeFiles() (out []FoeFile) {
 func (w Gun) Facts() [][2]string {
 	k := Arms[w]
 	round := func(x float64) string { return strconv.FormatFloat(math.Round(x*10)/10, 'f', -1, 64) }
-	if w == Shoulder {
+	switch w {
+	case Spray:
+		return [][2]string{{"Damage", round(k.Hurt) + " a squirt, to everyone close"}, {"Fires", round(k.Full) + " squirts in a row, by itself"}, {"Refills", "in " + round(k.Fill) + " s"}, {"Reach", round(k.Wide) + " m, all around"}}
+	case Laser:
 		return [][2]string{{"Damage", fmt.Sprintf("%.0f, %.0f times in a row", k.Hurt, zapTime/zapEach)}, {"Fires", "every " + round(k.Wait) + " s, by itself"}, {"Reach", round(zapFar) + " m"}}
 	}
 	out := [][2]string{{"Damage", round(k.Hurt)}, {"Speed", round(1/k.Wait) + " shots a second"}}
@@ -169,7 +175,7 @@ func (w Gun) Facts() [][2]string {
 	if k.Wide > 0 {
 		out = append(out, [2]string{"Reach", round(k.Wide) + " m"})
 	}
-	if s := [Guns]string{Hairball: "left paw, with the last upgrade", Spray: "full circle, with the last upgrade", Yarn: "mouse, with an upgrade", Rifle: "hold it for a burning chopstick"}[w]; s != "" {
+	if s := [Guns]string{Hairball: "left paw, with the last upgrade", Yarn: "mouse, with an upgrade", Rifle: "hold it for a burning chopstick"}[w]; s != "" {
 		out = append(out, [2]string{"Right click", s})
 	}
 	return out

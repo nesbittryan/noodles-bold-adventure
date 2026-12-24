@@ -49,9 +49,9 @@ var PerkList = [perks]struct {
 	PerkLuck:   {"Pick of the litter", "One more upgrade to choose from", []int{45}},
 	PerkLives:  {"Spare life", "Get up again once in every run", []int{60, 150}},
 
-	PerkSpray:  {"Spray bottle", "Soaks everyone right in front of you, very hard", []int{10}},
+	PerkSpray:  {"Spray bottle", "For your shoulder. Soaks everyone close to you, all by itself", []int{10}},
 	PerkYarn:   {"Yarn launcher", "Goes after them, and then goes off in the middle of them", []int{20}},
-	PerkLaser:  {"Shoulder laser", "Fires by itself at whoever is closest in front of you", []int{25}},
+	PerkLaser:  {"Shoulder laser", "For your shoulder. Fires by itself at whoever is closest in front of you", []int{25}},
 	PerkRifle:  {"Chopstick rail gun", "One slow, very hard shot, through everyone in line", []int{30}},
 	PerkTennis: {"Tennis ball machine", "Very many balls, which bounce from one to the next", []int{40}},
 	PerkZoom:   {"Zoomies", "Fill the meter, then Q: triple damage, and run them over", []int{45, 80, 130}},
@@ -66,7 +66,7 @@ var Groups = []struct {
 	Name string
 	All  []int
 }{
-	{"New weapons to find in a run", []int{PerkSpray, PerkYarn, PerkLaser, PerkRifle, PerkTennis}},
+	{"New weapons to find in a run", []int{PerkYarn, PerkRifle, PerkTennis, PerkSpray, PerkLaser}},
 	{"Powers", []int{PerkZoom, PerkFeral, PerkCatnip, PerkKitten, PerkBlast}},
 	{"Noodle", []int{PerkFur, PerkClaws, PerkCharge, PerkLegs, PerkLunch, PerkNose, PerkToy, PerkLuck, PerkLives}},
 }

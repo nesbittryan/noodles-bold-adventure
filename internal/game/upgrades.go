@@ -133,6 +133,8 @@ func (g *Game) gain(c Choice) {
 		g.Refill(w)
 		if p.Rank[w] == 1 && w < Held {
 			p.Gun = w
+		} else if p.Rank[w] == 1 {
+			g.mount(w)
 		}
 		return
 	}

@@ -3,11 +3,11 @@ package game
 import "math"
 
 // keys is the perk that unlocks each weapon. Only the hairballs are there from the start.
-var keys = [Guns]int{Spray: PerkSpray, Yarn: PerkYarn, Rifle: PerkRifle, Tennis: PerkTennis, Shoulder: PerkLaser}
+var keys = [Guns]int{Spray: PerkSpray, Yarn: PerkYarn, Rifle: PerkRifle, Tennis: PerkTennis, Laser: PerkLaser}
 
 // Locked says whether a weapon still has to be unlocked with golden treats before it can be picked.
 func (g *Game) Locked(w Gun) bool {
-	if w == Spray && g.Perks[PerkToy] > 0 { // it is in the paw already
+	if w == Spray && g.Perks[PerkToy] > 0 { // it is on the shoulder already
 		return false
 	}
 	return w != Hairball && g.Perks[keys[w]] == 0
@@ -107,24 +107,6 @@ func (g *Game) burn(in Input) {
 	}
 	if stuck {
 		g.explode(eye.Add(way.Mul(math.Max(0, t-0.15))), w.Hurt*fireHurt, fireWide, true)
-	}
-}
-
-// soak empties the whole spray bottle in a circle around the cat. The more there was in it, the harder it is.
-func (g *Game) soak() {
-	p, w := &g.P, g.Arm(Spray)
-	hurt := w.Hurt * (1 + p.Ammo[Spray]/w.Full)
-	p.Ammo[Spray] = 0
-	eye := p.Pos.Up(Eye)
-	g.say(Event{Kind: Shoot, N: int(Spray), At: p.Pos.Up(0.7), To: V{X: w.Wide}, Alt: true})
-	for _, f := range g.Foes {
-		to := f.Mid().Sub(eye)
-		d := math.Max(0, to.Len()-f.R)
-		if d > w.Wide || !g.Arena.Sees(eye, f.Mid()) {
-			continue
-		}
-		f.Wet = 3
-		g.hit(f, hurt*(1-0.4*d/w.Wide), f.Mid(), to.Flat().Unit().Up(0.4).Mul(13))
 	}
 }
 
