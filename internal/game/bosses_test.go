@@ -17,7 +17,7 @@ func TestBosses(t *testing.T) {
 			long, hurts, did := 0.0, 0, map[int]bool{}
 			const seeds = 4
 			for seed := range uint64(seeds) {
-				g := New(1, seed, Perks{PerkSpray: 1, PerkYarn: 1, PerkRifle: 1})
+				g := New(1, seed, Perks{PerkSpray: 1, PerkYarn: 1, PerkRifle: 1}, Loadout{[2]Gun{Hairball, Yarn + Gun(seed%2)}, Spray})
 				g.Skip(Skip{N: n, Time: After(5), Look: look, Ups: true})
 				who, b := g.Who, &Bot{Shaky: 0.12, Slow: 3.5}
 				if look != "" && who != lairs[look] {

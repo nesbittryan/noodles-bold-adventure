@@ -62,50 +62,48 @@ func (a *app) hud(dt float64) {
 	full := ""
 	for i, w := range game.Arms {
 		if a.full[i] -= dt; a.full[i] > 0 && int(p.Gun) != i {
-			full += fmt.Sprintf(`<div><svg viewBox="0 0 100 50" stroke="#1b1a2e" stroke-width="4" stroke-linejoin="round" aria-hidden="true">%s</svg><kbd>%d</kbd> %s</div>`, weapons[i], i+1, w.Name)
+			full += fmt.Sprintf(`<div>%s<kbd>%d</kbd> %s</div>`, drawing(game.Gun(i)), p.Slot(game.Gun(i)), w.Name)
 		}
 	}
 	html("full", full)
 
 	b.Reset()
-	for i, w := range game.Arms { // how much is left is on the weapon in the paw. This has the ones that are put away
-		if p.Rank[i] == 0 {
-			continue
+	line := func(key, on string, w game.Gun, much float64) {
+		bar := ""
+		if much >= 0 {
+			bar = fmt.Sprintf(`<i style="--full:%.2f"></i>`, much)
 		}
-		gun, on, much, key := game.Gun(i), "", 1.0, "<span>"+strconv.Itoa(i+1)+"</span>"
-		switch {
-		case gun >= game.Held: // one key goes back and forth between the two on the shoulder
-			if key = ""; p.Rank[game.Spray] > 0 && p.Rank[game.Laser] > 0 {
-				key = "<span>" + strconv.Itoa(int(game.Held)+1) + "</span>"
+		fmt.Fprintf(&b, `<div class="%s">%s<span>%s</span>%s</div>`, on, key, game.Arms[w].Name, bar)
+	}
+	for i, w := range p.Paws { // how much is left is on the weapon in the paw. This has the one that is put away
+		if i > 0 && w == p.Paws[0] {
+			break
+		}
+		on, much, k := "", -1.0, g.Arm(w)
+		if w == p.Gun {
+			on = "on"
+			if far, _, yes := g.Reloading(); yes {
+				on, much = "on load", far
 			}
-			if much = p.Charge; gun == game.Spray {
-				if much = p.Ammo[i] / g.Arm(gun).Full; p.Dry {
-					on = "load"
-				}
-			}
-			if gun == p.Mount {
-				on += " on"
-			}
-		case i > 0:
-			k := g.Arm(gun)
-			if much = p.Ammo[i] / k.Full; k.Toy {
-				much = (p.Ammo[i] + p.Mice) / (k.Full + game.MostMice)
-			}
-			if !p.Loaded(gun) {
+		} else if w != game.Hairball {
+			if much = p.Ammo[w] / k.Full; !p.Loaded(w) {
 				on = "none"
-				if w.Once {
-					much, on = p.Load[i], "none load"
+				if k.Once {
+					much, on = p.Load[w], "none load"
 				}
 			}
 		}
-		bar := fmt.Sprintf(`<i style="--full:%.2f"></i>`, much)
-		if p.Gun == gun {
-			on += " on"
+		line("<span>"+strconv.Itoa(i+1)+"</span>", on, w, much)
+	}
+	switch p.Mount {
+	case game.Laser:
+		line("", "on shoulder", p.Mount, p.Charge)
+	case game.Spray:
+		on := "on shoulder"
+		if p.Dry {
+			on += " load"
 		}
-		if p.Gun == gun || i == 0 {
-			bar = ""
-		}
-		fmt.Fprintf(&b, `<div class="%s">%s<span>%s</span>%s</div>`, on, key, w.Name, bar)
+		line("", on, p.Mount, p.Ammo[game.Spray]/g.Arm(game.Spray).Full)
 	}
 	html("guns", b.String())
 	a.wild()
@@ -153,7 +151,11 @@ func (a *app) hud(dt float64) {
 	default:
 		d = fmt.Sprintf("M0 0v.1M%.1f 0h-4M%.1f 0h4M0 %.1fv-4M0 %.1fv4", -k, k, -k, k)
 	}
-	if h := p.Heat; h > 0 { // a circle closes around it while the chopstick heats up
+	h := p.Heat
+	if far, _, yes := g.Reloading(); yes {
+		h = far
+	}
+	if h > 0 { // a circle closes around it while the chopstick heats up, or while the weapon reloads
 		turn := math.Min(h, 0.999) * 2 * math.Pi
 		big := 0
 		if h > 0.5 {
@@ -206,12 +208,11 @@ func (a *app) tips(dt float64) {
 		switch gun {
 		case game.Yarn:
 			text = "Right click or <kbd>G</kbd> to launch a mouse"
+		case game.Tennis:
+			text = "Right click or <kbd>G</kbd> for a huge serve. It takes 40 balls"
 		case game.Rifle:
 			text = "Hold right click or <kbd>G</kbd> until the chopstick burns, then let go"
 		}
-	} else if g.P.Rank[game.Spray] > 0 && g.P.Rank[game.Laser] > 0 && !a.did["mount"] && a.mountFor < 12 && g.Phase != game.Choose {
-		a.mountFor += dt
-		text = "<kbd>5</kbd> to change what is on your shoulder"
 	} else if g.N == 0 && g.Time < 45 && g.Phase != game.Choose {
 		switch {
 		case !a.did["run"]:
@@ -223,10 +224,8 @@ func (a *app) tips(dt float64) {
 		case !a.did["pounce"]:
 			text = "<kbd>E</kbd> to pounce. Nothing can hurt you while you do"
 		}
-	} else if g.N == 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < g.Arm(g.P.Gun).Full/3 {
-		text = "Swap weapon with the wheel or the number keys. What you put away fills up again"
-	} else if g.P.Gun == game.Hairball && a.did["shoot"] && g.P.Rank[game.Yarn] > 0 {
-		a.did["refill"] = true
+	} else if _, long, yes := g.Reloading(); yes && long > 6 && g.P.Paws[0] != g.P.Paws[1] && g.Phase != game.Choose {
+		text = "This takes a while. Swap with the wheel or <kbd>1</kbd> and <kbd>2</kbd>, and it goes on more slowly"
 	}
 	if shown["tip"] != text {
 		shown["tip"] = text
@@ -327,11 +326,28 @@ func (a *app) offer(level int) {
 	for i, c := range g.Offer {
 		tag, kind, name, about, box, picture, has, most := "Noodle", "", "", "", "0 0 100 100", "", 0, 0
 		if c.Weapon {
-			r := g.Next(game.Gun(c.N))
-			tag, name, about, box, picture = game.Arms[c.N].Name, r.Name, r.About, "0 0 100 50", weapons[c.N]
-			has, most = g.P.Rank[c.N], len(game.Ranks[c.N])
-			if has == 0 {
-				tag, kind = "New weapon", "new"
+			w := game.Gun(c.N)
+			tag, box, picture = game.Arms[w].Name, "0 0 100 50", weapons[w]
+			has, most = g.P.Rank[w]-1, w.Steps()-1
+			two := game.Paths[w]
+			switch {
+			case c.Path > 0:
+				path := two[c.Path-1]
+				tag, name, about = path.About, path.Name, ""
+				for i, r := range path.Steps {
+					about += fmt.Sprintf("<li><strong>%d. %s</strong> %s</li>", i+1, r.Name, r.About)
+				}
+				about, kind = "<ol>"+about+"</ol>", "path"
+				if g.Shut(c) {
+					kind = "path shut"
+					about += "<em>Unlock it in the cat basket for " + treat + strconv.Itoa(g.Perks.Price(w.Wider())) + "</em>"
+				}
+			case g.Fork(w):
+				name, kind = "Choose a path", "fork"
+				about = "<strong>" + two[0].Name + "</strong> or <strong>" + two[1].Name + "</strong>. The other one closes for this run"
+			default:
+				r := g.Next(w)
+				name, about = r.Name, r.About
 			}
 		} else {
 			u := game.Upgrades[c.N]
@@ -352,12 +368,19 @@ func (a *app) offer(level int) {
 	if level > 0 {
 		title = "Level " + strconv.Itoa(level) + "! Pick an upgrade"
 	}
+	class("cards", "two", level < 0)
+	if level < 0 {
+		title = game.Arms[g.Offer[0].N].Name + ": choose a path"
+	}
 	html("offername", title)
 	for i := range g.Offer {
 		keys += " <kbd>" + strconv.Itoa(i+1) + "</kbd>"
 	}
 	html("offerkeys", "Move the mouse and click, or press"+keys)
 	a.chosen, a.slid = len(g.Offer)/2, 0
+	if level < 0 {
+		a.chosen = 0
+	}
 	a.point("cards")
 	show("offer", true)
 }

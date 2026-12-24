@@ -18,7 +18,7 @@ var Upgrades = [...]struct {
 	ID, Name, About string
 	Most            int
 }{
-	{"catnip", "Catnip", "Run faster", 2},
+	{"catnip", "Fast feet", "Run faster", 2},
 	{"lives", "Nine lives", "Two more hearts, and all of them full", 3},
 	{"hop", "Triple jump", "One more jump in the air", 1},
 	{"jet", "Jetpack", "After the third jump, hold Space to fly for a moment", 2},
@@ -42,24 +42,17 @@ func upgrade(i, has int) (name, about string) {
 type Choice struct {
 	Weapon bool
 	N      int // which weapon, or which of the Upgrades
+	Path   int // 1 or 2 for one of the paths of the weapon, at the fork
 }
 
 // PickAfter is how long it takes before anything can be picked, so that nobody picks by accident in the middle of a fight.
 const PickAfter = 0.5
 
-// Next is the next step up for a weapon, or nil when it has everything.
-func (g *Game) Next(w Gun) *Rank {
-	if n := g.P.Rank[w]; n < len(Ranks[w]) {
-		return &Ranks[w][n]
-	}
-	return nil
-}
-
 // left is everything that can still be picked, in any order.
 func (g *Game) left() (arms, cat []Choice) {
 	for _, i := range g.rnd.Perm(int(Guns)) {
-		if w := Gun(i); !g.Locked(w) && g.Next(w) != nil {
-			arms = append(arms, Choice{true, i})
+		if w := Gun(i); g.P.Rank[w] > 0 && (g.Fork(w) || g.Next(w) != nil) {
+			arms = append(arms, Choice{Weapon: true, N: i})
 		}
 	}
 	for _, i := range g.rnd.Perm(len(Upgrades)) {
@@ -67,7 +60,7 @@ func (g *Game) left() (arms, cat []Choice) {
 			continue
 		}
 		if g.Has[i] < Upgrades[i].Most && (i != UpDinner || g.P.Hearts*2 <= g.P.Most) {
-			cat = append(cat, Choice{false, i})
+			cat = append(cat, Choice{N: i})
 		}
 	}
 	return
@@ -90,14 +83,6 @@ func (g *Game) offer() {
 		return
 	}
 	n := 3 + g.Perks[PerkLuck]
-	if !g.armed() { // a second weapon comes first
-		for i, c := range arms {
-			if g.P.Rank[c.N] == 0 {
-				arms[0], arms[i] = arms[i], arms[0]
-				break
-			}
-		}
-	}
 	k := min(len(arms), 1+g.rnd.IntN(n-1)) // so many for weapons, and there is always something for the cat as well
 	k = max(k, min(len(arms), n-len(cat)))
 	g.Offer = append(append(g.Offer[:0], arms[:k]...), cat[:min(len(cat), n-k)]...)
@@ -106,17 +91,23 @@ func (g *Game) offer() {
 	g.say(Event{Kind: Offer, N: level})
 }
 
-// armed says whether there is anything but hairballs.
-func (g *Game) armed() bool {
-	for _, n := range g.P.Rank[Hairball+1:] {
-		if n > 0 {
-			return true
-		}
-	}
-	return false
-}
+// Shut says whether something that is on offer still has to be bought first.
+func (g *Game) Shut(c Choice) bool { return c.Path > 0 && !g.Perks.OpenPath(Gun(c.N), c.Path) }
+
+// AtFork says whether the cat is picking a path now, and not an upgrade.
+func (g *Game) AtFork() bool { return len(g.Offer) > 0 && g.Offer[0].Path > 0 }
 
 func (g *Game) pick(c Choice) {
+	if g.Shut(c) {
+		g.say(Event{Kind: Dry})
+		return
+	}
+	if c.Weapon && c.Path == 0 && g.Fork(Gun(c.N)) { // both paths come next to each other
+		g.Offer = append(g.Offer[:0], Choice{true, c.N, 1}, Choice{true, c.N, 2})
+		g.phase(Choose)
+		g.say(Event{Kind: Offer, N: -1})
+		return
+	}
 	id := g.ID(c)
 	g.gain(c)
 	g.P.Heat = 0                       // nobody holds the button any more
@@ -129,13 +120,11 @@ func (g *Game) gain(c Choice) {
 	p := &g.P
 	if c.Weapon {
 		w := Gun(c.N)
+		if c.Path > 0 {
+			p.Path[w] = c.Path
+		}
 		p.Rank[w]++
 		g.Refill(w)
-		if p.Rank[w] == 1 && w < Held {
-			p.Gun = w
-		} else if p.Rank[w] == 1 {
-			g.mount(w)
-		}
 		return
 	}
 	g.Has[c.N]++

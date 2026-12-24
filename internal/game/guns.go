@@ -1,36 +1,66 @@
 package game
 
-import "math"
+import (
+	"cmp"
+	"math"
+	"slices"
+
+	"github.com/nesbittryan/noodles-bold-adventure/internal/vec"
+)
 
 // keys is the perk that unlocks each weapon. Only the hairballs are there from the start.
 var keys = [Guns]int{Spray: PerkSpray, Yarn: PerkYarn, Rifle: PerkRifle, Tennis: PerkTennis, Laser: PerkLaser}
 
-// Locked says whether a weapon still has to be unlocked with golden treats before it can be picked.
-func (g *Game) Locked(w Gun) bool {
-	if w == Spray && g.Perks[PerkToy] > 0 { // it is on the shoulder already
-		return false
-	}
-	return w != Hairball && g.Perks[keys[w]] == 0
-}
+// wider is the perk that opens the second path of each weapon.
+var wider = [Guns]int{Hairball: PerkBigHair, Yarn: PerkTangle, Rifle: PerkKindling, Tennis: PerkServe, Spray: PerkWasher, Laser: PerkHotDot}
+
+// Key and Wider are what to buy for a weapon, and for its second path.
+func (w Gun) Key() int   { return keys[w] }
+func (w Gun) Wider() int { return wider[w] }
 
 // skewer is a chopstick: it is there at once, and goes through everybody in line.
 func (g *Game) skewer(eye, way V, w gunFacts) {
-	wall, _, _ := g.Arena.Ray(eye, way, 90)
-	for _, f := range g.Foes {
-		t := cross(eye, way, f.Mid(), f.R+0.15)
-		if t < 0 || t > wall || f.HP <= 0 {
-			continue
-		}
-		at := eye.Add(way.Mul(t))
-		g.hit(f, w.Hurt, at, way.Flat().Mul(7))
-		g.splinter(f, w)
+	wall, face, stuck := g.Arena.Ray(eye, way, 90)
+	n := g.lance(eye, way, wall, w, 0)
+	if stuck && w.Has(Ricochet) {
+		from := eye.Add(way.Mul(math.Max(0, wall-0.05)))
+		way := way.Sub(face.Mul(2 * way.Dot(face))).Unit()
+		far, _, _ := g.Arena.Ray(from, way, 90)
+		g.say(Event{Kind: Rebound, At: from, To: way.Mul(far)})
+		g.lance(from, way, far, w, n)
 	}
 	g.P.Vel = g.P.Vel.Sub(way.Flat().Mul(3))
 }
 
+// lance hits everybody along a line, the closest one first. N is how many it went through before, and it says how many it
+// is by the end.
+func (g *Game) lance(from, way V, far float64, w gunFacts, n int) int {
+	type mark struct {
+		f *Foe
+		t float64
+	}
+	var all []mark
+	for _, f := range g.Foes {
+		if t := cross(from, way, f.Mid(), f.R+0.15); t >= 0 && t <= far && f.HP > 0 {
+			all = append(all, mark{f, t})
+		}
+	}
+	slices.SortFunc(all, func(a, b mark) int { return cmp.Compare(a.t, b.t) })
+	for _, m := range all {
+		hurt := w.Hurt
+		if w.Has(Skewer) {
+			hurt *= 1 + 0.25*float64(n)
+		}
+		g.hit(m.f, hurt, from.Add(way.Mul(m.t)), way.Flat().Mul(7))
+		g.splinter(m.f, w)
+		n++
+	}
+	return n
+}
+
 // splinter is what a chopstick does to those around somebody it has just shooed out, with the upgrade for that.
 func (g *Game) splinter(f *Foe, w gunFacts) {
-	if !w.More || f.HP > 0 {
+	if !w.Has(Splints) || f.HP > 0 {
 		return
 	}
 	g.say(Event{Kind: Splinters, At: f.Mid()})
@@ -62,11 +92,8 @@ func (g *Game) heat(in Input) bool {
 		}
 		return done
 	}
-	if p.Ammo[Rifle] < 1 {
-		if p.Wait2 <= 0 {
-			p.Wait2 = 0.4
-			g.say(Event{Kind: Dry})
-		}
+	if p.Ammo[Rifle] < 1 { // it reloads
+		p.Heat = 0
 		return false
 	}
 	if p.Wait > 0 || p.Heat >= 1 {
@@ -106,7 +133,17 @@ func (g *Game) burn(in Input) {
 		g.splinter(f, w)
 	}
 	if stuck {
-		g.explode(eye.Add(way.Mul(math.Max(0, t-0.15))), w.Hurt*fireHurt, fireWide, true)
+		at, wide := eye.Add(way.Mul(math.Max(0, t-0.15))), fireWide
+		if w.Has(DryWood) {
+			wide *= 1.5
+		}
+		g.blaze(at, w.Hurt*fireHurt, wide, w)
+		if w.Has(Embers) {
+			if floor := g.Arena.Height(at.X, at.Z); floor != nowhere && at.Y-floor < 4 {
+				at.Y = floor
+				g.Fires = append(g.Fires, &Fire{Pos: at, R: wide * 0.7, Life: 3, hurt: w.Hurt * 0.12})
+			}
+		}
 	}
 }
 
@@ -137,7 +174,91 @@ func (g *Game) bounce(s *Shot, off *Foe, at V) bool {
 	}
 	s.Hops--
 	s.Hurt *= s.Gain
+	if s.Splits { // the other half goes wherever it likes
+		s.Splits = false
+		half := *s
+		half.last, half.Pos, half.Age, half.Off = off, at, 0, V{}
+		half.Vel = V{X: g.spread(1), Y: 0.2 + 0.3*g.chance(), Z: g.spread(1)}.Unit().Mul(Arms[Tennis].Speed)
+		g.Shots = append(g.Shots, &half)
+	}
 	s.last, s.Pos, s.Age, s.Off = off, at, 0, V{}
 	s.Vel = next.Mid().Add(next.Vel.Mul(near / Arms[Tennis].Speed)).Sub(at).Unit().Mul(Arms[Tennis].Speed)
 	return true
+}
+
+// Fire is what a burning chopstick leaves on the floor.
+type Fire struct {
+	Pos          V
+	R, Age, Life float64
+	hurt, wait   float64
+}
+
+const (
+	fuse     = 5   // how many can go off after one burning chopstick
+	fuseHurt = 0.5 // how hard that is, compared with the chopstick
+	fuseWide = 2.6
+)
+
+// blaze is a fire going off. With the upgrade for that, whoever it shoos out goes off as well, up to a limit.
+func (g *Game) blaze(at V, hurt, wide float64, w gunFacts) {
+	type bang struct {
+		at         V
+		hurt, wide float64
+	}
+	next := []bang{{at, hurt, wide}}
+	for i := 0; i < len(next); i++ {
+		out := map[*Foe]bool{}
+		for _, f := range g.Foes {
+			out[f] = f.HP <= 0
+		}
+		g.explode(next[i].at, next[i].hurt, next[i].wide, true)
+		for _, f := range g.Foes {
+			if w.Has(Fireworks) && f.HP <= 0 && !out[f] && len(next) <= fuse {
+				next = append(next, bang{f.Mid(), w.Hurt * fuseHurt, fuseWide})
+			}
+		}
+	}
+}
+
+// burnFires hurts whoever stands in what is left of a fire. The cat knows better.
+func (g *Game) burnFires() {
+	if len(g.Fires) == 0 {
+		return
+	}
+	w := g.Arm(Rifle)
+	for _, c := range g.Fires {
+		c.Age += Tick
+		if c.wait -= Tick; c.wait > 0 {
+			continue
+		}
+		c.wait = 0.25
+		for _, f := range g.Foes {
+			if d := f.Pos.Sub(c.Pos); !f.there() || d.Flat().Len() > c.R+f.R || math.Abs(d.Y) > 1.2 {
+				continue
+			}
+			g.hit(f, c.hurt, f.Mid(), V{Y: 0.01})
+			if f.HP <= 0 && w.Has(Fireworks) {
+				g.blaze(f.Mid(), w.Hurt*fuseHurt, fuseWide, w)
+			}
+		}
+	}
+	g.Fires = keep(g.Fires, func(c *Fire) bool { return c.Age < c.Life })
+}
+
+// burst is a big hairball coming apart. Off is who it hit, who does not get any more of it.
+func (g *Game) burst(s *Shot, at V, off *Foe) {
+	if s.Bursts <= 0 {
+		return
+	}
+	n, hurt := 6, s.Hurt/8
+	if s.Bits {
+		n, hurt = 3, s.Hurt/2
+	}
+	g.say(Event{Kind: Burst, At: at, Alt: s.Bits})
+	turn := g.chance() * 2 * math.Pi
+	for i := range n {
+		way := vec.Dir(turn+float64(i)*2*math.Pi/float64(n), 0.1+0.25*g.chance())
+		g.Shots = append(g.Shots, &Shot{Gun: Hairball, Pos: at, Vel: way.Mul(26), Life: 0.4, R: 0.12, Hurt: hurt, Drop: 0.3,
+			Bits: true, Bursts: s.Bursts - 1, Sticks: s.Sticks, last: off})
+	}
 }

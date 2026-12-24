@@ -68,18 +68,25 @@ func (a *app) basket() {
 }
 
 func (a *app) spend(i int) {
+	if a.buy(i) {
+		a.basket()
+		a.press()
+	}
+}
+
+// buy takes the next step of a perk, if there are enough golden treats for it.
+func (a *app) buy(i int) bool {
 	n := a.perks.Price(i)
 	if n == 0 || n > a.treats {
 		a.sound.play("dry", 1, 0)
-		return
+		return false
 	}
 	a.treats -= n
 	a.perks[i]++
 	save("treats", strconv.Itoa(a.treats))
 	save("perk"+strconv.Itoa(game.Kept(i)), strconv.Itoa(a.perks[i]))
 	a.sound.play("buy", 1, 0)
-	a.basket()
-	a.press()
+	return true
 }
 
 // lockAll takes back every perk, and makes the wiki a secret again. The golden treats that are left stay.

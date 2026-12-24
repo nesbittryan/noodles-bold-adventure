@@ -29,11 +29,10 @@ That writes `dist/noodles-bold-adventure.html`.
 | W, A, S, D | Run |
 | Mouse, or the arrows | Look around. With the arrows, aiming is more forgiving |
 | Click, or F | Shoot (hold it) |
-| Right click or G | Alternate fire, once a weapon has it: the left paw for the hairballs, mice for the yarn launcher, and fire for the rail gun |
+| Right click or G | Alternate fire, once a weapon has it: the left paw for the hairballs, mice for the yarn launcher, fire for the rail gun, and a huge serve for the tennis ball machine |
 | Space | Jump, and once more in the air, or twice with the triple jump. With the jetpack, which comes after that, hold it to fly |
 | E or Shift | Pounce. Nothing can hurt you while you do. With Mighty pounce, a paw slams down where you land |
-| 1 to 4, or the wheel | Swap weapon |
-| 5 | Change between the spray bottle and the laser on your shoulder, once you have both |
+| 1 and 2, or the wheel | Swap weapon |
 | Esc or P | Pause, settings, and let go of the mouse |
 | Q, R | Zoomies and Feral, once they are unlocked |
 | M | Sound on/off |
@@ -42,31 +41,50 @@ The same list is in the game, under Settings and in the pause menu.
 
 ## How it works
 
+- **Your loadout**, on the first screen, is what you take along: two weapons for your paws, and one for your shoulder. It stays the same for the whole run. You start with the hairballs, and the others are unlocked with golden treats, either there or in the cat basket.
 - They keep coming, and more of them, and tougher ones, the longer you last. A run ends when the hearts run out.
 - Every place is made up on the spot. Its cat flap opens once you have shooed enough of them out: 15 on the first map, five more on every map after that, and never more than 80. The count is on the screen, and the open flap is blue on the radar. Going through brings you somewhere new, and you pick an upgrade on the way. Or stay a little longer.
 - A boss hides in every third place, and there the flap opens as soon as it has been shooed out, however many others there are. Every kind of place has its own, and the Thief takes over every twelfth place, wherever that is.
-- Everybody you shoo out leaves orbs of experience, which slowly drift to you from anywhere. Every level lets you pick one of three things: a new weapon, the next step for one you have, or something for Noodle. The game waits while you pick, and what is still on its way when you leave a place is not lost.
+- Everybody you shoo out leaves orbs of experience, which slowly drift to you from anywhere. Every level lets you pick one of three things: the next step for one of your weapons, or something for Noodle.
+- Every weapon has two steps, and then it splits into two paths. You pick one, and the other one closes for that run. The first path comes with the weapon, and the second one is unlocked in the cat basket.
+- The game waits while you pick, and what is still on its way when you leave a place is not lost.
 - Golden treats are for keeps. You get one for every 20 seconds, three for every new place and ten for beating a boss (fewer on Cosy, more on Wild). Between runs they buy perks in the cat basket, and those last. The browser remembers them, for the address the game was opened at.
 - **Start where?** Once you have reached map 5, 10, 15 and so on, a run can start there, with the level and upgrades that are usual by then. The upgrades are picked at random.
-- A weapon that is empty makes way for the next one that has something in it, and for the hairballs when none do.
+- A weapon that is empty reloads in your paw, and the circle around the crosshair shows how far it is. When it is put away it fills up by itself too, but that takes three times as long.
 - **Wiki**, on the first screen, has pages for the weapons, for Noodle and for the enemies, and shows how much of it you have found. Something stays secret until you pick it in a run, buy it or shoo it out.
 - **Cheats**, on the first screen and in the pause menu, gives you levels and golden treats, unlocks or locks everything, and starts a run at any map and any time. Such a run does not count as your best.
-- Hairballs never run out. The other weapons fill up again by themselves, but only while they are put away. A picture flashes when one is full. How much is left is on the weapon itself: a wheel, or the chopsticks in the rack.
-- The spray bottle and the laser need no paw: they sit on your shoulder and fire by themselves. There is room for one at a time, and the other one waits as it is. The laser fires at a steady pace at whoever is closest in front of you, up to 14 metres away. The bottle soaks everybody within 6.5 metres, on all sides, six squirts in a row. Once it is empty, it has to fill up all the way.
+- Hairballs never run out. A picture flashes when a weapon that was put away is full. How much is left is on the weapon itself: a wheel, or the chopsticks in the rack.
+- The spray bottle and the laser need no paw: they sit on your shoulder and fire by themselves. There is room for one. The laser fires at a steady pace at whoever is closest in front of you, up to 14 metres away. The bottle soaks everybody within 6.5 metres, on all sides, six squirts in a row. Once it is empty, it has to fill up all the way.
 - Shooing several out quickly builds a combo, which multiplies the points up to eight times. Getting hurt ends it.
 - Mushrooms, fans, hot springs, sponges, trampolines and drums throw you into the air.
 - The rooms have things of their own. In the kitchen, keep off the stove rings while they glow, mind the butter, and stay out of the sink. In the laundry room, soap bubbles lift you up, dryers blow, and socks are soft to land on. At the vet, doors slide open for anybody, and the tables roll. In the aquarium, everything floats. At Christmas there is a golden treat at the top of the tree, and the train runs over whoever is on the tracks. You can also ride on it.
 
-| Weapon | Fills up in | Good for |
+| Weapon | Reloads in your paw, or put away | Good for |
 | --- | --- | --- |
 | Hairballs | Never runs out | Anything. You start with it |
-| Yarn launcher * | 13 seconds | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. It holds eight. With the Squeaky mouse, right click launches a toy that they all run to. It holds two of those, apart from the yarn |
-| Chopstick rail gun * | 12 seconds | Everyone in a line. One slow, very hard shot. Hold right click until a chopstick burns and let go: it stops at the first thing it hits, and explodes |
-| Tennis ball machine * | 48 seconds, all at once, and only when it is empty | Crowds. It takes a moment to get going, and the balls bounce from one to the next |
+| Yarn launcher * | 3 seconds, or 9 | Crowds. It goes after whoever has the ring around them, and it also throws you, without hurting. It holds eight. On the Mouse house path, right click launches a toy that they all run to. It holds two of those, apart from the yarn, and another one comes back every 14 seconds |
+| Chopstick rail gun * | 2.7 seconds, or 8 | Everyone in a line. One slow, very hard shot. Hold right click until a chopstick burns and let go: it stops at the first thing it hits, and explodes |
+| Tennis ball machine * | 16 seconds, or 48, all at once, and only when it is empty | Crowds. It takes a moment to get going, and the balls bounce from one to the next |
 | Spray bottle * | 7 seconds | On your shoulder. Crowds that come too close |
 | Shoulder laser * | 6 seconds | On your shoulder. One at a time, from further away |
 
-Everything but the hairballs (the ones with a star) has to be unlocked with golden treats in the cat basket first. Each weapon then has three or four more steps to pick. A hedgehog leaves two orbs, a robot vacuum three, a boss twenty, and the Thief thirty.
+Everything but the hairballs (the ones with a star) has to be unlocked with golden treats first. The paths:
+
+| Weapon | Path | Its steps |
+| --- | --- | --- |
+| Hairballs | One in each paw | Right click throws with the left paw. Then throws get faster while you keep hitting, and both paws together throw a third one that goes through everyone |
+| | The big one | One big hairball that bursts into small ones. Then those slow them down, and burst once more |
+| Yarn launcher | Mouse house | The squeaky mouse. Then it drives to the biggest group, and pulls everyone together before it goes off |
+| | Tangle | Two at once. Then the bang leaves them stuck in yarn, and hurting one hurts the others |
+| Chopstick rail gun | Straight through | Splinters. Then it hits harder for everyone it has gone through, and bounces off the first wall |
+| | Kindling | Bigger explosions. Then they leave a fire on the floor, which spreads |
+| Tennis ball machine | Full court | More bounces. Then some balls split in two, and every bounce is harder than the last |
+| | Hard serve | Straight, hard balls. Then hitting the same one adds up, and right click serves a huge one for 40 balls |
+| Spray bottle | Soaker | Water slows them down. Then it freezes them for a moment |
+| | Pressure washer | Twice as hard from close by. Then the last squirt is a wave |
+| Shoulder laser | Two dots | Two at the same time. Then they run after the dot |
+| | Hot dot | Stays on one and gets hotter. Then the beam goes on to the next, just as hot |
+A hedgehog leaves two orbs, a robot vacuum three, a boss twenty, and the Thief thirty.
 
 The cat basket has powers too, which get stronger with every step:
 
@@ -102,7 +120,8 @@ The cat basket has powers too, which get stronger with every step:
 - `internal/game/guns.go` and `powers.go`: the weapons and powers that it unlocks.
 - `internal/game/game.go`: how the cat moves (the numbers at the top), who comes when and how fast it gets worse (`comers` and `arrive`), the difficulties, and the weapons with how much they hold and how fast that comes back.
 - `internal/game/foes.go`: how tough and fast the animals are, and what they do.
-- `internal/game/ranks.go`: what every step does for each weapon.
+- `internal/game/ranks.go`: what every step does for each weapon, and the two paths.
+- `internal/game/loadout.go`: what the cat takes along.
 - `internal/game/orbs.go`: how much experience everybody leaves, how it drifts, and how much a level takes (`need`).
 - `internal/game/upgrades.go`: the upgrades for Noodle, and what is offered when.
 - `internal/art`: what everything looks like. `looks` in `arenas.go` has the sky and the light, three for every kind of place.
@@ -119,6 +138,6 @@ The cat basket has powers too, which get stronger with every step:
 
 A bot plays runs on all three difficulties, with and without perks, to check how long they last. Hundreds of made-up places are checked for anything out of reach.
 
-To try something out, open the page with `#debug` on the end of the address and use the browser's console: `noodles.go("moon", 2, 5, 7)` jumps to the third place of a run, a moon, five minutes in, with every weapon (7 is its seed), `noodles.level(5)` gives five levels, `noodles.shoo()` sends everybody home, `noodles.open()` opens the flap, and `noodles.bot()` lets it play itself.
+To try something out, open the page with `#debug` on the end of the address and use the browser's console: `noodles.go("moon", 2, 5, 7)` jumps to the third place of a run, a moon, five minutes in, with your loadout (7 is its seed), `noodles.level(5)` gives five levels, `noodles.path(1, 1, 3)` takes the yarn launcher to the end of its first path, `noodles.shoo()` sends everybody home, `noodles.open()` opens the flap, and `noodles.bot()` lets it play itself.
 
 The font is Chakra Petch, under the SIL Open Font License (`web/chakra-petch-LICENSE.txt`).

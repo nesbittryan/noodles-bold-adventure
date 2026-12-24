@@ -74,6 +74,12 @@ type Foe struct {
 	Threw float64
 	Wet   float64 // it is slow for this much longer
 	Mad   float64 // it goes for the others for this much longer
+	Held  float64 // it cannot move for this much longer
+	Tied  float64 // in yarn
+	Icy   float64 // frozen
+	Cold  int     // how many squirts it got in a row
+	Dries float64 // until that is forgotten
+	Chase float64 // it runs after the dot of the laser for this much longer
 	Bite  float64
 	Bumps float64
 	Step  float64 // for the legs
@@ -159,6 +165,16 @@ func (g *Game) hit(f *Foe, much float64, at, push V) {
 		g.say(Event{Kind: Block, At: at, Foe: f.Kind})
 	}
 	g.damage(f, much, at, push)
+	if f.Tied > 0 && g.P.has(Yarn, LooseEnd) {
+		n := 0
+		for _, o := range g.Foes {
+			if o != f && o.Tied > 0 && o.there() && n < 5 {
+				n++
+				g.say(Event{Kind: Zap, At: at, To: o.Mid(), Alt: true})
+				g.damage(o, much*0.5, o.Mid(), V{})
+			}
+		}
+	}
 	if n := g.Has[UpStatic]; n > 0 && g.chance() < 0.35 {
 		for _, o := range g.Foes {
 			if o != f && o.there() && o.Mid().Sub(at).Len() < 6 {
@@ -292,7 +308,18 @@ func (g *Game) moveFoe(f *Foe) {
 
 	kind := f.Kind
 	f.Mad = math.Max(0, f.Mad-Tick)
-	if f.Mad > 0 {
+	f.Held, f.Tied, f.Icy = math.Max(0, f.Held-Tick), math.Max(0, f.Tied-Tick), math.Max(0, f.Icy-Tick)
+	f.Chase = math.Max(0, f.Chase-Tick)
+	if f.Dries -= Tick; f.Dries <= 0 {
+		f.Cold = 0
+	}
+	if f.Held > 0 { // it can do nothing but wait
+		f.Mode, f.Wait = Walk, math.Max(f.Wait, 0.6)
+		f.Vel = f.Vel.Mul(1 - 12*Tick)
+		kind, face = -1, f.Yaw
+	} else if f.Chase > 0 {
+		kind, face = -1, vec.Yaw(g.dotted(f, speed*1.2).Sub(f.Pos))
+	} else if f.Mad > 0 {
 		kind, face = -1, vec.Yaw(g.riot(f, speed).Sub(f.Pos))
 	} else if toy := g.lure(f); toy != nil {
 		g.play(f, toy, speed)
@@ -453,7 +480,7 @@ func (g *Game) moveFoe(f *Foe) {
 			g.say(Event{Kind: Arrive, At: f.Mid(), Foe: f.Kind})
 		}
 	}
-	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest && f.Mode != Under && f.Mad <= 0 && p.Power == Tame {
+	if d := p.Pos.Up(0.6).Sub(f.Mid()); d.Flat().Len() < f.R+p.R+0.05 && math.Abs(d.Y) < f.H*0.5+0.45 && f.Mode != Rest && f.Mode != Under && f.Mad <= 0 && f.Held <= 0 && p.Power == Tame {
 		g.hurt(f.Mid())
 	}
 }

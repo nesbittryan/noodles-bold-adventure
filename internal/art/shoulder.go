@@ -13,7 +13,7 @@ var perch = v(-0.84, 0.02, -0.8)
 
 // pod says how the thing on the shoulder stands, and where the end of it is.
 func (s *Scene) pod(g *game.Game, m vec.Mat, t float64) (at, way, tip V) {
-	at = perch.Add(v(-0.3*s.mounted, -0.25*s.mounted, 0))
+	at = perch
 	way = v(math.Sin(t*0.9)*0.1+0.12, math.Sin(t*1.3)*0.05, -1).Unit()
 	if f := g.P.Marks[0]; f != nil {
 		d := f.Mid().Sub(m.On(at))

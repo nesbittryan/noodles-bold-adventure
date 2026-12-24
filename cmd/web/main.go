@@ -40,6 +40,7 @@ type app struct {
 	mode       mode
 	mood       int
 	perks      game.Perks
+	with       game.Loadout
 	treats     int
 	banked     int // how many of this run are already counted
 	keys       map[string]bool
@@ -86,7 +87,7 @@ type app struct {
 	sure           bool               // the button to reset everything was clicked once
 	seen           map[string]bool    // what was picked in any run, see game.Unlock
 	altFor         [game.Guns]float64 // how long the tip for the right mouse button was there
-	mountFor       float64            // the same for the key that changes what is on the shoulder
+	stuffed        int                // how many handfuls went into the weapon that is reloading
 	cheated        bool               // this run does not count as a best
 	wheeled        float64
 }
@@ -102,6 +103,7 @@ func main() {
 	a.sound = newSpeaker()
 	a.mood = int(vec.Clamp(loadNumber("mood", 1), 0, 2))
 	a.remember()
+	a.recall()
 	a.reached = int(loadNumber("map", 1))
 	a.start = int(loadNumber("start", 1))
 	a.settings()
@@ -219,6 +221,7 @@ func (a *app) menus() {
 		}
 	})
 	a.cheatMenu()
+	a.loadoutMenu()
 	a.press()
 }
 
@@ -229,6 +232,8 @@ func (a *app) press() {
 		list.Index(i).Call("setAttribute", "aria-pressed", i == a.mood)
 	}
 	a.showStarts()
+	a.with = a.with.Fit(a.perks)
+	a.showSlots()
 	n := strconv.Itoa(a.treats)
 	html("open", "Cat basket "+treat+n)
 	html("spend", "Cat basket "+treat+n)
@@ -287,7 +292,7 @@ func (a *app) home() {
 	a.g = nil
 	a.setStage(a.porch)
 	a.scene = art.Scene{}
-	for _, id := range []string{"hud", "pause", "cheats", "basket", "known", "over", "offer", "boss"} {
+	for _, id := range []string{"hud", "pause", "cheats", "basket", "known", "loadout", "over", "offer", "boss"} {
 		show(id, false)
 	}
 	a.boss = false
@@ -346,13 +351,16 @@ func (a *app) reach() {
 func (a *app) begin(skip *game.Skip, cheated bool) {
 	a.sound.wake()
 	a.bank()
-	a.g, a.banked = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()), a.perks), 0
+	a.g, a.banked = game.New(a.mood, uint64(window.Get("Date").Call("now").Float()), a.perks, a.with), 0
+	for _, id := range a.g.Known() {
+		a.learn(id)
+	}
 	if a.cheated = cheated; skip != nil {
 		a.g.Skip(*skip)
 	}
 	a.began = a.g.Time
 	a.points = 0
-	a.did, a.altFor, a.mountFor = map[string]bool{}, [game.Guns]float64{}, 0
+	a.did, a.altFor = map[string]bool{}, [game.Guns]float64{}
 	a.arrive()
 	a.resume()
 }
@@ -441,6 +449,7 @@ func (a *app) controls() {
 				show("pause", false)
 				show("basket", false)
 				show("known", false)
+				show("loadout", false)
 				a.press()
 			}
 			return
@@ -465,11 +474,8 @@ func (a *app) controls() {
 		case "KeyE", "ShiftLeft", "ShiftRight": // tapping Shift five times opens a Windows setting, so E is the one on the screen
 			a.in.Dash = true
 			a.did["pounce"] = true
-		case "Digit1", "Digit2", "Digit3", "Digit4", "Digit5":
+		case "Digit1", "Digit2":
 			a.in.Swap = int(code[5] - '0')
-			if a.in.Swap > int(game.Held) {
-				a.did["mount"] = true
-			}
 		case "KeyQ":
 			a.in.Zoom = true
 		case "KeyR":
@@ -563,7 +569,7 @@ func (a *app) controls() {
 		args[0].Call("preventDefault")
 		if a.mode == playing && a.t-a.wheeled > 0.09 {
 			a.wheeled = a.t
-			a.swap(int(math.Copysign(1, args[0].Get("deltaY").Float())))
+			a.in.Swap = 3 - a.g.P.Slot(a.g.P.Gun) // there are only two
 		}
 		return nil
 	}), opt)
@@ -572,17 +578,6 @@ func (a *app) controls() {
 		show("load", true)
 		a.pause()
 	})
-}
-
-func (a *app) swap(by int) {
-	p := &a.g.P
-	for i := 1; i <= int(game.Held); i++ {
-		k := (int(p.Gun) + by*i + 4*int(game.Held)) % int(game.Held)
-		if p.Rank[k] > 0 && (p.Loaded(game.Gun(k))) {
-			a.in.Swap = k + 1
-			return
-		}
-	}
 }
 
 func (a *app) choosing(code string) {
@@ -694,6 +689,11 @@ func (a *app) advance(dt float64) {
 	if in.Fire {
 		a.did["shoot"] = true
 	}
+	if n := art.Handfuls(g); n != a.stuffed {
+		if a.stuffed = n; n > 0 {
+			a.sound.play("stuff", 0.6, 0)
+		}
+	}
 	if in.Alt && g.HasAlt() {
 		a.did["alt"+strconv.Itoa(int(g.P.Gun))] = true
 	}
@@ -724,6 +724,10 @@ func (a *app) tell(e game.Event) {
 	here := func(name string) { a.sound.play(name, 1, 0) }
 	switch e.Kind {
 	case game.Shoot:
+		if e.Alt && e.N == int(game.Tennis) {
+			here("shoot1")
+			break
+		}
 		if e.Alt && e.N == int(game.Rifle) {
 			here("burn")
 			break
@@ -859,8 +863,18 @@ func (a *app) tell(e game.Event) {
 		here("blast")
 	case game.Mew:
 		a.sound.play("mew", 0.35, side)
-	case game.Mounted:
-		here("swap")
+	case game.Reload:
+		a.sound.play("reload", 0.8, 0)
+	case game.Reloaded:
+		a.sound.play("loaded", 0.8, 0)
+	case game.Freeze:
+		there("freeze")
+	case game.Wave:
+		here("splash")
+	case game.Burst:
+		there("splint")
+	case game.Rebound:
+		there("block")
 	case game.Filled:
 		a.full[e.N] = 1.6
 		a.sound.play("full", 0.6, 0)

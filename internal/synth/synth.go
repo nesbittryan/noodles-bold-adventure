@@ -134,6 +134,11 @@ func Sounds() map[string][]float32 {
 		"coin":   mix(tune(square, 0.09, 0.05, 0.07, 1175, 1568)...),
 		"buy":    mix(append(tune(triangle, 0.36, 0.06, 0.18, 523, 659, 1047), tone{noise, 3000, 6000, 0.12, 0.12, 0.2})...),
 		"pick":   mix(tone{triangle, 600, 720, 0, 0.06, 0.3}),
+		"reload": mix(tone{noise, 2600, 900, 0, 0.09, 0.4}, tone{triangle, 420, 260, 0.02, 0.08, 0.3}),
+		"stuff":  mix(tone{noise, 900, 1700, 0, 0.06, 0.3}, tone{triangle, 240, 330, 0.01, 0.06, 0.25}),
+		"loaded": mix(tone{noise, 3200, 1400, 0, 0.05, 0.5}, tone{triangle, 330, 660, 0.02, 0.09, 0.4}, tone{triangle, 660, 880, 0.1, 0.08, 0.25}),
+		"freeze": mix(tone{sine, 2600, 3400, 0, 0.12, 0.25}, tone{sine, 3500, 2900, 0.07, 0.2, 0.2}, tone{noise, 8000, 5000, 0, 0.1, 0.3}),
+		"splash": mix(tone{noise, 1200, 5000, 0, 0.25, 0.7}, tone{noise, 6000, 1500, 0.15, 0.35, 0.5}, tone{triangle, 260, 520, 0, 0.18, 0.3}),
 		"swap":   mix(tone{noise, 1800, 900, 0, 0.05, 0.25}, tone{triangle, 300, 420, 0.03, 0.05, 0.2}),
 	}
 }

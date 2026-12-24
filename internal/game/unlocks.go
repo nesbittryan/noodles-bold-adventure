@@ -12,6 +12,7 @@ type Unlock struct {
 	Name, About string
 	Perks       []int // owning any of these is enough as well
 	Free        bool  // it is there from the start
+	Path        int   // which path of a weapon it belongs to, or 0
 }
 
 // The pages of the wiki.
@@ -32,7 +33,7 @@ type Shelf struct {
 // kept is the number that each weapon is remembered under. It stays the same when they are put in another order.
 var kept = [Guns]int{Hairball: 0, Spray: 1, Yarn: 2, Rifle: 3, Tennis: 4, Laser: 5}
 
-func rankID(w Gun, n int) string { return fmt.Sprintf("gun%d.%d", kept[w], n) }
+func rankID(w Gun, r *Rank) string { return fmt.Sprintf("gun%d.%s", kept[w], r.ID) }
 
 func catID(i, has int) string {
 	if i == UpJet && has > 0 {
@@ -43,8 +44,11 @@ func catID(i, has int) string {
 
 // ID is what a choice is remembered under, when it is picked now.
 func (g *Game) ID(c Choice) string {
+	if c.Path > 0 {
+		return rankID(Gun(c.N), &Paths[c.N][c.Path-1].Steps[0])
+	}
 	if c.Weapon {
-		return rankID(Gun(c.N), g.P.Rank[c.N])
+		return rankID(Gun(c.N), g.Next(Gun(c.N)))
 	}
 	return catID(c.N, g.Has[c.N])
 }
@@ -55,7 +59,7 @@ func Shelves() []Shelf {
 	for w, ranks := range Ranks {
 		s := Shelf{Page: Weapons, Name: Arms[w].Name, Gun: Gun(w)}
 		for n, r := range ranks {
-			u := Unlock{ID: rankID(Gun(w), n), Name: r.Name, About: r.About}
+			u := Unlock{ID: rankID(Gun(w), &r), Name: r.Name, About: r.About}
 			if n == 0 && Gun(w) == Hairball {
 				u.About, u.Free = "You always have these, and they never run out", true
 			} else if n == 0 {
@@ -65,6 +69,15 @@ func Shelves() []Shelf {
 				}
 			}
 			s.All = append(s.All, u)
+		}
+		for i, path := range Paths[w] {
+			for n, r := range path.Steps {
+				u := Unlock{ID: rankID(Gun(w), &r), Name: r.Name, About: r.About, Path: i + 1}
+				if i == 1 && n == 0 {
+					u.Perks = []int{wider[w]}
+				}
+				s.All = append(s.All, u)
+			}
 		}
 		out = append(out, s)
 	}
@@ -80,7 +93,7 @@ func Shelves() []Shelf {
 		}
 	}
 	out = append(out, cat)
-	for _, group := range Groups[1:] { // the first one unlocks the weapons, and they are here already
+	for _, group := range Groups[2:] { // the first two are for the weapons, and those are here already
 		s := Shelf{Page: Cat, Name: "Perks from the cat basket", Gun: Guns}
 		if group.All[0] == PerkZoom {
 			s.Name = "Powers from the cat basket"
@@ -168,14 +181,14 @@ func (w Gun) Facts() [][2]string {
 	case w == Hairball:
 		out = append(out, [2]string{"Ammo", "never runs out"})
 	case k.Once:
-		out = append(out, [2]string{"Ammo", fmt.Sprintf("%.0f, all back %s s after it is empty", k.Full, round(k.Fill))})
+		out = append(out, [2]string{"Ammo", fmt.Sprintf("%.0f, reloads in %s s, or %s s put away", k.Full, round(k.Fill/inHand), round(k.Fill))})
 	default:
-		out = append(out, [2]string{"Ammo", fmt.Sprintf("%.0f, refills in %s s", k.Full, round(k.Fill))})
+		out = append(out, [2]string{"Ammo", fmt.Sprintf("%.0f, reloads in %s s, or %s s put away", k.Full, round(k.Fill/inHand), round(k.Fill))})
 	}
 	if k.Wide > 0 {
 		out = append(out, [2]string{"Reach", round(k.Wide) + " m"})
 	}
-	if s := [Guns]string{Hairball: "left paw, with the last upgrade", Yarn: "mouse, with an upgrade", Rifle: "hold it for a burning chopstick"}[w]; s != "" {
+	if s := [Guns]string{Hairball: "left paw, on the first path", Yarn: "mouse, on the first path", Rifle: "hold it for a burning chopstick", Tennis: "huge serve, at the end of the second path"}[w]; s != "" {
 		out = append(out, [2]string{"Right click", s})
 	}
 	return out

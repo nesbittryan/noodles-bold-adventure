@@ -46,7 +46,6 @@ type Scene struct {
 	Shake   float64
 	Swap    float64 // the weapon comes up again
 	Kick3   float64 // the same as Kick, for the shoulder
-	mounted float64 // something new comes up over the shoulder
 	muzzle  V       // where that fires from
 	gun     game.Gun
 	n       int
@@ -83,6 +82,11 @@ func (s *Scene) Tell(e game.Event) {
 			s.burst(at.Add(e.To.Unit().Mul(0.5)), 16, 5, 0.06, 0.3, -2, Lit, Ball, 0xffd84a, 0xff7a2a)
 			break
 		}
+		if e.Alt && game.Gun(e.N) == game.Tennis { // the huge serve
+			s.Kick, s.Shake = 1.7, math.Max(s.Shake, 0.35)
+			s.flashes = append(s.flashes, flash{at: at, r: 1.1, color: hairs[e.N], end: 0.12})
+			break
+		}
 		if e.Alt {
 			s.Kick2 = 0.45
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[e.N], end: 0.07})
@@ -98,8 +102,24 @@ func (s *Scene) Tell(e game.Event) {
 		}
 	case game.Drench:
 		s.jet(s.muzzle, e.To)
-	case game.Mounted:
-		s.mounted = 1
+	case game.Rebound:
+		s.streaks = append(s.streaks, streak{a: at, b: at.Add(e.To)})
+		s.burst(at, 10, 5, 0.05, 0.25, 0, Lit, Ball, 0x6fe0ff, 0xffffff)
+	case game.Freeze:
+		s.burst(at, 14, 4, 0.09, 0.5, 5, Lit, Box, 0xbfeeff, 0xffffff, 0x8fdcff)
+	case game.Wave:
+		r := float64(e.N) / 10
+		for i, c := range []Color{0x8fdcff, 0xffffff} {
+			s.flashes = append(s.flashes, flash{at: at.Up(float64(i) * 0.3), r: r, color: c, end: 0.35 + 0.08*float64(i), ring: true})
+		}
+		s.burst(at, 40, 13, 0.1, 0.5, 9, Lit, Ball, 0x8fdcff, 0xffffff, 0x3fa9f0)
+	case game.Burst:
+		n := 14
+		if e.Alt {
+			n = 5
+		}
+		s.burst(at, n, 6, 0.11, 0.4, 5, Wool, Ball, 0xb39cf0, 0xffffff)
+		s.flashes = append(s.flashes, flash{at: at, r: 0.08 * float64(n), color: 0xb39cf0, end: 0.18})
 	case game.Puff:
 		if e.N < 0 && e.Missile > game.Acorn {
 			c := [...]Color{game.Water: 0x8fdcff, game.Bird: 0xd4cff0, game.Feather: 0xf0e4c4, game.Fluff: 0xa9a4b8, game.Toast: 0xff7a2a, game.Flame: 0xff7a2a, game.Stinker: 0xb8f06a, game.Woof: 0xffe08a, game.Returned: 0xffffff,
@@ -262,7 +282,6 @@ func (s *Scene) Pass(dt float64) {
 	s.Kick = math.Max(0, s.Kick-s.Kick*13*dt-dt*0.2)
 	s.Kick2 = math.Max(0, s.Kick2-s.Kick2*13*dt-dt*0.2)
 	s.Kick3 = math.Max(0, s.Kick3-7*dt)
-	s.mounted = math.Max(0, s.mounted-4*dt)
 	s.Shake = math.Max(0, s.Shake-1.9*dt)
 	s.Swap = math.Max(0, s.Swap-4.5*dt)
 }
@@ -274,6 +293,7 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 	for _, f := range g.Foes {
 		Foe(p, f, look, t)
 		jets(p, g, f, t)
+		stuck(p, f, t)
 	}
 	for _, u := range g.Pickups {
 		pickup(p, u, t)
@@ -287,6 +307,7 @@ func (s *Scene) Draw(b *Batch, g *game.Game, t float64) {
 	air(p, g.Arena, t)
 	flap(p, g, t)
 	s.company(p, g, t)
+	fires(p, g, t)
 	for _, d := range g.Arena.Pads { // light rising from what throws you up
 		c := map[string]Color{"garden": 0xffe28a, "oak": 0xc49aff, "roofs": 0x59f0e0, "moon": 0x6fd8ff, "kitchen": 0xffe26a, "laundry": 0x8fd8ff, "vet": 0x7fe8c8, "aquarium": 0x8ff0ff, "christmas": 0xffd84a}[look]
 		for i := range 3 {
@@ -456,7 +477,10 @@ func toy(q Pen, o *game.Shot, t float64) {
 	left := 1 - o.Age/o.Life
 	q.Light(q.M.T.Up(0.2), 1.6, 0xffe26a, 0.25+0.2*math.Sin(t*(10+30*(1-left))))
 	glow := q.Of(Lit)
-	for i := range 2 { // it calls them
+	for i := range 2 { // it calls them, once it sits
+		if o.Drives > 0 {
+			break
+		}
 		k := math.Mod(o.Age*1.4+float64(i)/2, 1)
 		glow.Ring(0, 0, 0, 0.5+k*2.6, 0.12*(1-k)+0.01, 0xffe26a)
 	}
@@ -554,13 +578,15 @@ func mouse(p Pen, there bool) {
 	face.Ball(0, -0.016, 0.053, 0.012, 0.009, 0.009, 0xffe26a)
 }
 
-// weapon draws the one in the paw, pointing to -Z, with how much it has left. Heat is how recently it was used.
-func weapon(p Pen, g *game.Game, heat, t float64) {
+// weapon draws the one in the paw, pointing to -Z, with how much it has left, or how much is in it again while it
+// reloads. Heat is how recently it was used.
+func weapon(p Pen, g *game.Game, heat, again, t float64) {
 	bare := p
 	bare.Ink = 0
 	gun := g.P.Gun
 	full := math.Max(1, g.Arm(gun).Full)
-	left := vec.Clamp(math.Floor(g.P.Ammo[gun])/full, 0, 1)
+	ammo := math.Floor(math.Max(g.P.Ammo[gun], again*full))
+	left := vec.Clamp(ammo/full, 0, 1)
 	switch gun {
 	case game.Hairball: // a cardboard tube with a fluffy end
 		p.Rod(v(0, 0, 0.2), v(0, 0, -0.34), 0.085, 0xd9b07a)
@@ -575,13 +601,13 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 		p.Of(Metal).Rod(v(0, 0, -0.26), v(0, 0, -0.34), 0.145, 0x8fd9bb)
 		p.Of(Metal).Rod(v(0, 0, 0.22), v(0, 0, 0.14), 0.135, 0x3f8a6f)
 		bare.Rod(v(0, 0, -0.335), v(0, 0, -0.345), 0.118, 0x1f2a2a)
-		if heat < 0.4 {
+		if heat < 0.4 && ammo > 0 {
 			p.Of(Wool).Ball(0, 0, -0.33, 0.105, 0.105, 0.105, 0xff6f91)
 		}
 		p.Of(Metal).Rod(v(0, 0.08, 0.1), v(-0.02, 0.2, 0.1), 0.03, 0x3f8a6f)
 		dial := p.At(-0.02, 0.21, 0.13).Yaw(-0.3).Pitch(-0.3)
 		gauge(dial, 0.12, int(full), left)
-		if g.Arm(gun).Toy { // one face for each mouse that is left, on a shelf next to the wheel
+		if g.Arm(gun).Has(game.Toys) { // one face for each mouse that is left, on a shelf next to the wheel
 			p.Of(Metal).Rod(v(-0.02, 0.1, 0.1), v(-0.2, 0.1, 0.1), 0.02, 0x3f8a6f)
 			for i := range game.MostMice {
 				up := g.P.Mice >= float64(i+1)
@@ -619,7 +645,7 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 			}
 			return v([]float64{-0.017, 0.017}[i%2], 0.07+0.0165*float64(i), 0)
 		}
-		for i := range int(g.P.Ammo[gun]) {
+		for i := range int(ammo) {
 			o := slot(i+1).To(slot(i), fell)
 			q := p.At(o.X, o.Y, 0).Inked(0.003)
 			q.Of(Wood).Rod(v(0, 0, 0.24), v(0, 0, -0.26), 0.0135, 0xffe0a0)
@@ -672,6 +698,8 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	dash := vec.Clamp(p.Dash*6, 0, 1)
 	const high = -0.28
 	hand := pen.At(0.3+sway*0.014, high+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Held]float64{0.8, 0.66, 0.6, 0.56}[p.Gun]).Inked(0.005)
+	tip, again, trip := loading(g)
+	hand = tilt(hand, p.Gun, tip, trip)
 	if p.Power == game.Feral {
 		s.claws(pen, g, bob, drop, t)
 		s.shoulder(pen, g, m, t)
@@ -684,7 +712,7 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 			s.bits = append(s.bits, bit{pos: at, vel: down.Add(v(s.rnd()-0.5, -s.rnd(), s.rnd()-0.5)), size: 0.05 + 0.05*s.rnd(), color: []Color{0xffd84a, 0xff8a3a, 0xffffff}[s.n%3], end: 0.25, mesh: Ball, mat: Lit})
 		}
 	}
-	weapon(hand, g, s.Kick, t)
+	weapon(hand, g, s.Kick, again, t)
 	if p.Gun == game.Tennis { // the drum goes round
 		s.turned += p.Spin * 0.5
 		drum := hand.Of(Metal).At(0, 0.02, -0.12).Roll(s.turned)
@@ -710,6 +738,9 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	off := v(-0.33-sway*0.014, -0.35-bob*0.013+drop+dash*0.16, -0.62-dash*0.2)
 	if p.Gun != game.Hairball {
 		off = inv(hand.M.On(v(-0.09, -0.1, -0.14)))
+	}
+	if tip > 0 {
+		off = bring(pen, hand, p.Gun, tip, trip, inv)
 	}
 	dual := p.Gun == game.Hairball && g.HasAlt()
 	if p.Slam {
@@ -741,7 +772,7 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	} else {
 		if dual { // the other tube, for the other paw
 			left := pen.At(-0.3+sway*0.014, high-bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick2*0.1).Yaw(-0.05).Pitch(s.Kick2*0.16 - s.Swap*0.7 + dash*0.4).Size(0.8).Inked(0.005)
-			weapon(left, g, s.Kick2, t)
+			weapon(left, g, s.Kick2, 0, t)
 			off = inv(left.M.On(v(-0.02, -0.1, 0.12)))
 		}
 		arm(v(-0.5, -0.66, -0.05), off)

@@ -34,7 +34,13 @@ func (g *Game) Skip(to Skip) {
 			if len(all) == 0 {
 				break
 			}
-			g.gain(all[g.rnd.IntN(len(all))])
+			c := all[g.rnd.IntN(len(all))]
+			if c.Weapon && g.Fork(Gun(c.N)) {
+				if c.Path = 1 + g.rnd.IntN(2); g.Shut(c) {
+					c.Path = 1
+				}
+			}
+			g.gain(c)
 		}
 		g.Level += level - 1
 	}
@@ -52,13 +58,14 @@ func (g *Game) Forget() {
 	p := &g.P
 	g.Perks, g.Has, g.spare = Perks{}, [len(Upgrades)]int{}, 0
 	g.Level, g.XP, g.due, g.gift, g.Offer = 1, 0, 0, false, nil
-	p.Rank, p.Ammo, p.Load, p.Gun = [Guns]int{Hairball: 1}, [Guns]float64{}, [Guns]float64{}, Hairball
+	p.Rank, p.Path, p.Ammo, p.Load = [Guns]int{}, [Guns]int{}, [Guns]float64{}, [Guns]float64{}
+	g.equip(Loadout{})
 	p.Most = hearts
 	p.Hearts = min(p.Hearts, p.Most)
 	p.Power, p.PowerFor, p.Wild, p.Spin, p.Fuel, p.Mice, p.Heat = Tame, 0, 0, 0, 0, 0, 0
-	p.Mount, p.Dry = Hairball, false
+	p.Dry = false
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
-	g.Clouds, g.Kittens = nil, nil
+	g.Clouds, g.Kittens, g.Fires = nil, nil, nil
 	if g.Phase == Choose {
 		g.phase(Fight)
 	}

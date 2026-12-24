@@ -28,10 +28,8 @@ func (b *Bot) Play(g *Game) Input {
 	in := Input{Kind: 0.02, Hold: true}
 	if g.Phase == Choose {
 		in.Pick = 1
-		for i, c := range g.Offer { // new weapons first, and then whatever comes first
-			if c.Weapon && p.Rank[c.N] == 0 {
-				in.Pick = i + 1
-			}
+		if g.AtFork() && !g.Shut(g.Offer[1]) && g.Level%2 == 0 { // either way
+			in.Pick = 2
 		}
 		in.Yaw, in.Pitch = b.yaw, b.pitch
 		return in
@@ -90,6 +88,8 @@ func (b *Bot) Play(g *Game) Input {
 		in.Fire = near < 30
 		in.Alt = in.Fire
 		switch p.Gun {
+		case Tennis: // it keeps those for the big ones
+			in.Alt = in.Fire && foe.Kind.Boss()
 		case Rifle: // half of them burn
 			in.Alt = in.Fire && p.Heat < 1 && int(p.Ammo[Rifle])%2 == 0
 		}
@@ -115,10 +115,13 @@ func (b *Bot) Play(g *Game) Input {
 			in.Zoom = !in.Feral || g.Perks[PerkFeral] == 0
 		}
 		for _, w := range []Gun{Yarn, Tennis, Rifle} {
-			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) {
-				in.Swap = int(w) + 1
+			if p.Slot(w) > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) {
+				in.Swap = p.Slot(w)
 				break
 			}
+		}
+		if in.Swap == 0 && p.Ammo[p.Gun] < 1 { // it does not wait for the other one, if there are hairballs
+			in.Swap = p.Slot(Hairball)
 		}
 	}
 	for _, s := range g.Shots {
