@@ -83,16 +83,25 @@ func (a *app) wiki() {
 			continue
 		}
 		if s.Page == game.Enemies {
-			b.WriteString(`<section class="shelf">`)
+			var common, bosses strings.Builder
+			var found, there [2]int // the common ones, and the bosses
 			for i, f := range game.FoeFiles() {
+				to, n := &common, 0
+				if f.Kind.Boss() {
+					to, n = &bosses, 1
+				}
+				there[n]++
 				picture := fmt.Sprintf(svg, "0 0 100 100", "3", animals[i])
 				if !s.All[i].Known(a.seen, a.perks) {
-					fmt.Fprintf(&b, `<div class="foe secret" aria-label="Not shooed out yet">%s<b>???</b></div>`, picture)
+					fmt.Fprintf(to, `<div class="foe secret" aria-label="Not shooed out yet">%s<b>???</b></div>`, picture)
 					continue
 				}
-				fmt.Fprintf(&b, `<div class="foe">%s<b>%s</b>%s<span><strong>What it does</strong>%s</span><span><strong>What helps</strong>%s</span></div>`, picture, f.Name, dl(f.Facts), f.Does, f.Tip)
+				found[n]++
+				fmt.Fprintf(to, `<div class="foe">%s<b>%s</b>%s<span><strong>What it does</strong>%s</span><span><strong>What helps</strong>%s</span></div>`, picture, f.Name, dl(f.Facts), f.Does, f.Tip)
 			}
-			b.WriteString("</section>")
+			const group = `<section class="shelf foes"><h3>%s<small>%d/%d</small></h3>%s</section>`
+			fmt.Fprintf(&b, group, "Common enemies", found[0], there[0], common.String())
+			fmt.Fprintf(&b, group, "Bosses", found[1], there[1], bosses.String())
 			continue
 		}
 		if s.Gun < game.Guns {

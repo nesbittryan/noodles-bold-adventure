@@ -38,6 +38,8 @@ That writes `dist/noodles-bold-adventure.html`.
 | Q, R | Zoomies and Feral, once they are unlocked |
 | M | Sound on/off |
 
+The same list is in the game, under Settings and in the pause menu.
+
 ## How it works
 
 - They keep coming, and more of them, and tougher ones, the longer you last. A run ends when the hearts run out.
