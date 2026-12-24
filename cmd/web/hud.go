@@ -29,10 +29,10 @@ var pictures = map[string]string{
 // Small pictures for the weapons.
 var weapons = [game.Guns]string{
 	`<path d="M6 24 88 8v32L6 40z" fill="#d9b07a"/><path d="m24 20 10-2v24H24zM50 15l10-2v28H50z" fill="#7a5bd0"/>`,
-	`<path d="M34 20h20v6l8 8v14H26V34l8-8z" fill="#8fdcff"/><path d="M26 38h36v10H26z" fill="#3fa9f0"/><path d="M28 6h40v14H28z" fill="#fff"/><path d="M68 9h9v8h-9zM58 20h7l3 10h-5z" fill="#ff6f91"/><path d="M83 13h11M82 7l9-4M82 19l9 4" stroke="#3fa9f0" stroke-width="3.500"/>`,
 	`<path d="M8 14h66v24H8z" fill="#5fae8f"/><path d="M66 8h14v36H66z" fill="#8fd9bb"/><path d="m80 16 10 2 5 8-5 8-10 2z" fill="#ff6f91"/>`,
 	`<path d="M8 32h36v12H8z" fill="#3a3f52"/><path d="M30 30h66v5H30zM30 40h66v5H30z" fill="#dfe4ee"/><path d="M52 27h6v21h-6zM66 27h6v21h-6zM80 27h6v21h-6z" fill="#6fe0ff"/><path d="M12 4h32v26H12z" fill="#fff6e6"/><path d="M8 9h40M8 16h40M8 23h40" stroke="#c98a4a"/>`,
 	`<path d="M6 20h30v24H6z" fill="#3f8a6f"/><path d="M36 22h48v5H36zM36 30h48v5H36zM36 38h48v5H36z" fill="#dfe4ee"/><path d="M12 6h18v14H12z" fill="#8fd9bb"/><circle cx="16" cy="7" r="5" fill="#d6f04a"/><circle cx="26" cy="6" r="5" fill="#d6f04a"/><circle cx="93" cy="32" r="5" fill="#d6f04a"/>`,
+	`<path d="M34 20h20v6l8 8v14H26V34l8-8z" fill="#8fdcff"/><path d="M26 38h36v10H26z" fill="#3fa9f0"/><path d="M28 6h40v14H28z" fill="#fff"/><path d="M68 9h9v8h-9zM58 20h7l3 10h-5z" fill="#ff6f91"/><path d="M83 13h11M82 7l9-4M82 19l9 4" stroke="#3fa9f0" stroke-width="3.500"/>`,
 	`<path d="M8 46c2-14 14-18 28-16l6 16z" fill="#3a3a52"/><path d="M32 22h8v12h-8z" fill="#8d96b0"/><path d="M18 10h40v14H18z" fill="#dfe4ee"/><path d="M58 7h10v20H58z" fill="#3a3f52"/><path d="M68 17h28" stroke="#ff3a4a" stroke-width="6"/>`,
 }
 
@@ -74,8 +74,18 @@ func (a *app) hud(dt float64) {
 		}
 		gun, on, much, key := game.Gun(i), "", 1.0, "<span>"+strconv.Itoa(i+1)+"</span>"
 		switch {
-		case gun == game.Shoulder: // it has no key
-			much, key = p.Charge, ""
+		case gun >= game.Held: // one key goes back and forth between the two on the shoulder
+			if key = ""; p.Rank[game.Spray] > 0 && p.Rank[game.Laser] > 0 {
+				key = "<span>" + strconv.Itoa(int(game.Held)+1) + "</span>"
+			}
+			if much = p.Charge; gun == game.Spray {
+				if much = p.Ammo[i] / g.Arm(gun).Full; p.Dry {
+					on = "load"
+				}
+			}
+			if gun == p.Mount {
+				on += " on"
+			}
 		case i > 0:
 			k := g.Arm(gun)
 			if much = p.Ammo[i] / k.Full; k.Toy {
@@ -138,9 +148,6 @@ func (a *app) hud(dt float64) {
 	k := 5 + math.Max(a.scene.Kick, a.scene.Kick2)*7
 	d := ""
 	switch p.Gun {
-	case game.Spray:
-		k += 4
-		d = fmt.Sprintf("M%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1fM%.1f %.1fA%.1f %.1f 0 0 1 %.1f %.1f", -k*.7, -k*.7, k, k, k*.7, -k*.7, k*.7, k*.7, k, k, -k*.7, k*.7)
 	case game.Yarn:
 		d = fmt.Sprintf("M%.1f 0A%.1f %.1f 0 1 1 %.1f 0A%.1f %.1f 0 1 1 %.1f 0M0 0v.1", -k-2, k+2, k+2, k+2, k+2, k+2, -k-2)
 	default:
@@ -199,11 +206,12 @@ func (a *app) tips(dt float64) {
 		switch gun {
 		case game.Yarn:
 			text = "Right click or <kbd>G</kbd> to launch a mouse"
-		case game.Spray:
-			text = "Right click or <kbd>G</kbd> to empty the bottle all around you"
 		case game.Rifle:
 			text = "Hold right click or <kbd>G</kbd> until the chopstick burns, then let go"
 		}
+	} else if g.P.Rank[game.Spray] > 0 && g.P.Rank[game.Laser] > 0 && !a.did["mount"] && a.mountFor < 12 && g.Phase != game.Choose {
+		a.mountFor += dt
+		text = "<kbd>5</kbd> to change what is on your shoulder"
 	} else if g.N == 0 && g.Time < 45 && g.Phase != game.Choose {
 		switch {
 		case !a.did["run"]:
@@ -217,7 +225,7 @@ func (a *app) tips(dt float64) {
 		}
 	} else if g.N == 0 && !a.did["refill"] && g.P.Gun != game.Hairball && g.P.Ammo[g.P.Gun] < g.Arm(g.P.Gun).Full/3 {
 		text = "Swap weapon with the wheel or the number keys. What you put away fills up again"
-	} else if g.P.Gun == game.Hairball && a.did["shoot"] && g.P.Rank[game.Spray]+g.P.Rank[game.Yarn] > 0 {
+	} else if g.P.Gun == game.Hairball && a.did["shoot"] && g.P.Rank[game.Yarn] > 0 {
 		a.did["refill"] = true
 	}
 	if shown["tip"] != text {

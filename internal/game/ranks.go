@@ -20,12 +20,6 @@ var Ranks = [Guns][]Rank{
 		{Name: "Quick paws", About: "Throw them 33% faster", Wait: 0.75},
 		{Name: "One in each paw", About: "Right click throws with the left paw. Use them one by one, or both together", More: true},
 	},
-	Spray: {
-		{Name: "Spray bottle", About: "Soaks everyone right in front of you. Does not reach far"},
-		{Name: "Bigger bottle", About: "Holds 50% more, and refills faster", Full: 1.5, Fill: 0.8},
-		{Name: "Ice water", About: "Every hit does 50% more damage", Hurt: 1.5},
-		{Name: "Soaking wet", About: "Right click empties the whole bottle, all around you. Water slows them down, and reaches 20% further", Wide: 1.2, More: true},
-	},
 	Yarn: {
 		{Name: "Yarn launcher", About: "It goes after them, then goes off. Good for crowds"},
 		{Name: "Squeaky mouse", About: "Right click launches a toy that they all run to, and then it goes off. Holds two", Toy: true},
@@ -45,7 +39,13 @@ var Ranks = [Guns][]Rank{
 		{Name: "Bigger basket", About: "Holds 50% more, and refills faster", Full: 1.5, Fill: 0.8},
 		{Name: "Match point", About: "Balls hit harder, and bounce five times", Hurt: 1.4, More: true},
 	},
-	Shoulder: {
+	Spray: {
+		{Name: "Spray bottle", About: "Sits on your shoulder, and soaks everyone close to you with a burst of squirts. Then it refills"},
+		{Name: "Bigger bottle", About: "Holds 50% more, and refills faster", Full: 1.5, Fill: 0.8},
+		{Name: "Ice water", About: "Every hit does 50% more damage", Hurt: 1.5},
+		{Name: "Soaking wet", About: "Water slows them down, and reaches 20% further", Wide: 1.2, More: true},
+	},
+	Laser: {
 		{Name: "Shoulder laser", About: "Sits on your shoulder, and burns whoever is closest in front of you"},
 		{Name: "Brighter dot", About: "Every hit does 50% more damage", Hurt: 1.5},
 		{Name: "Fresh batteries", About: "Fires 50% more often", Wait: 0.67},
@@ -71,17 +71,18 @@ func (g *Game) Arm(w Gun) gunFacts {
 	}
 	k.Hurt *= 1 + 0.06*float64(g.Perks[PerkClaws])
 	k.Fill /= 1 + 0.12*float64(g.Perks[PerkCharge])
-	if w == Shoulder {
+	if w == Laser {
 		k.Wait /= 1 + 0.12*float64(g.Perks[PerkCharge])
 	}
 	k.Full = math.Round(k.Full)
 	return k
 }
 
-// recharge fills up the weapons that are put away. The one in the paw has to wait.
+// recharge fills up the weapons that are put away. The one in the paw has to wait, and what is on the shoulder sees to
+// itself.
 func (g *Game) recharge() {
 	p := &g.P
-	for w := Spray; w < Held; w++ {
+	for w := Yarn; w < Held; w++ {
 		k := g.Arm(w)
 		if p.Rank[w] == 0 || p.Gun == w || p.Ammo[w] >= k.Full && (!k.Toy || p.Mice >= MostMice) {
 			continue

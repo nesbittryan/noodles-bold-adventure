@@ -45,6 +45,9 @@ type Scene struct {
 	Kick2   float64 // and the one in the other paw
 	Shake   float64
 	Swap    float64 // the weapon comes up again
+	Kick3   float64 // the same as Kick, for the shoulder
+	mounted float64 // something new comes up over the shoulder
+	muzzle  V       // where that fires from
 	gun     game.Gun
 	n       int
 	squish  map[V]float64
@@ -62,7 +65,7 @@ func (s *Scene) burst(at V, n int, fast float64, size float64, end, fall float64
 	}
 }
 
-var hairs = [game.Guns]Color{0xb39cf0, 0x8fdcff, 0xff6f91, 0xffe0a0, 0xd6f04a, 0xff4d5a}
+var hairs = [game.Guns]Color{0xb39cf0, 0xff6f91, 0xffe0a0, 0xd6f04a, 0x8fdcff, 0xff4d5a}
 
 // Tell takes in something that just happened.
 func (s *Scene) Tell(e game.Event) {
@@ -70,12 +73,8 @@ func (s *Scene) Tell(e game.Event) {
 	at := e.At
 	switch e.Kind {
 	case game.Shoot:
-		if game.Gun(e.N) == game.Shoulder {
-			break
-		}
-		if e.Alt && game.Gun(e.N) == game.Spray {
-			s.Kick, s.Shake = 1.4, math.Max(s.Shake, 0.4)
-			s.splash(at, e.To.X)
+		if game.Gun(e.N) >= game.Held {
+			s.Kick3 = 1
 			break
 		}
 		if e.Alt && game.Gun(e.N) == game.Rifle {
@@ -89,16 +88,18 @@ func (s *Scene) Tell(e game.Event) {
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[e.N], end: 0.07})
 			break
 		}
-		s.Kick = [game.Held]float64{0.45, 0.8, 1.2, 1.7, 0.3}[e.N]
-		if g := game.Gun(e.N); g == game.Spray {
-			s.jet(at, e.To)
-		} else if g == game.Rifle {
+		s.Kick = [game.Held]float64{0.45, 1.2, 1.7, 0.3}[e.N]
+		if g := game.Gun(e.N); g == game.Rifle {
 			s.streaks = append(s.streaks, streak{a: at, b: at.Add(e.To.Mul(70))})
 			s.burst(at.Add(e.To.Mul(0.5)), 12, 4, 0.04, 0.25, 0, Lit, Ball, 0x6fe0ff, 0xffffff)
 			s.Shake = math.Max(s.Shake, 0.3)
 		} else {
 			s.flashes = append(s.flashes, flash{at: at, r: 0.55, color: hairs[g], end: 0.07})
 		}
+	case game.Drench:
+		s.jet(s.muzzle, e.To)
+	case game.Mounted:
+		s.mounted = 1
 	case game.Puff:
 		if e.N < 0 && e.Missile > game.Acorn {
 			c := [...]Color{game.Water: 0x8fdcff, game.Bird: 0xd4cff0, game.Feather: 0xf0e4c4, game.Fluff: 0xa9a4b8, game.Toast: 0xff7a2a, game.Flame: 0xff7a2a, game.Stinker: 0xb8f06a, game.Woof: 0xffe08a, game.Returned: 0xffffff,
@@ -184,32 +185,22 @@ func (s *Scene) Tell(e game.Event) {
 
 var foeFur = []Color{0xa8713c, 0x8b93b8, 0x6e5342, 0x545b75, 0xc4562a, 0x3fa35a, 0x8b93b8, 0x545b75, 0x7a5a3e, 0xd8e0ec, 0x7a6aa8, 0xc98a4a, 0xc4508a, 0xc92f3a, 0xe8483f}
 
-// jet is what comes out of the spray bottle.
-func (s *Scene) jet(at, way V) {
+// jet is the water that goes from the spray bottle to somebody.
+func (s *Scene) jet(at, to V) {
+	way := to.Sub(at)
+	far := way.Len()
+	way = way.Unit()
 	side := way.Cross(v(0, 1, 0)).Unit()
 	up := side.Cross(way)
-	for i := range 46 {
-		a, r := s.rnd()*2*math.Pi, 0.24*math.Sqrt(s.rnd())
-		d := way.Add(side.Mul(math.Cos(a) * r)).Add(up.Mul(math.Sin(a) * r)).Unit().Mul(18 + 14*s.rnd())
-		s.bits = append(s.bits, bit{pos: at, vel: d, size: 0.035 + 0.06*s.rnd(), color: []Color{0x6fd0ff, 0xc8f0ff, 0xffffff}[i%3], end: 0.2 + 0.14*s.rnd(), fall: 9, mesh: Ball, mat: Lit})
+	for i := range 22 {
+		a, r := s.rnd()*2*math.Pi, 0.13*math.Sqrt(s.rnd())
+		speed, end := 24+10*s.rnd(), 0.0
+		end = math.Min(0.4, far/speed*1.25)
+		d := way.Add(side.Mul(math.Cos(a) * r)).Add(up.Mul(math.Sin(a) * r)).Unit().Mul(speed)
+		s.bits = append(s.bits, bit{pos: at, vel: d.Up(1), size: 0.03 + 0.05*s.rnd(), color: []Color{0x6fd0ff, 0xc8f0ff, 0xffffff}[i%3], end: end, fall: 9, mesh: Ball, mat: Lit})
 	}
-	for i := range 4 {
-		k := float64(i + 1)
-		s.flashes = append(s.flashes, flash{at: at.Add(way.Mul(k * 1.1)), r: 0.35 + k*0.3, color: 0x9fe0ff, end: 0.1 + k*0.03})
-	}
-}
-
-// splash is the whole bottle at once, in a circle that is so wide.
-func (s *Scene) splash(at V, wide float64) {
-	const long = 0.34
-	for i := range 230 {
-		a := (float64(i) + s.rnd()) / 230 * 2 * math.Pi
-		d := v(math.Cos(a), 0, math.Sin(a)).Mul(wide / long * (0.45 + 0.75*s.rnd())).Up(3.4 * s.rnd())
-		s.bits = append(s.bits, bit{pos: at.Up(0.4*s.rnd() - 0.2), vel: d, size: 0.03 + 0.07*s.rnd(), color: []Color{0x6fd0ff, 0xc8f0ff, 0xffffff}[i%3], end: long * (0.8 + 0.5*s.rnd()), fall: 9, mesh: Ball, mat: Lit})
-	}
-	for i := range 3 {
-		s.flashes = append(s.flashes, flash{at: at.Up(float64(i)*0.3 - 0.4), r: wide * (1 - 0.1*float64(i)), color: []Color{0x6fd0ff, 0xffffff, 0x9fe0ff}[i], end: long + 0.06*float64(i), ring: true})
-	}
+	s.flashes = append(s.flashes, flash{at: at, r: 0.3, color: 0x9fe0ff, end: 0.08}, flash{at: to, r: 1.1, color: 0x9fe0ff, end: 0.14})
+	s.burst(to, 6, 4, 0.06, 0.3, 9, Lit, Ball, 0x6fd0ff, 0xffffff)
 }
 
 // dust rolls away in all directions from where a paw came down. Along is how fast it is carried with the cat.
@@ -270,6 +261,8 @@ func (s *Scene) Pass(dt float64) {
 	s.stamp = math.Max(0, s.stamp-2*dt)
 	s.Kick = math.Max(0, s.Kick-s.Kick*13*dt-dt*0.2)
 	s.Kick2 = math.Max(0, s.Kick2-s.Kick2*13*dt-dt*0.2)
+	s.Kick3 = math.Max(0, s.Kick3-7*dt)
+	s.mounted = math.Max(0, s.mounted-4*dt)
 	s.Shake = math.Max(0, s.Shake-1.9*dt)
 	s.Swap = math.Max(0, s.Swap-4.5*dt)
 }
@@ -577,25 +570,6 @@ func weapon(p Pen, g *game.Game, heat, t float64) {
 		}
 		bare.Rod(v(0, 0, -0.33), v(0, 0, -0.345), 0.068, 0x2a1f33)
 		bare.Of(Wool).Ball(0, 0, -0.3+heat*0.05, 0.06, 0.06, 0.06, 0xb39cf0)
-	case game.Spray: // the one thing that every cat is afraid of
-		p = p.At(-0.02, 0.17, 0)
-		bare.M = p.M
-		p.Of(Plain).Rod(v(0, -0.36, 0.06), v(0, -0.1, 0.06), 0.125, 0xeaf6ff)
-		if left > 0 { // the water goes down with every squirt
-			top := -0.355 + 0.25*left
-			bare.Of(Lit).Rod(v(0, -0.355, 0.06), v(0, top, 0.06), 0.129, 0x2f9af0)
-			bare.Of(Lit).Rod(v(0, top-0.012, 0.06), v(0, top, 0.06), 0.131, 0xa8e6ff)
-		}
-		for i := range 3 { // marks on the glass
-			y := -0.355 + 0.0625*float64(i+1)
-			bare.Of(Plain).Roll(0).Box(-0.02, y, 0.187, 0.03, 0.004, 0.006, 0x1b1a2e)
-		}
-		p.Of(Plain).Rod(v(0, -0.1, 0.06), v(0, -0.02, 0.05), 0.07, 0xcfeeff)
-		p.Box(0, 0.05, -0.02, 0.07, 0.065, 0.2, 0xffffff)
-		p.Box(0, 0.125, 0.03, 0.055, 0.02, 0.13, 0xff6f91)
-		p.Rod(v(0, 0.05, -0.2), v(0, 0.05, -0.27), 0.04, 0xff6f91)
-		bare.Rod(v(0, 0.05, -0.268), v(0, 0.05, -0.275), 0.018, 0x2a1f33)
-		p.Rod(v(0, 0, -0.12), v(0, -0.13, -0.13+heat*0.05), 0.022, 0xff6f91)
 	case game.Yarn: // a drainpipe with a ball of yarn in it
 		p.Of(Metal).Rod(v(0, 0, 0.2), v(0, 0, -0.3), 0.115, 0x5fae8f)
 		p.Of(Metal).Rod(v(0, 0, -0.26), v(0, 0, -0.34), 0.145, 0x8fd9bb)
@@ -696,14 +670,11 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 	bob, sway := math.Sin(p.Walked*1.5)*fast, math.Cos(p.Walked*0.75)*fast
 	drop := vec.Clamp(p.Vel.Y*-0.006, -0.05, 0.05)
 	dash := vec.Clamp(p.Dash*6, 0, 1)
-	high := -0.28
-	if p.Gun == game.Spray { // held up, so that the water can be seen
-		high = -0.17
-	}
-	hand := pen.At(0.3+sway*0.014, high+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Held]float64{0.8, 0.62, 0.66, 0.6, 0.56}[p.Gun]).Inked(0.005)
+	const high = -0.28
+	hand := pen.At(0.3+sway*0.014, high+bob*0.011+drop-s.Swap*0.35-dash*0.08, -0.72+s.Kick*0.1).Yaw(0.05).Pitch(s.Kick*0.16 - s.Swap*0.7 + dash*0.4).Size([game.Held]float64{0.8, 0.66, 0.6, 0.56}[p.Gun]).Inked(0.005)
 	if p.Power == game.Feral {
 		s.claws(pen, g, bob, drop, t)
-		s.shoulder(b, pen, g, m, t)
+		s.shoulder(pen, g, m, t)
 		return
 	}
 	if p.Jet { // sparks from the jetpack, on both sides
@@ -734,13 +705,10 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 		}
 	}
 	grip := hand.M.On(v(0.02, -0.1, 0.12))
-	if p.Gun == game.Spray { // by the neck, and not in front of the water
-		grip = hand.M.On(v(0.12, 0.12, 0.1))
-	}
 	inv := func(w V) V { d := w.Sub(m.T); return v(d.Dot(m.X), d.Dot(m.Y), d.Dot(m.Z)) }
 	arm(v(0.48, -0.62, -0.05), inv(grip))
 	off := v(-0.33-sway*0.014, -0.35-bob*0.013+drop+dash*0.16, -0.62-dash*0.2)
-	if p.Gun != game.Hairball && p.Gun != game.Spray {
+	if p.Gun != game.Hairball {
 		off = inv(hand.M.On(v(-0.09, -0.1, -0.14)))
 	}
 	dual := p.Gun == game.Hairball && g.HasAlt()
@@ -778,56 +746,5 @@ func (s *Scene) Paws(b *Batch, g *game.Game, m vec.Mat, t float64) {
 		}
 		arm(v(-0.5, -0.66, -0.05), off)
 	}
-	s.shoulder(b, pen, g, m, t)
-}
-
-// shoulder is the laser that sits there, if there is one.
-func (s *Scene) shoulder(b *Batch, pen Pen, g *game.Game, m vec.Mat, t float64) {
-	p := &g.P
-	if p.Rank[game.Shoulder] > 0 {
-		at, way := podAt, v(math.Sin(t*0.9)*0.25, math.Sin(t*1.3)*0.08, -1)
-		if f := p.Marks[0]; f != nil {
-			d := f.Mid().Sub(m.On(at))
-			way = v(d.Dot(m.X), d.Dot(m.Y), d.Dot(m.Z)).Unit()
-		}
-		q := pen.Inked(0.005).Of(Metal)
-		q.Of(Fur).Soft(at.X-0.06, at.Y-0.42, at.Z+0.05, 0.3, 0.26, 0.24, noodleFur)
-		q.Rod(at.Add(v(-0.02, -0.2, 0.02)), at.Add(v(-0.02, -0.14, 0.02)), 0.1, 0x7a5bd0)
-		q.Rod(at.Add(v(-0.02, -0.16, 0.02)), at, 0.035, 0x3a3f52)
-		q.Ball(at.X, at.Y, at.Z, 0.062, 0.062, 0.062, 0x8d96b0)
-		q.Rod(at.Sub(way.Mul(0.09)), at.Add(way.Mul(0.13)), 0.05, 0xdfe4ee)
-		q.Rod(at.Add(way.Mul(0.11)), at.Add(way.Mul(0.17)), 0.06, 0x3a3f52)
-		tip := q.Of(Lit)
-		tip.Ink = 0
-		tip.Ball(at.X+way.X*0.17, at.Y+way.Y*0.17, at.Z+way.Z*0.17, 0.036, 0.036, 0.036, Color(0x4a1520).Mix(0xff3a4a, math.Max(p.Charge*p.Charge, p.Zapping*3)))
-		if p.Zapping > 0 || p.Charge >= 1 {
-			NewPen(b).Light(m.On(at.Add(way.Mul(0.18))), 0.1+math.Max(0, p.Zapping)*0.3, 0xff3a4a, 0.9)
-		}
-	}
-}
-
-// podAt is where the shoulder laser sits, as the cat sees it.
-var podAt = v(-0.9, -0.27, -1.35)
-
-// Beam is what the shoulder laser fires, drawn with the rest of the world so that things can be in front of it.
-func (s *Scene) Beam(b *Batch, g *game.Game, m vec.Mat) {
-	p := &g.P
-	if p.Zapping <= 0 {
-		return
-	}
-	pen := NewPen(b)
-	for _, f := range p.Marks {
-		if f == nil {
-			continue
-		}
-		from, to := m.On(podAt.Add(v(0.03, 0, -0.2))), f.Mid()
-		far := to.Sub(from).Len()
-		pen.Of(Lit).Rod(from, to, 0.018+0.012*math.Sin(p.Zapping*90), 0xff8a94)
-		n := int(math.Min(24, far*1.2)) + 1
-		for i := range n {
-			pen.Light(from.To(to, (float64(i)+0.5)/float64(n)), 0.4, 0xff2a3a, 0.4)
-		}
-		pen.Light(to, 1.1, 0xff3a4a, 0.9)
-		b.Lights = append(b.Lights, Light{At: to.Up(f.R + 0.3), Color: [3]float32{3, 0.3, 0.4}, Far: 5})
-	}
+	s.shoulder(pen, g, m, t)
 }

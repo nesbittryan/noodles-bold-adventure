@@ -92,14 +92,6 @@ func (b *Bot) Play(g *Game) Input {
 		switch p.Gun {
 		case Rifle: // half of them burn
 			in.Alt = in.Fire && p.Heat < 1 && int(p.Ammo[Rifle])%2 == 0
-		case Spray:
-			n := 0
-			for _, f := range g.Foes {
-				if f.Mid().Sub(eye).Len() < 6 {
-					n++
-				}
-			}
-			in.Alt = n > 3
 		}
 		if near < 30 && !g.Ready && (!foe.Kind.Boss() || near < 9) {
 			flat := foe.Pos.Sub(p.Pos).Flat().Unit()
@@ -122,12 +114,8 @@ func (b *Bot) Play(g *Game) Input {
 			in.Feral = p.Hearts < 4
 			in.Zoom = !in.Feral || g.Perks[PerkFeral] == 0
 		}
-		for _, w := range []Gun{Yarn, Tennis, Rifle, Spray} {
-			if near < 5 && p.Rank[Spray] > 0 && p.Ammo[Spray] >= 1 {
-				in.Swap = int(Spray) + 1
-				break
-			}
-			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) && w != Spray {
+		for _, w := range []Gun{Yarn, Tennis, Rifle} {
+			if p.Rank[w] > 0 && p.Ammo[w] >= 1 && !(w == Yarn && near < 5) {
 				in.Swap = int(w) + 1
 				break
 			}

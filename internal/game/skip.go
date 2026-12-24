@@ -56,6 +56,7 @@ func (g *Game) Forget() {
 	p.Most = hearts
 	p.Hearts = min(p.Hearts, p.Most)
 	p.Power, p.PowerFor, p.Wild, p.Spin, p.Fuel, p.Mice, p.Heat = Tame, 0, 0, 0, 0, 0, 0
+	p.Mount, p.Dry = Hairball, false
 	p.Charge, p.Zapping, p.Marks = 1, 0, [2]*Foe{}
 	g.Clouds, g.Kittens = nil, nil
 	if g.Phase == Choose {
